@@ -29,7 +29,28 @@ Wizard, Paladin) built from the 2024 Player's Handbook.
 - **Edit** — everything is data: characters, actions, and option-toggles are fully
   editable. Add weapons from the built-in 2024 weapon list (with masteries) or
   combat feats from the 2024 feat list (Sharpshooter, Great Weapon Master, …),
-  invent your own combo options, upload a character portrait.
+  add magic items (+1 weapons, a cloak of stealth …), invent your own combo options,
+  upload a character portrait.
+
+### Magic items & modifiers
+
+Edit → Options → **＋ Add magic item / modifier** has starting templates. Rename them
+and adjust the numbers to match your item:
+
+- **Magic weapon +1/+2/+3**: bonus to hit and to damage. Tick the weapon(s) it
+  belongs to; it's switched on automatically when you attack with them.
+- **Weapon with extra damage**: e.g. a bow that deals +1d6 fire, shown as its own
+  damage line.
+- **Skill item**: e.g. a cloak giving Advantage on Stealth. Pick any skill, set
+  Advantage/Disadvantage and/or a flat bonus. The Sheet shows an **ADV**/**DIS** tag
+  and the new total; hover to see which item it comes from.
+- **Protection item**: +1 AC on top of the AC you entered.
+
+Every option has a **Sheet modifiers** section, so you can also build items from
+scratch. Set *Appears on* to **none — sheet modifiers only** for gear that never
+changes an attack. Sheet modifiers are always active while the item is in your list;
+delete it when you lose the item. Saving-throw bonuses are a note only, because the
+app doesn't roll saves.
 
 ### Sharing characters
 
@@ -41,8 +62,8 @@ another device. Portraits travel inside the file.
 | You write | Means |
 |---|---|
 | `1d8+MOD` | one d8 plus your attack/spellcasting modifier |
-| `ceil(L/2)d6` | Sneak Attack scaling (L = character level) |
-| `L` | flat damage equal to your level |
+| `ceil(ROGUE/2)d6` | Sneak Attack scaling (`ROGUE`, `RANGER`, … = levels in that class) |
+| `L` | flat damage equal to your character level (all classes) |
 | `-1d6` | forgo dice (Cunning Strike) |
 | `PB`, `STR`…`CHA` | proficiency bonus, ability modifiers |
 

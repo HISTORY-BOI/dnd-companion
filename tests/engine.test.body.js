@@ -131,5 +131,124 @@ for (const adv of [-1,0,1]) {
 // note tokens
 check("token DC-DEX", noteTokens("DC {DC-DEX}", ctx) === "DC 15", noteTokens("DC {DC-DEX}", ctx));
 
+// --- magic items / sheet modifiers ---
+const itemRogue = seedRogue();
+const ibow = itemRogue.actions.find(a => a.name === "Shortbow");
+const stealthBefore = skillMod(itemRogue, "Stealth");
+const ppBefore = passivePerception(itemRogue);
+const acBefore = itemRogue.ac + acBonus(itemRogue);
+const cloak = makeOption(JSON.parse(JSON.stringify(ITEM_TEMPLATES.find(t => /Stealth/.test(t.label)).o)));
+cloak.effects.skills.push({ skill: "Perception", roll: "adv", bonus: 1 });
+const ring = makeOption(JSON.parse(JSON.stringify(ITEM_TEMPLATES.find(t => /AC/.test(t.label)).o)));
+itemRogue.options.push(cloak, ring);
+check("cloak: Stealth advantage", skillEffects(itemRogue, "Stealth").roll === 1);
+check("cloak: Stealth modifier unchanged", skillMod(itemRogue, "Stealth") === stealthBefore);
+check("Perception +1 bonus and adv => passive +6", passivePerception(itemRogue) === ppBefore + 6, passivePerception(itemRogue));
+check("ring: +1 AC", itemRogue.ac + acBonus(itemRogue) === acBefore + 1);
+check("sheet-only option never on an action", !optionApplies(cloak, ibow));
+const plus1 = makeOption(JSON.parse(JSON.stringify(ITEM_TEMPLATES[0].o)));
+plus1.applies.actionIds.push(ibow.id);
+itemRogue.options.push(plus1);
+check("+1 weapon applies to its bow only", optionApplies(plus1, ibow) && !optionApplies(plus1, itemRogue.actions.find(a => a.name === "Shortsword")));
+const rPlus = resolveSelection(itemRogue, ibow, { opts: new Set([plus1.id]), slotLevel: null, optSlots: {} });
+check("+1 weapon: +8 to hit, 1d6+5", rPlus.attackBonus === 8 && rPlus.stats.min === 6 && rPlus.stats.max === 11 && rPlus.damage.length === 1, JSON.stringify(rPlus.stats));
+const flame = makeOption(JSON.parse(JSON.stringify(ITEM_TEMPLATES[3].o)));
+itemRogue.options.push(flame);
+const rFlame2 = resolveSelection(itemRogue, ibow, { opts: new Set([flame.id]), slotLevel: null, optSlots: {} });
+check("extra-damage weapon adds a fire group", rFlame2.damage.some(g => g.type === "fire") && rFlame2.stats.max === 16, JSON.stringify(rFlame2.stats));
+
+
+// --- multiclassing (2024 PHB ch. 2) ---
+{
+const mc = (classes, extra) => Object.assign(blankCharacter("MC"), { classes }, extra || {});
+check("single-class slots unchanged (Wizard 5)", JSON.stringify(slotsFor(mc([{ cls: "Wizard", subclass: "", level: 5 }]))) === "[4,3,2]");
+check("Rogue 5 has no slots", slotsFor(mc([{ cls: "Rogue", subclass: "Assassin", level: 5 }])).length === 0);
+const rr = mc([{ cls: "Rogue", subclass: "Assassin", level: 5 }, { cls: "Ranger", subclass: "", level: 1 }]);
+check("Rogue 5 / Ranger 1 = a level-1 Ranger's slots [2]", JSON.stringify(slotsFor(rr)) === "[2]", JSON.stringify(slotsFor(rr)));
+const at = mc([{ cls: "Rogue", subclass: "Arcane Trickster", level: 5 }, { cls: "Ranger", subclass: "", level: 1 }]);
+check("Arcane Trickster 5 / Ranger 1 = caster level 2 → [3]", multiclassCasterLevel(at) === 2 && JSON.stringify(slotsFor(at)) === "[3]", JSON.stringify(slotsFor(at)));
+const pr = mc([{ cls: "Paladin", subclass: "", level: 3 }, { cls: "Ranger", subclass: "", level: 2 }]);
+check("Paladin 3 / Ranger 2: halves round UP → caster level 3 → [4,2]", JSON.stringify(slotsFor(pr)) === "[4,2]", JSON.stringify(slotsFor(pr)));
+const rs = mc([{ cls: "Ranger", subclass: "", level: 4 }, { cls: "Sorcerer", subclass: "", level: 3 }]);
+check("PHB example Ranger 4 / Sorcerer 3 → [4,3,2]", JSON.stringify(slotsFor(rs)) === "[4,3,2]", JSON.stringify(slotsFor(rs)));
+const wl = mc([{ cls: "Warlock", subclass: "", level: 3 }, { cls: "Rogue", subclass: "", level: 4 }]);
+check("Pact Magic follows Warlock level, not total", pactFor(wl).n === 2 && pactFor(wl).lvl === 2 && slotsFor(wl).length === 0);
+check("manual caster type still uses total level", JSON.stringify(slotsFor(mc([{ cls: "Rogue", subclass: "", level: 5 }], { casterType: "half" }))) === "[4,2]");
+
+// class-level symbols: Sneak Attack counts Rogue levels only
+const rr6 = mc([{ cls: "Rogue", subclass: "", level: 6 }, { cls: "Ranger", subclass: "", level: 1 }]);
+const c6 = contextOf(rr6, null);
+check("ROGUE symbol = rogue level", resolveSymbol("ROGUE", c6) === 6 && resolveSymbol("RANGER", c6) === 1 && resolveSymbol("WIZARD", c6) === 0);
+check("Rogue 6 / Ranger 1: Sneak Attack 3d6, not 4d6", parseDice("ceil(ROGUE/2)d6", c6).terms[0].count === 3);
+check("L stays total level", resolveSymbol("L", c6) === 7);
+check("{ROGUE} note token", noteTokens("+{ROGUE} dmg, L{L}", c6) === "+6 dmg, L7");
+check("seed Sneak Attack uses ROGUE", seedRogue().options.find(o => o.name === "Sneak Attack").effects.dice[0].expr === "ceil(ROGUE/2)d6");
+
+// migration v5: old saved data
+const old = seedRogue();
+old.options.find(o => o.name === "Sneak Attack").effects.dice[0].expr = "ceil(L/2)d6";
+const assn = old.options.find(o => o.name.startsWith("Assassinate"));
+assn.effects.dice[0].expr = "L"; assn.effects.note = "Extra {L} damage";
+const custom = makeOption({ name: "My homebrew", effects: { dice: [{ expr: "Ld4", type: "" }] } });
+old.options.push(custom);
+old.state.hitDiceUsed = 2; delete old.state.hdUsed;
+migrateCharacterV5(old);
+check("v5: Sneak Attack L → ROGUE", old.options.find(o => o.name === "Sneak Attack").effects.dice[0].expr === "ceil(ROGUE/2)d6");
+check("v5: Assassinate L → ROGUE (expr + note)", assn.effects.dice[0].expr === "ROGUE" && assn.effects.note === "Extra {ROGUE} damage");
+check("v5: non-class options untouched", custom.effects.dice[0].expr === "Ld4");
+check("v5: hitDiceUsed → hdUsed", old.state.hdUsed.d8 === 2 && old.state.hitDiceUsed === undefined);
+migrateCharacterV5(old);
+check("v5: idempotent", old.options.find(o => o.name === "Sneak Attack").effects.dice[0].expr === "ceil(ROGUE/2)d6" && old.state.hdUsed.d8 === 2);
+const lohCh = mc([{ cls: "Paladin", subclass: "", level: 3 }]);
+lohCh.actions.push(featureAction({ name: "Lay On Hands (1)", procedure: "Pool {L} × 5", damage: [{ expr: "Ld6", type: "healing" }] }));
+migrateCharacterV5(lohCh);
+check("v5: Ld6 count rewritten too", lohCh.actions[0].damage[0].expr === "PALADINd6" && lohCh.actions[0].procedure === "Pool {PALADIN} × 5");
+check("PALADINd6 parses", parseDice("PALADINd6", contextOf(lohCh, null)).terms[0].count === 3);
+
+// Hit Dice pools + 2024 Long Rest
+check("single class: one pool from ch.hitDie", JSON.stringify(hitDicePools(seedRogue()).map(p => p.die + p.max)) === '["d85"]');
+const pools = hitDicePools(rr6);
+check("Rogue 6 / Ranger 1: 6d8 + 1d10", pools.length === 2 && pools[0].die === "d8" && pools[0].max === 6 && pools[1].die === "d10" && pools[1].max === 1, JSON.stringify(pools));
+rr6.state.hdUsed = { d8: 4, d10: 1 };
+longRest(rr6);
+check("Long Rest restores ALL Hit Dice (2024)", hitDicePools(rr6).every(p => p.used === 0));
+
+// prerequisites
+const fin = mc([{ cls: "Rogue", subclass: "", level: 5 }], { abilities: { str: 10, dex: 18, con: 14, int: 12, wis: 12, cha: 8 } });
+const pre = multiclassPrereqs(fin, [{ cls: "Rogue" }, { cls: "Ranger" }]);
+check("Ranger needs WIS 13: WIS 12 fails, DEX ok", pre.filter(p => !p.ok).map(p => p.abilities.join()).join() === "wis", JSON.stringify(pre));
+check("Fighter: STR or DEX", multiclassPrereqs(fin, [{ cls: "Fighter" }])[0].ok === true);
+
+// per-class spellcasting ability (only with 2+ casting classes)
+const cw = mc([{ cls: "Cleric", subclass: "", level: 3 }, { cls: "Wizard", subclass: "", level: 2 }], { spellAbility: "wis", abilities: { str: 10, dex: 10, con: 10, int: 16, wis: 14, cha: 10 } });
+const mm = spellFromLibrary("Magic Missile", cw), gb = spellFromLibrary("Guiding Bolt", cw);
+check("library spell gets its class", mm.spellClass === "Wizard" && gb.spellClass === "Cleric");
+check("Wizard spell uses INT, Cleric spell WIS", contextOf(cw, mm).spellMod === 3 && contextOf(cw, gb).spellMod === 2);
+const solo = mc([{ cls: "Wizard", subclass: "", level: 2 }], { spellAbility: "cha" });
+check("single caster keeps the editable ability", contextOf(solo, spellFromLibrary("Magic Missile", solo)).abilityKey === "cha");
+
+// level-up preview (pure)
+fin.abilities.wis = 13; fin.maxHp = 38; fin.state.hp = 38;
+const before = JSON.stringify(fin);
+const lp = levelUpPreview(fin, "Ranger");
+check("preview leaves the character untouched", JSON.stringify(fin) === before);
+check("preview: new class, total 6, Ranger 1", lp.isNew && lp.totalAfter === 6 && lp.classLevel === 1);
+check("preview: +8 HP (d10 fixed 6 + CON 2)", lp.hp.die === "d10" && lp.hp.gain === 8, JSON.stringify(lp.hp));
+check("preview: slots none → [2]", lp.slotsBefore.length === 0 && JSON.stringify(lp.slotsAfter) === "[2]");
+check("preview: spell ability becomes WIS", lp.spellAbility === "wis");
+check("preview: prereqs ok at WIS 13", lp.prereqOk);
+check("preview: Ranger level-1 features listed", ["Spellcasting (Ranger)", "Favored Enemy", "Weapon Mastery (Ranger)"].every(n => lp.features.some(f => f.name === n)));
+check("preview: multiclass proficiencies", /Martial weapons/.test(lp.profs));
+check("preview: PB stays +3 at 6", lp.pbBefore === 3 && lp.pbAfter === 3);
+const lpR = levelUpPreview(fin, "Rogue");
+check("preview Rogue 6: d8 → +7 HP, no prereqs", !lpR.isNew && lpR.hp.gain === 7 && lpR.prereqs.length === 0);
+
+// Ranger library
+check("Ranger class library present", CLASS_LIBRARY.Ranger.features.length >= 15);
+const rangerL1 = ["Alarm","Animal Friendship","Cure Wounds","Detect Magic","Detect Poison and Disease","Ensnaring Strike","Entangle","Fog Cloud","Goodberry","Hail of Thorns","Hunter's Mark","Jump","Longstrider","Speak with Animals"];
+const onList = SPELL_LIBRARY.filter(s => s.level === 1 && s.classes.includes("ranger")).map(s => s.name).sort();
+check("all 14 level-1 Ranger spells tagged", JSON.stringify(onList) === JSON.stringify(rangerL1.slice().sort()), JSON.stringify(onList));
+}
+
 console.log(fails ? `\n${fails} FAILURES` : "\nALL TESTS PASSED");
 process.exit(fails ? 1 : 0);

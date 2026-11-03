@@ -235,6 +235,8 @@ main { max-width: 860px; margin: 0 auto; padding: 12px; }
 .skill .dot { color: var(--pip-empty); font-size: 12px; }
 .skill .dot.l1 { color: var(--gold); }
 .skill .dot.l2 { color: var(--accent); }
+.skill .advtag { font-size: 10px; font-weight: 700; color: var(--gold); border: 1px solid currentColor; border-radius: 3px; padding: 0 3px; }
+.skill .advtag.dis { color: var(--accent); }
 
 /* equipment & coin */
 .equiprow { display: flex; align-items: center; gap: 8px; padding: 3px 0; border-bottom: 1px dotted var(--line); }
@@ -377,6 +379,10 @@ main { max-width: 860px; margin: 0 auto; padding: 12px; }
 .instructions b.hit { color: var(--accent); }
 .mmx { display: flex; gap: 8px; margin: 10px 0; }
 .mmx .stat { flex: 1; }
+.lvtable { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 14px; }
+.lvtable td { padding: 4px 6px; border-bottom: 1px solid var(--line, rgba(0,0,0,.1)); }
+.lvtable td:first-child { color: var(--muted, #888); width: 34%; }
+.lvtable b.up { color: var(--gold, #b8860b); }
 .warnbox {
   background: var(--accent-soft); color: var(--accent);
   border-radius: 8px; padding: 8px 12px; margin: 8px 0; font-size: 13.5px; font-weight: 600;
@@ -502,6 +508,27 @@ const CLASSES = {
   "Fighter": "none", "Monk": "none", "Paladin": "half", "Ranger": "half",
   "Rogue": "none", "Sorcerer": "full", "Warlock": "pact", "Wizard": "full"
 };
+// Subclasses that turn a non-caster into a third caster (Intelligence-based).
+const THIRD_CASTER_SUBCLASSES = { "Fighter": "Eldritch Knight", "Rogue": "Arcane Trickster" };
+
+// Per-class facts the multiclassing rules need (PHB ch. 2 + each class's "Core Traits" and
+// "As a Multiclass Character"). primary: every entry needs a score of 13+ to multiclass
+// (into the new class AND out of your current ones); a nested array means "either".
+// multiProfs: what you gain when this is NOT your first class.
+const CLASS_INFO = {
+  "Barbarian": { hitDie: "d12", primary: ["str"],          spellAbility: null,  multiProfs: "Martial weapons; Shields" },
+  "Bard":      { hitDie: "d8",  primary: ["cha"],          spellAbility: "cha", multiProfs: "one skill of your choice; one Musical Instrument; Light armor" },
+  "Cleric":    { hitDie: "d8",  primary: ["wis"],          spellAbility: "wis", multiProfs: "Light and Medium armor; Shields" },
+  "Druid":     { hitDie: "d8",  primary: ["wis"],          spellAbility: "wis", multiProfs: "Light armor; Shields" },
+  "Fighter":   { hitDie: "d10", primary: [["str", "dex"]], spellAbility: null,  multiProfs: "Martial weapons; Light and Medium armor; Shields" },
+  "Monk":      { hitDie: "d8",  primary: ["dex", "wis"],   spellAbility: null,  multiProfs: "Hit Point Die only" },
+  "Paladin":   { hitDie: "d10", primary: ["str", "cha"],   spellAbility: "cha", multiProfs: "Martial weapons; Light and Medium armor; Shields" },
+  "Ranger":    { hitDie: "d10", primary: ["dex", "wis"],   spellAbility: "wis", multiProfs: "Martial weapons; one skill from Animal Handling, Athletics, Insight, Investigation, Nature, Perception, Stealth or Survival; Light and Medium armor; Shields" },
+  "Rogue":     { hitDie: "d8",  primary: ["dex"],          spellAbility: null,  multiProfs: "one skill from the Rogue list (Acrobatics, Athletics, Deception, Insight, Intimidation, Investigation, Perception, Persuasion, Sleight of Hand, Stealth); Thieves' Tools; Light armor" },
+  "Sorcerer":  { hitDie: "d6",  primary: ["cha"],          spellAbility: "cha", multiProfs: "Hit Point Die only" },
+  "Warlock":   { hitDie: "d8",  primary: ["cha"],          spellAbility: "cha", multiProfs: "Light armor" },
+  "Wizard":    { hitDie: "d6",  primary: ["int"],          spellAbility: "int", multiProfs: "Hit Point Die only" }
+};
 
 // 2024 weapons table (PHB ch. 6) — used by the "add weapon" quick-pick in the editor.
 // dmg uses the engine dice language; MOD = the attack ability modifier.
@@ -592,7 +619,7 @@ const CLASS_LIBRARY = {
       { level: 1, name: "Sneak Attack", as: "option",
         description: "Once per turn, extra damage with a Finesse or Ranged weapon when you have Advantage, or when an ally is within 5 ft of the target.",
         applies: { mode: "tags", tags: ["finesse", "ranged"], actionIds: [] }, requires: "attack",
-        effects: { dice: [{ expr: "ceil(L/2)d6", type: "" }], oncePerTurn: true,
+        effects: { dice: [{ expr: "ceil(ROGUE/2)d6", type: "" }], oncePerTurn: true,
           note: "Needs Advantage OR an ally within 5 ft of the target who isn't Incapacitated (and no Disadvantage). Damage type = the weapon's." } },
       { level: 1, name: "Thieves' Cant", description: "You know Thieves' Cant and one other language.",
         procedure: "No roll — a secret mix of jargon, slang and code." },
@@ -664,8 +691,8 @@ const CLASS_LIBRARY = {
         { level: 3, name: "Assassinate", as: "option",
           description: "Advantage on Initiative, and on attacks in round 1 against creatures that haven't acted. A Sneak Attack hit that round adds your Rogue level in damage.",
           applies: { mode: "tags", tags: ["weapon"], actionIds: [] }, requires: "attack",
-          effects: { advantage: true, dice: [{ expr: "L", type: "" }],
-            note: "Round 1 only, against a creature that hasn't taken its turn. The extra {L} damage needs the attack to include a Sneak Attack hit." } },
+          effects: { advantage: true, dice: [{ expr: "ROGUE", type: "" }],
+            note: "Round 1 only, against a creature that hasn't taken its turn. The extra {ROGUE} damage needs the attack to include a Sneak Attack hit." } },
         { level: 3, name: "Assassin's Tools", description: "You gain and are proficient with a Disguise Kit and a Poisoner's Kit.",
           procedure: "Both are already in your equipment list." },
         { level: 9, name: "Infiltration Expertise", description: "Mimic speech or handwriting after an hour of study; Steady Aim no longer drops your Speed to 0.",
@@ -747,7 +774,7 @@ const CLASS_LIBRARY = {
         { level: 3, name: "Life Domain Spells", description: "Always prepared: 3 Aid, Bless, Cure Wounds, Lesser Restoration; 5 Mass Healing Word, Revivify; 7 Aura of Life, Death Ward; 9 Greater Restoration, Mass Cure Wounds.",
           procedure: "Add them with the spell picker — they don't count against your prepared spells." },
         { level: 3, name: "Preserve Life", time: "action", description: "Channel Divinity: restore five times your Cleric level in Hit Points, split among Bloodied creatures within 30 ft.",
-          procedure: "That's {L} × 5 Hit Points to divide as you like, but no creature can go above half its Hit Point maximum." },
+          procedure: "That's {CLERIC} × 5 Hit Points to divide as you like, but no creature can go above half its Hit Point maximum." },
         { level: 6, name: "Blessed Healer", description: "Healing others with a spell slot also heals you for 2 + the slot's level.",
           procedure: "Applies once per casting, only when the spell heals someone other than you." },
         { level: 17, name: "Supreme Healing", description: "Healing dice from spells and Channel Divinity are treated as maximum rolls.",
@@ -757,7 +784,7 @@ const CLASS_LIBRARY = {
         { level: 3, name: "Light Domain Spells", description: "Always prepared: 3 Burning Hands, Faerie Fire, Scorching Ray, See Invisibility; 5 Daylight, Fireball; 7 Arcane Eye, Wall of Fire; 9 Flame Strike, Scrying.",
           procedure: "Add them with the spell picker — they don't count against your prepared spells." },
         { level: 3, name: "Radiance of the Dawn", time: "action",
-          attack: "save", saveAbility: "con", saveHalf: true, damage: [{ expr: "2d10+L", type: "radiant" }],
+          attack: "save", saveAbility: "con", saveHalf: true, damage: [{ expr: "2d10+CLERIC", type: "radiant" }],
           description: "Channel Divinity: a 30-ft Emanation dispels magical Darkness and deals 2d10 + your Cleric level Radiant on a failed CON save.",
           procedure: "Choose who in the Emanation is affected; each makes a CON save vs. DC {DC}, taking half on a success." },
         { level: 3, name: "Warding Flare", time: "reaction", description: "Reaction: impose Disadvantage on an attack roll within 30 ft. WIS modifier uses per Long Rest.",
@@ -797,7 +824,7 @@ const CLASS_LIBRARY = {
   Paladin: {
     features: [
       { level: 1, name: "Lay On Hands", time: "bonus", description: "A pool of five times your Paladin level in healing, spent as a Bonus Action by touch. 5 points also cure the Poisoned condition.",
-        procedure: "Your pool holds {L} × 5 Hit Points, back on a Long Rest. Bonus Action: touch a creature (including yourself) and spend any amount. Spending 5 to remove Poisoned heals nothing." },
+        procedure: "Your pool holds {PALADIN} × 5 Hit Points, back on a Long Rest. Bonus Action: touch a creature (including yourself) and spend any amount. Spending 5 to remove Poisoned heals nothing." },
       { level: 1, name: "Spellcasting (Paladin)", description: "Half caster: Charisma-based Paladin spells, prepared and swappable on a Long Rest.",
         procedure: "Set Spell ability to Charisma. Your spell save DC is {DC}. You get spell slots from level 1 in the 2024 rules." },
       { level: 1, name: "Weapon Mastery (Paladin)", description: "Use the mastery properties of two kinds of weapons you're proficient with; change them on a Long Rest.",
@@ -845,7 +872,7 @@ const CLASS_LIBRARY = {
       ],
       "Oath of Glory": [
         { level: 3, name: "Inspiring Smite", description: "Channel Divinity right after Divine Smite: hand out 2d8 + your Paladin level in Temporary Hit Points within 30 ft.",
-          procedure: "Roll 2d8 + {L} and divide the total among creatures of your choice within 30 ft, yourself included." },
+          procedure: "Roll 2d8 + {PALADIN} and divide the total among creatures of your choice within 30 ft, yourself included." },
         { level: 3, name: "Oath of Glory Spells", description: "Always prepared: 3 Guiding Bolt, Heroism; 5 Enhance Ability, Magic Weapon; 9 Haste, Protection from Energy; 13 Compulsion, Freedom of Movement; 17 Legend Lore, Yolande's Regal Presence.",
           procedure: "Add them with the spell picker — they don't count against your prepared spells." },
         { level: 3, name: "Peerless Athlete", time: "bonus", description: "Channel Divinity: 1 hour of Advantage on Athletics and Acrobatics, and +10 ft on jumps.",
@@ -866,7 +893,7 @@ const CLASS_LIBRARY = {
         { level: 7, name: "Aura of Warding", description: "You and your allies have Resistance to Necrotic, Psychic and Radiant damage inside your Aura of Protection.",
           procedure: "Halve that damage while in the aura." },
         { level: 15, name: "Undying Sentinel", description: "Drop to 1 Hit Point instead of 0 and regain three times your Paladin level. Once per Long Rest.",
-          procedure: "That's {L} × 3 Hit Points. You also stop aging visibly." },
+          procedure: "That's {PALADIN} × 3 Hit Points. You also stop aging visibly." },
         { level: 20, name: "Elder Champion", time: "bonus", description: "Bonus Action for 1 minute: regain 10 HP at the start of each turn, cast Paladin spells as a Bonus Action, and enemies have Disadvantage on saves against your spells and Channel Divinity.",
           procedure: "Once per Long Rest, or spend a level 5 spell slot to restore it." },
       ],
@@ -887,6 +914,49 @@ const CLASS_LIBRARY = {
     },
   },
 
+  Ranger: {
+    // Base class only (PHB ch. 3); the four subclasses are not in yet.
+    features: [
+      { level: 1, name: "Spellcasting (Ranger)", description: "Half caster: Wisdom-based Ranger spells. Two prepared at level 1 (Cure Wounds and Ensnaring Strike recommended); swap one on a Long Rest.",
+        procedure: "Spell ability Wisdom — your spell save DC is {DC}. Prepared spells by Ranger level: 2, 3, 4, 5, 6, 6, 7, 7, 9, 9, 10, 10, 11, 11, 12, 12, 14, 14, 15, 15. A Druidic Focus works as your spellcasting focus." },
+      { level: 1, name: "Favored Enemy", grantsSpells: ["Hunter's Mark"],
+        description: "Hunter's Mark is always prepared, and you can cast it without a slot: twice per Long Rest (3 at Ranger 5, 4 at 9, 5 at 13, 6 at 17).",
+        procedure: "A free cast spends no slot — after pressing Use on Hunter's Mark, click the slot pip back on. Then toggle \"Hunter's Mark: marked target\" on attacks against that creature." },
+      { level: 1, name: "Hunter's Mark: marked target", as: "option",
+        description: "Your attack hits the creature marked by your Hunter's Mark: +1d6 Force.",
+        applies: { mode: "all", tags: [], actionIds: [] }, requires: "attack",
+        effects: { dice: [{ expr: "1d6", type: "force" }],
+          note: "Only against the creature you marked, while Hunter's Mark (Concentration) lasts. If it drops to 0 HP, a Bonus Action moves the mark." } },
+      { level: 1, name: "Weapon Mastery (Ranger)", description: "Use the mastery properties of two kinds of weapons you're proficient with (e.g. Longbows and Shortswords); change them on a Long Rest.",
+        procedure: "The mastery is shown on each weapon's action." },
+      { level: 2, name: "Deft Explorer", description: "Expertise in one skill you're proficient in, and two languages of your choice.",
+        procedure: "Set that skill to Expertise in Edit → Skills." },
+      { level: 2, name: "Fighting Style (Ranger)", description: "A Fighting Style feat (Archery for bow users), or Druidic Warrior: two Druid cantrips that count as Ranger spells and use Wisdom.",
+        procedure: "Add the style from the feat quick-pick in Edit → Options. Druid cantrips aren't in the spell library yet — add them as custom spells (Guidance and Starry Wisp are recommended)." },
+      { level: 5, name: "Extra Attack", description: "Attack twice with the Attack action.",
+        procedure: "Roll each attack separately — the app resolves one at a time. Doesn't stack with Extra Attack from another class." },
+      { level: 6, name: "Roving", description: "Speed +10 ft while not in Heavy armor, plus a Climb Speed and Swim Speed equal to your Speed.",
+        procedure: "Raise Speed by 10 in Edit → Character." },
+      { level: 9, name: "Expertise (Ranger)", description: "Expertise in two more skills you're proficient in.",
+        procedure: "Set them to Expertise in Edit → Skills." },
+      { level: 10, name: "Tireless", time: "action", description: "Magic action: gain 1d8 + Wisdom modifier Temporary HP (min 1), a number of times equal to your Wisdom modifier per Long Rest. A Short Rest also removes 1 Exhaustion level.",
+        procedure: "Roll 1d8 {WIS} and set that as Temp HP on the sheet (minimum 1). Uses: {WIS} per Long Rest (minimum 1)." },
+      { level: 13, name: "Relentless Hunter", description: "Taking damage can't break your Concentration on Hunter's Mark.",
+        procedure: "Skip the Concentration save for Hunter's Mark when you take damage." },
+      { level: 14, name: "Nature's Veil", time: "bonus", description: "Bonus Action: you're Invisible until the end of your next turn. Uses = Wisdom modifier (min 1) per Long Rest.",
+        procedure: "Uses: {WIS} per Long Rest (minimum 1). Remove the marker at the end of your next turn.",
+        setFlags: [{ label: "Invisible (Nature's Veil)", clear: "manual" }] },
+      { level: 17, name: "Precise Hunter", as: "option",
+        description: "Advantage on attack rolls against the creature marked by your Hunter's Mark.",
+        applies: { mode: "all", tags: [], actionIds: [] }, requires: "attack",
+        effects: { advantage: true, note: "Only against your Hunter's Mark target." } },
+      { level: 18, name: "Feral Senses", description: "Blindsight 30 ft.",
+        procedure: "Within 30 ft you see creatures even if they're Invisible or you're Blinded." },
+      { level: 20, name: "Foe Slayer", description: "Your Hunter's Mark damage die is a d10 instead of a d6.",
+        procedure: "Change the dice of the \"Hunter's Mark: marked target\" option to 1d10 in Edit → Options." }
+    ]
+  },
+
   Wizard: {
     features: [
       { level: 1, name: "Spellcasting (Wizard)", description: "Full caster: Intelligence-based spells prepared from your spellbook.",
@@ -894,7 +964,7 @@ const CLASS_LIBRARY = {
       { level: 1, name: "Ritual Adept", description: "Cast any Ritual-tagged spell in your spellbook as a Ritual, prepared or not.",
         procedure: "You must read from the book to do it — it takes 10 minutes longer and costs no slot." },
       { level: 1, name: "Arcane Recovery", description: "On a Short Rest, recover spell slots totalling half your Wizard level (round up), none above level 5. Once per Long Rest.",
-        procedure: "At level {L} that's up to {L} halved, rounded up, in slot levels — click the slot pips back on." },
+        procedure: "At Wizard level {WIZARD} that's up to {WIZARD} halved, rounded up, in slot levels — click the slot pips back on." },
       { level: 2, name: "Scholar", description: "Expertise in one of Arcana, History, Investigation, Medicine, Nature or Religion.",
         procedure: "Set that skill to 2 in the sheet's skill list." },
       { level: 5, name: "Memorize Spell", description: "On a Short Rest, swap one prepared level 1+ spell for another from your spellbook.",
@@ -909,7 +979,7 @@ const CLASS_LIBRARY = {
         { level: 3, name: "Abjuration Savant", description: "Two free Abjuration spells of level 2 or lower in your book, plus one more at each new slot level.",
           procedure: "No roll — copying these costs nothing in time or money." },
         { level: 3, name: "Arcane Ward", description: "Casting an Abjuration spell with a slot creates a ward with 2 × Wizard level + INT Hit Points that soaks damage for you.",
-          procedure: "The ward holds {L} × 2 + {INT} Hit Points. Abjuration spells restore twice the slot's level, or spend a slot as a Bonus Action for the same. Once per Long Rest to create." },
+          procedure: "The ward holds {WIZARD} × 2 + {INT} Hit Points. Abjuration spells restore twice the slot's level, or spend a slot as a Bonus Action for the same. Once per Long Rest to create." },
         { level: 6, name: "Projected Ward", time: "reaction", description: "Reaction: your Arcane Ward absorbs damage for a creature within 30 ft.",
           procedure: "Any damage beyond the ward's remaining Hit Points still hits that creature." },
         { level: 10, name: "Spell Breaker", description: "Counterspell and Dispel Magic always prepared; Dispel Magic as a Bonus Action with your PB added, and the slot isn't spent if it fails.",
@@ -1071,10 +1141,14 @@ const SPELL_LIBRARY = [
     procedure: "You choose who in the Emanation is affected — each makes a CON save vs. your spell DC." },
 
   /* ================= LEVEL 1 ================= */
-  { name: "Alarm", level: 1, school: "Abjuration", classes: ["wizard"], time: "none", range: "30 ft", duration: "8 hours", ritual: true,
+  { name: "Alarm", level: 1, school: "Abjuration", classes: ["wizard", "ranger"], time: "none", range: "30 ft", duration: "8 hours", ritual: true,
     attack: "none",
     description: "Ward a 20-ft Cube; an audible or mental alarm warns you of intruders. 1 minute or Ritual.",
     procedure: "No roll. Name the creatures that won't trigger it when you cast it." },
+  { name: "Animal Friendship", level: 1, school: "Enchantment", classes: ["ranger"], time: "action", range: "30 ft", duration: "24 hours",
+    attack: "save", saveAbility: "wis", saveHalf: false, count: 1, countLabel: "Beasts", upcast: { mode: "count" },
+    description: "A Beast you can see: WIS save or Charmed for 24 hours.",
+    procedure: "WIS save vs. DC {DC}. The spell ends if you or one of your allies damages the target. Upcast: one more Beast per slot level above 1." },
   { name: "Bane", level: 1, school: "Enchantment", classes: ["cleric"], time: "action", range: "30 ft", duration: "Concentration, 1 min", conc: true,
     attack: "save", saveAbility: "cha", saveHalf: false, count: 3, countLabel: "creatures", upcast: { mode: "count" },
     description: "Up to three creatures: CHA save or subtract 1d4 from their attack rolls and saves.",
@@ -1111,7 +1185,7 @@ const SPELL_LIBRARY = [
     attack: "none", upcast: { mode: "none" },
     description: "Create or destroy up to 10 gallons of water, or rain/fog in a 30-ft Cube.",
     procedure: "No roll. Upcast: +10 gallons, or +5 ft of Cube, per slot level above 1." },
-  { name: "Cure Wounds", level: 1, school: "Abjuration", classes: ["cleric", "paladin"], time: "action", range: "Touch", duration: "Instantaneous",
+  { name: "Cure Wounds", level: 1, school: "Abjuration", classes: ["cleric", "paladin", "ranger"], time: "action", range: "Touch", duration: "Instantaneous",
     attack: "none", damage: [{ expr: "2d8+MOD", type: "healing" }], upcast: { mode: "dice", expr: "2d8", type: "healing" },
     description: "Touch: heal 2d8 + your spellcasting modifier. +2d8 per slot level above 1.",
     procedure: "No roll to hit — touch the creature and roll the healing." },
@@ -1119,11 +1193,11 @@ const SPELL_LIBRARY = [
     attack: "none",
     description: "Sense Aberrations, Celestials, Elementals, Fey, Fiends and Undead within 30 ft.",
     procedure: "No roll. Blocked by 1 ft of stone/dirt/wood, 1 inch of metal, or a thin sheet of lead." },
-  { name: "Detect Magic", level: 1, school: "Divination", classes: ["cleric", "paladin", "wizard"], time: "action", range: "Self", duration: "Concentration, 10 min", conc: true, ritual: true,
+  { name: "Detect Magic", level: 1, school: "Divination", classes: ["cleric", "paladin", "wizard", "ranger"], time: "action", range: "Self", duration: "Concentration, 10 min", conc: true, ritual: true,
     attack: "none",
     description: "Sense magic within 30 ft; a Magic action reveals the aura and school.",
     procedure: "No roll. Blocked by 1 ft of stone/dirt/wood, 1 inch of metal, or a thin sheet of lead." },
-  { name: "Detect Poison and Disease", level: 1, school: "Divination", classes: ["cleric", "paladin"], time: "action", range: "Self", duration: "Concentration, 10 min", conc: true, ritual: true,
+  { name: "Detect Poison and Disease", level: 1, school: "Divination", classes: ["cleric", "paladin", "ranger"], time: "action", range: "Self", duration: "Concentration, 10 min", conc: true, ritual: true,
     attack: "none",
     description: "Sense poisons, venomous creatures and magical contagions within 30 ft.",
     procedure: "No roll. You learn the kind of poison, creature or contagion in each case." },
@@ -1139,6 +1213,14 @@ const SPELL_LIBRARY = [
     attack: "none", damage: [{ expr: "2d8", type: "radiant" }], upcast: { mode: "dice", expr: "1d8", type: "radiant" },
     description: "Right after a melee hit: +2d8 Radiant (+1d8 vs. Fiends and Undead). +1d8 per slot level above 1.",
     procedure: "Bonus Action taken immediately after hitting with a Melee weapon or an Unarmed Strike. Add 1d8 more if the target is a Fiend or an Undead." },
+  { name: "Ensnaring Strike", level: 1, school: "Conjuration", classes: ["ranger"], time: "bonus", range: "Self", duration: "Concentration, 1 min", conc: true,
+    attack: "save", saveAbility: "str", saveHalf: false, damage: [{ expr: "1d6", type: "piercing" }], upcast: { mode: "dice", expr: "1d6", type: "piercing" },
+    description: "Right after a weapon hit: STR save or Restrained by vines, taking 1d6 Piercing at the start of each of its turns.",
+    procedure: "Bonus Action immediately after hitting a creature with a weapon. STR save vs. DC {DC} (Large or bigger: Advantage). Fail = Restrained until the spell ends, and the damage hits at the start of each of its turns; success = the spell ends. The target or a creature within reach can take an action for a STR (Athletics) check vs. DC {DC} to end it." },
+  { name: "Entangle", level: 1, school: "Conjuration", classes: ["ranger"], time: "action", range: "90 ft", duration: "Concentration, 1 min", conc: true,
+    attack: "save", saveAbility: "str", saveHalf: false,
+    description: "20-ft square of grasping plants: Difficult Terrain, and creatures in it make a STR save or are Restrained.",
+    procedure: "Every creature other than you in the square when you cast it: STR save vs. DC {DC} or Restrained until the spell ends. A Restrained creature can take an action for a STR (Athletics) check vs. DC {DC} to free itself." },
   { name: "Expeditious Retreat", level: 1, school: "Transmutation", classes: ["wizard"], time: "bonus", range: "Self", duration: "Concentration, 10 min", conc: true,
     attack: "none",
     description: "Dash now, and Dash as a Bonus Action every turn while it lasts.",
@@ -1155,14 +1237,26 @@ const SPELL_LIBRARY = [
     attack: "none",
     description: "A CR 0 Beast-shaped spirit serves you: telepathy within 100 ft, shared senses, and it can deliver touch spells. 1 hour or Ritual.",
     procedure: "The familiar rolls its own Initiative and can't attack. Bonus Action to see through its eyes. It can deliver your touch spells with its Reaction." },
+  { name: "Goodberry", level: 1, school: "Conjuration", classes: ["ranger"], time: "action", range: "Self", duration: "24 hours",
+    attack: "none",
+    description: "Ten magic berries: eating one (Bonus Action) restores 1 HP and feeds a creature for a day.",
+    procedure: "Any creature can take a Bonus Action to eat a berry. Uneaten berries disappear when the spell ends." },
   { name: "Guiding Bolt", level: 1, school: "Evocation", classes: ["cleric"], time: "action", range: "120 ft", duration: "1 round",
     attack: "attack", damage: [{ expr: "4d6", type: "radiant" }], upcast: { mode: "dice", expr: "1d6", type: "radiant" },
     description: "Ranged spell attack, 4d6 Radiant; the next attack against the target has Advantage.",
     procedure: "Make a ranged spell attack. On a hit, apply the damage — the next attack roll against that target before the end of your next turn has Advantage." },
+  { name: "Hail of Thorns", level: 1, school: "Conjuration", classes: ["ranger"], time: "bonus", range: "Self", duration: "Instantaneous",
+    attack: "save", saveAbility: "dex", saveHalf: true, damage: [{ expr: "1d10", type: "piercing" }], upcast: { mode: "dice", expr: "1d10", type: "piercing" },
+    description: "Right after a Ranged weapon hit: the target and every creature within 5 ft of it make a DEX save — 1d10 Piercing, half on a success.",
+    procedure: "Bonus Action immediately after hitting a creature with a Ranged weapon. The target and each creature within 5 ft of it: DEX save vs. DC {DC}. Fail = full damage, success = half. Comes on top of the weapon's damage." },
   { name: "Heroism", level: 1, school: "Enchantment", classes: ["paladin"], time: "action", range: "Touch", duration: "Concentration, 1 min", conc: true,
     attack: "none", count: 1, countLabel: "creatures", upcast: { mode: "count" },
     description: "A willing creature is immune to Frightened and gains Temporary HP equal to your spellcasting modifier at the start of each of its turns.",
     procedure: "No roll. The temp HP arrive at the start of each of the target's turns, so they refresh every round." },
+  { name: "Hunter's Mark", level: 1, school: "Divination", classes: ["ranger"], time: "bonus", range: "90 ft", duration: "Concentration, 1 hour", conc: true,
+    attack: "none",
+    description: "Mark a creature as your quarry: +1d6 Force whenever you hit it with an attack roll, and Advantage on WIS (Perception or Survival) checks to find it.",
+    procedure: "Then toggle \"Hunter's Mark: marked target\" on attacks against it. If it drops to 0 HP, a Bonus Action moves the mark to a new creature. A higher slot only extends the Concentration: level 3–4 up to 8 hours, 5+ up to 24 hours." },
   { name: "Illusory Script", level: 1, school: "Illusion", classes: ["wizard"], time: "none", range: "Touch", duration: "10 days", ritual: true,
     attack: "none",
     description: "Writing only chosen readers can understand; others see gibberish. 1 minute or Ritual.",
@@ -1171,11 +1265,11 @@ const SPELL_LIBRARY = [
     attack: "save", saveAbility: "con", saveHalf: true, damage: [{ expr: "2d10", type: "necrotic" }], upcast: { mode: "dice", expr: "1d10", type: "necrotic" },
     description: "Touch: CON save, 2d10 Necrotic, half on a success. +1d10 per slot level above 1.",
     procedure: "Touch the creature — no attack roll in the 2024 rules. It makes a CON save vs. DC {DC}: fail = full damage, success = half." },
-  { name: "Jump", level: 1, school: "Transmutation", classes: ["wizard"], time: "bonus", range: "Touch", duration: "1 min",
+  { name: "Jump", level: 1, school: "Transmutation", classes: ["wizard", "ranger"], time: "bonus", range: "Touch", duration: "1 min",
     attack: "none", count: 1, countLabel: "creatures", upcast: { mode: "count" },
     description: "A willing creature's jump distance triples.",
     procedure: "No roll. Upcast targets one more creature per slot level above 1." },
-  { name: "Longstrider", level: 1, school: "Transmutation", classes: ["wizard"], time: "action", range: "Touch", duration: "1 hour",
+  { name: "Longstrider", level: 1, school: "Transmutation", classes: ["wizard", "ranger"], time: "action", range: "Touch", duration: "1 hour",
     attack: "none", count: 1, countLabel: "creatures", upcast: { mode: "count" },
     description: "A creature's Speed increases by 10 ft for 1 hour.",
     procedure: "No roll. Upcast targets one more creature per slot level above 1." },
@@ -1219,6 +1313,10 @@ const SPELL_LIBRARY = [
     attack: "save", saveAbility: "wis", saveHalf: false,
     description: "Creatures of your choice in a 5-ft-radius Sphere: WIS save or Incapacitated, then Unconscious if they fail a second save.",
     procedure: "Each chosen creature in the Sphere makes a WIS save vs. DC {DC}. On a fail it is Incapacitated until the end of its next turn, then repeats the save — a second failure means Unconscious for the duration. Damage, or an ally spending an action to shake it, ends it. Creatures that don't sleep or are immune to Exhaustion succeed automatically." },
+  { name: "Speak with Animals", level: 1, school: "Divination", classes: ["ranger"], time: "action", range: "Self", duration: "10 min", ritual: true,
+    attack: "none",
+    description: "For 10 minutes you understand and talk with Beasts, and can use the Influence action's skills on them.",
+    procedure: "Most Beasts only know about survival and companionship, but they can tell you about nearby places and monsters they've noticed in the past day." },
   { name: "Tasha's Hideous Laughter", level: 1, school: "Enchantment", classes: ["wizard"], time: "action", range: "30 ft", duration: "Concentration, 1 min", conc: true,
     attack: "save", saveAbility: "wis", saveHalf: false, count: 1, countLabel: "creatures", upcast: { mode: "count" },
     description: "WIS save or Prone and Incapacitated, laughing helplessly.",
@@ -1243,7 +1341,7 @@ const SPELL_LIBRARY = [
     attack: "none", damage: [{ expr: "1d6", type: "necrotic" }], upcast: { mode: "dice", expr: "1d6", type: "necrotic" },
     description: "Right after a melee hit: +1d6 Necrotic, and a WIS save or the target is Frightened of you.",
     procedure: "Bonus Action taken immediately after hitting with a Melee weapon or an Unarmed Strike. The target makes a WIS save vs. DC {DC} or is Frightened of you; it repeats the save at the end of each of its turns." },
-  { name: "Fog Cloud", level: 1, school: "Conjuration", classes: ["wizard"], time: "action", range: "120 ft", duration: "Concentration, 1 hour", conc: true,
+  { name: "Fog Cloud", level: 1, school: "Conjuration", classes: ["wizard", "ranger"], time: "action", range: "120 ft", duration: "Concentration, 1 hour", conc: true,
     attack: "none",
     description: "A 20-ft-radius Sphere of fog, Heavily Obscured. +20 ft radius per slot level above 1.",
     procedure: "No roll. Strong wind (such as Gust of Wind) disperses it." },
@@ -2130,6 +2228,7 @@ const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
    or a flat value    e.g. 4, L, PB, MOD, DEX
    Symbols resolved against a character context:
      L   = total character level      PB  = proficiency bonus
+     ROGUE, RANGER, WIZARD … = levels in that class (0 if you have none)
      MOD = the action's attack/spellcasting ability modifier
      STR DEX CON INT WIS CHA = that ability's modifier
      ceil(X/2) floor(X/2) around any symbol or number
@@ -2146,6 +2245,8 @@ function resolveSymbol(sym, ctx) {
   if (/^\d+$/.test(sym)) return parseInt(sym, 10);
   const u = sym.toUpperCase();
   if (u === "L") return ctx.level;
+  const cls = Object.keys(CLASSES).find(k => k.toUpperCase() === u); // ROGUE, RANGER … = levels in that class
+  if (cls) return (ctx.classLevels || {})[cls] || 0;
   if (u === "PB") return ctx.pb;
   if (u === "MOD") return ctx.mod;
   const ab = u.toLowerCase();
@@ -2235,7 +2336,7 @@ let DB = null;
 
 function freshState() {
   return {
-    hp: 0, tempHp: 0, hitDiceUsed: 0,
+    hp: 0, tempHp: 0, hdUsed: {},   // spent Hit Point Dice per die size, e.g. {d8: 2}
     slotsUsed: [0,0,0,0,0,0,0,0,0], pactUsed: 0,
     res: {}, econ: { action:false, bonus:false, reaction:false },
     flags: [], perTurnUsed: {}, log: []
@@ -2311,14 +2412,96 @@ function casterTypeOf(ch) {
   return best;
 }
 
-function slotsFor(ch) {
-  const t = casterTypeOf(ch);
-  if (t === "pact" || t === "none") return [];
-  const row = SLOT_TABLES[t] && SLOT_TABLES[t][clamp(totalLevel(ch), 1, 20)];
-  return row || [];
+// --- Multiclassing --------------------------------------------
+// Everything below gives the single-class answer for a single-class character; the
+// multiclass-only UI is switched on simply by having more than one class.
+function isMulticlass(ch) { return ch.classes.length > 1; }
+function classLevel(ch, cls) { return ch.classes.reduce((s, c) => s + (c.cls === cls ? (c.level || 0) : 0), 0); }
+
+function classCasterType(c) {
+  const t = CLASSES[c.cls] || "none";
+  const third = THIRD_CASTER_SUBCLASSES[c.cls];
+  if (t === "none" && third && (c.subclass || "").toLowerCase().includes(third.toLowerCase())) return "third";
+  return t;
 }
+// The class's own spellcasting ability (Ranger → wis, Arcane Trickster → int), null if none.
+function classSpellAbility(c) {
+  if (c.spellAbility) return c.spellAbility;
+  return (CLASS_INFO[c.cls] || {}).spellAbility || (classCasterType(c) === "third" ? "int" : null);
+}
+// Classes with the Spellcasting feature (Pact Magic is separate).
+function spellcastingClasses(ch) { return ch.classes.filter(c => ["full", "half", "third"].includes(classCasterType(c))); }
+
+// 2024 multiclass caster level: all full-caster levels + half the Paladin/Ranger levels
+// (rounded UP) + a third of Eldritch Knight / Arcane Trickster levels (rounded down).
+function multiclassCasterLevel(ch) {
+  let n = 0;
+  for (const c of spellcastingClasses(ch)) {
+    const t = classCasterType(c), lv = c.level || 0;
+    n += t === "full" ? lv : t === "half" ? Math.ceil(lv / 2) : Math.floor(lv / 3);
+  }
+  return clamp(n, 0, 20);
+}
+
+// Spell slots. One class with Spellcasting → that class's own table at its class level
+// (so Rogue 5 / Ranger 1 has a level-1 Ranger's two slots). Several → the Multiclass
+// Spellcaster table (= the full-caster table) at the combined caster level.
+// A manually chosen caster type keeps the old one-table-at-total-level behaviour.
+function slotsFor(ch) {
+  const manual = ch.casterType && ch.casterType !== "auto" ? ch.casterType : null;
+  if (manual) return manual === "pact" || manual === "none" ? [] : (SLOT_TABLES[manual][clamp(totalLevel(ch), 1, 20)] || []);
+  const casters = spellcastingClasses(ch);
+  if (!casters.length) return [];
+  if (casters.length === 1) return SLOT_TABLES[classCasterType(casters[0])][clamp(casters[0].level || 1, 1, 20)] || [];
+  return SLOT_TABLES.full[multiclassCasterLevel(ch)] || [];
+}
+// Pact Magic follows Warlock levels only.
 function pactFor(ch) {
-  return casterTypeOf(ch) === "pact" ? PACT_TABLE[clamp(totalLevel(ch), 1, 20)] : null;
+  const manual = ch.casterType && ch.casterType !== "auto" ? ch.casterType : null;
+  if (manual) return manual === "pact" ? PACT_TABLE[clamp(totalLevel(ch), 1, 20)] : null;
+  const w = classLevel(ch, "Warlock");
+  return w ? PACT_TABLE[clamp(w, 1, 20)] : null;
+}
+// One line explaining where the slots come from (shown in the multiclass Edit view and the preview).
+function slotSourceText(ch) {
+  if (ch.casterType && ch.casterType !== "auto") return `Manual caster type "${ch.casterType}" at character level ${totalLevel(ch)}.`;
+  const casters = spellcastingClasses(ch);
+  const parts = [];
+  if (casters.length === 1) parts.push(`Spell slots of a level-${casters[0].level} ${casters[0].cls} (the only class with Spellcasting).`);
+  if (casters.length > 1) {
+    const how = casters.map(c => { const t = classCasterType(c), lv = c.level || 0;
+      return `${c.cls} ${lv}${t === "half" ? ` → ${Math.ceil(lv / 2)}` : t === "third" ? ` → ${Math.floor(lv / 3)}` : ""}`; });
+    parts.push(`Multiclass caster level ${multiclassCasterLevel(ch)} (${how.join(" + ")}).`);
+  }
+  if (pactFor(ch)) parts.push(`Pact Magic from Warlock ${classLevel(ch, "Warlock")}.`);
+  return parts.join(" ") || "No spellcasting class.";
+}
+
+// Hit Point Dice: one pool per die size. Single-class characters keep their editable
+// ch.hitDie; multiclass characters get each class's die from CLASS_INFO.
+function hitDicePools(ch) {
+  const max = {};
+  if (!isMulticlass(ch)) max[ch.hitDie] = totalLevel(ch);
+  else for (const c of ch.classes) {
+    const d = (CLASS_INFO[c.cls] || {}).hitDie || ch.hitDie;
+    max[d] = (max[d] || 0) + (c.level || 1);
+  }
+  const used = ch.state.hdUsed || {};
+  return Object.keys(max).sort((a, b) => parseInt(a.slice(1)) - parseInt(b.slice(1)))
+    .map(die => ({ die, max: max[die], used: clamp(used[die] || 0, 0, max[die]) }));
+}
+
+// Ability scores a multiclass build needs (13+ in every class's primary ability).
+function multiclassPrereqs(ch, classes) {
+  const out = [];
+  for (const cls of [...new Set((classes || ch.classes).map(c => c.cls || c))]) {
+    for (const p of (CLASS_INFO[cls] || {}).primary || []) {
+      const opts = Array.isArray(p) ? p : [p];
+      const best = opts.reduce((b, a) => ch.abilities[a] > ch.abilities[b] ? a : b);
+      out.push({ cls, abilities: opts, have: ch.abilities[best], best, ok: ch.abilities[best] >= 13 });
+    }
+  }
+  return out;
 }
 
 function contextOf(ch, action) {
@@ -2334,17 +2517,45 @@ function contextOf(ch, action) {
     else if (tags.includes("ranged")) abilityKey = "dex";
     else abilityKey = "str";
   }
-  if (abilityKey === "spell") abilityKey = ch.spellAbility || "int";
+  const spellAb = spellAbilityFor(ch, action);
+  if (abilityKey === "spell") abilityKey = spellAb;
   const m = ABILITIES.includes(abilityKey) ? mods[abilityKey] : 0;
-  const spellMod = mods[ch.spellAbility || "int"];
-  return { level: L, pb, mods, mod: m, abilityKey, spellMod, dc: 8 + pb + spellMod };
+  const spellMod = mods[spellAb];
+  const classLevels = {};
+  for (const c of ch.classes) classLevels[c.cls] = (classLevels[c.cls] || 0) + (c.level || 0);
+  return { level: L, pb, mods, mod: m, abilityKey, spellMod, dc: 8 + pb + spellMod, classLevels };
+}
+// A spell prepared for one class uses that class's ability. Only with 2+ spellcasting
+// classes — otherwise the character's one (editable) spellcasting ability applies.
+function spellAbilityFor(ch, action) {
+  if (action && action.spellClass && spellcastingClasses(ch).length > 1) {
+    const c = ch.classes.find(x => x.cls === action.spellClass);
+    if (c && classSpellAbility(c)) return classSpellAbility(c);
+  }
+  return ch.spellAbility || "int";
 }
 
 function skillLevel(ch, name) { return (ch.skills && ch.skills[name]) || 0; }
 function skillMod(ch, name) {
-  return mod(ch.abilities[SKILLS[name]]) + skillLevel(ch, name) * profBonus(totalLevel(ch));
+  return mod(ch.abilities[SKILLS[name]]) + skillLevel(ch, name) * profBonus(totalLevel(ch)) + skillEffects(ch, name).bonus;
 }
-function passivePerception(ch) { return 10 + skillMod(ch, "Perception"); }
+// Sheet modifiers from Options (magic items like a cloak): always active while the option exists.
+// roll: 1 = Advantage, -1 = Disadvantage, 0 = neither (both cancel out, as on attacks).
+function skillEffects(ch, name) {
+  let bonus = 0, adv = 0, dis = 0;
+  const from = [];
+  for (const o of ch.options || []) for (const s of (o.effects.skills || [])) {
+    if (s.skill !== name) continue;
+    bonus += s.bonus || 0;
+    if (s.roll === "adv") adv++;
+    if (s.roll === "dis") dis++;
+    from.push(o.name);
+  }
+  return { bonus, roll: adv && dis ? 0 : adv ? 1 : dis ? -1 : 0, from };
+}
+function acBonus(ch) { return (ch.options || []).reduce((n, o) => n + (o.effects.acBonus || 0), 0); }
+// 2024: Advantage on Perception adds 5 to Passive Perception, Disadvantage subtracts 5.
+function passivePerception(ch) { return 10 + skillMod(ch, "Perception") + 5 * skillEffects(ch, "Perception").roll; }
 
 function saveDB() { localStorage.setItem(STORE_KEY, JSON.stringify(DB)); }
 
@@ -2356,7 +2567,7 @@ function loadDB() {
       if (DB && Array.isArray(DB.characters) && DB.characters.length) { migrateDB(); return; }
     }
   } catch (e) { console.warn("load failed", e); }
-  DB = { version: 4, characters: seedCharacters(), currentId: null, settings: { useResources: false } };
+  DB = { version: 5, characters: seedCharacters(), currentId: null, settings: { useResources: false } };
   DB.currentId = DB.characters[0].id;
   saveDB();
 }
@@ -2399,7 +2610,44 @@ function migrateDB() {
     }
     DB.version = 4;
   }
+  if ((DB.version || 1) < 5) { // v5: multiclassing (Hit Dice pools, class-level symbols)
+    for (const ch of DB.characters) migrateCharacterV5(ch);
+    DB.version = 5;
+  }
   saveDB();
+}
+
+// v5, per character so imported files from older versions get it as well. Idempotent.
+function migrateCharacterV5(ch) {
+  ch.state = Object.assign(freshState(), ch.state || {});
+  if (typeof ch.state.hitDiceUsed === "number") {
+    if (ch.state.hitDiceUsed && !Object.keys(ch.state.hdUsed).length) ch.state.hdUsed = { [ch.hitDie || "d8"]: ch.state.hitDiceUsed };
+    delete ch.state.hitDiceUsed;
+  }
+  // Class features that scale with "L" really scale with that class's level (Sneak Attack
+  // = Rogue level). Same number for a single-class character, correct once multiclassed.
+  for (const item of [...(ch.actions || []), ...(ch.options || [])]) {
+    const cls = item.fromClass || classOfFeature(ch, item.name);
+    if (!cls) continue;
+    const sym = cls.toUpperCase();
+    const fixExpr = e => typeof e === "string" ? e.replace(/(^|[^A-Za-z])L(?=$|[^A-Za-z]|d\d)/g, "$1" + sym) : e;
+    const fixText = t => typeof t === "string" ? t.replace(/\{L\}/g, `{${sym}}`) : t;
+    for (const d of item.damage || []) d.expr = fixExpr(d.expr);
+    if (item.effects) {
+      for (const d of item.effects.dice || []) d.expr = fixExpr(d.expr);
+      item.effects.note = fixText(item.effects.note);
+    }
+    if (item.procedure !== undefined) item.procedure = fixText(item.procedure);
+  }
+}
+// Which of the character's classes a feature belongs to, by its library name
+// ("Sneak Attack", "Assassinate (first round)", "Lay On Hands (1)" …).
+function classOfFeature(ch, name) {
+  const base = String(name || "").replace(/\s*\([^)]*\)\s*$/, "");
+  return ch.classes.map(c => c.cls).find(cls => {
+    const e = CLASS_LIBRARY[cls];
+    return e && e.features.concat(...Object.values(e.subclasses || {})).some(f => f.name === base);
+  });
 }
 
 // Global party setting: when off, class resources (Ki, Rage, Channel Divinity …)
@@ -2467,12 +2715,14 @@ function makeOption(o) {
     effects: {
       dice: [], advantage: false, disadvantage: false, autoCrit: false, attackBonus: 0,
       slotCost: 0, upcast: null, resourceCosts: [],
-      time: null, speedZero: false, oncePerTurn: false, setFlags: [], note: ""
+      time: null, speedZero: false, oncePerTurn: false, setFlags: [], note: "",
+      skills: [], acBonus: 0
     }
   }, o, { effects: Object.assign({
       dice: [], advantage: false, disadvantage: false, autoCrit: false, attackBonus: 0,
       slotCost: 0, upcast: null, resourceCosts: [],
-      time: null, speedZero: false, oncePerTurn: false, setFlags: [], note: ""
+      time: null, speedZero: false, oncePerTurn: false, setFlags: [], note: "",
+      skills: [], acBonus: 0
     }, o.effects || {}) });
 }
 
@@ -2518,23 +2768,31 @@ function featOption(name, overrides) {
 
 // Add a class's features (and its subclass's) up to the character's level.
 // Returns how many were added; features already present by name are skipped.
-function addClassFeatures(clsName, subclass, level) {
+function addClassFeatures(clsName, subclass, level, ch, onlyLevel) {
   const entry = CLASS_LIBRARY[clsName];
   if (!entry) return 0;
-  const ch = currentChar();
-  const picked = entry.features.filter(f => f.level <= level)
-    .concat(((entry.subclasses || {})[subclass] || []).filter(f => f.level <= level));
+  ch = ch || currentChar();
+  const want = f => onlyLevel ? f.level === level : f.level <= level;
+  const picked = entry.features.filter(want)
+    .concat(((entry.subclasses || {})[subclass] || []).filter(want));
   let added = 0;
   for (const f of picked) {
     const label = `${f.name} (${f.level})`;
-    if (ch.options.some(o => o.name === label) || ch.actions.some(a => a.name === label)) continue;
+    const has = x => x.name === label || x.name === f.name;
+    // Spells a feature always prepares (Favored Enemy → Hunter's Mark).
+    for (const name of f.grantsSpells || []) {
+      if (ch.actions.some(a => a.name === name)) continue;
+      const sp = spellFromLibrary(name, ch);
+      if (sp) { sp.spellClass = clsName; sp.fromClass = clsName; ch.actions.push(sp); added++; }
+    }
+    if (ch.options.some(has) || ch.actions.some(has)) continue;
     const copy = JSON.parse(JSON.stringify(f));
-    delete copy.as; delete copy.level;
+    delete copy.as; delete copy.level; delete copy.grantsSpells;
     if (f.as === "option") {
-      ch.options.push(makeOption(Object.assign(copy, { name: label })));
+      ch.options.push(makeOption(Object.assign(copy, { name: label, fromClass: clsName })));
     } else {
       ch.actions.push(featureAction(Object.assign(copy, {
-        name: label, time: f.time || "none", tags: (f.attack ? ["class"] : ["class"])
+        name: label, time: f.time || "none", tags: ["class"], fromClass: clsName
       })));
     }
     added++;
@@ -2545,20 +2803,27 @@ function addClassFeatures(clsName, subclass, level) {
 
 function addClassFeaturesForCharacter() {
   const ch = currentChar();
-  const c = ch.classes[0] || {};
-  if (!CLASS_LIBRARY[c.cls]) {
-    alert(`No feature list for ${c.cls || "that class"} yet — the library covers ${Object.keys(CLASS_LIBRARY).join(", ")}.`);
-    return;
-  }
-  const n = addClassFeatures(c.cls, c.subclass, c.level || 1);
-  alert(n ? `Added ${n} ${c.cls} feature${n === 1 ? "" : "s"} up to level ${c.level}.`
-          : `No new features to add — you already have every ${c.cls} feature up to level ${c.level}.`);
+  const lines = ch.classes.map(c => {
+    if (!CLASS_LIBRARY[c.cls]) return `${c.cls}: no feature list yet — the library covers ${Object.keys(CLASS_LIBRARY).join(", ")}.`;
+    const n = addClassFeatures(c.cls, c.subclass, c.level || 1, ch);
+    return n ? `${c.cls}: added ${n} feature${n === 1 ? "" : "s"} up to level ${c.level}.`
+             : `${c.cls}: you already have every feature up to level ${c.level}.`;
+  });
+  alert(lines.join("\n"));
+}
+
+// Actions/options that came from one class: tagged when added, or recognised by library name.
+function classItems(ch, cls) {
+  const mine = x => x.fromClass === cls || (!x.fromClass && classOfFeature({ classes: [{ cls }] }, x.name) === cls);
+  return { actions: ch.actions.filter(a => mine(a) || (a.kind === "spell" && a.spellClass === cls)), options: ch.options.filter(mine) };
 }
 
 // Build a usable action from a spell-library entry.
-function spellFromLibrary(name) {
+function spellFromLibrary(name, ch) {
   const sp = SPELL_LIBRARY.find(x => x.name === name);
   if (!sp) return null;
+  // Which of the character's classes prepares it (matters once two classes cast spells).
+  const own = ch ? ch.classes.find(c => classSpellAbility(c) && sp.classes.includes(c.cls.toLowerCase())) : null;
   const tags = ["spell", sp.school.toLowerCase()];
   if (sp.ritual) tags.push("ritual");
   return spellAction({
@@ -2570,7 +2835,7 @@ function spellFromLibrary(name) {
     count: sp.count || 1, countLabel: sp.countLabel || "",
     concentration: !!sp.conc, tags,
     description: `${sp.level ? "Level " + sp.level : "Cantrip"} ${sp.school} · ${sp.range}${sp.duration ? " · " + sp.duration : ""}${sp.ritual ? " · Ritual" : ""} — ${sp.description}`,
-    procedure: sp.procedure
+    procedure: sp.procedure, spellClass: own ? own.cls : ""
   });
 }
 
@@ -2656,7 +2921,7 @@ function seedRogue() {
       name: "Sneak Attack",
       description: "Once per turn: extra damage with a Finesse or Ranged weapon if you have Advantage, or if an ally is within 5 ft of the target (and you don't have Disadvantage).",
       applies: { mode: "tags", tags: ["finesse", "ranged"], actionIds: [] }, requires: "attack",
-      effects: { dice: [{ expr: "ceil(L/2)d6", type: "" }], oncePerTurn: true,
+      effects: { dice: [{ expr: "ceil(ROGUE/2)d6", type: "" }], oncePerTurn: true,
         note: "Needs Advantage OR an ally within 5 ft of the target (and no Disadvantage). Damage type = weapon's type." }
     }),
     makeOption({
@@ -2671,8 +2936,8 @@ function seedRogue() {
       name: "Assassinate (first round)",
       description: "First round of combat: Advantage on attacks vs. creatures that haven't acted. If your Sneak Attack hits during that round, +Rogue level extra damage (weapon's type). You also have Advantage on Initiative.",
       applies: { mode: "tags", tags: ["weapon"], actionIds: [] }, requires: "attack",
-      effects: { advantage: true, dice: [{ expr: "L", type: "" }],
-        note: "Extra {L} damage only if the attack includes a Sneak Attack hit, and only in round 1 vs. a creature that hasn't taken its turn." }
+      effects: { advantage: true, dice: [{ expr: "ROGUE", type: "" }],
+        note: "Extra {ROGUE} damage only if the attack includes a Sneak Attack hit, and only in round 1 vs. a creature that hasn't taken its turn." }
     }),
     makeOption({
       name: "Cunning Strike: Poison",
@@ -2847,6 +3112,7 @@ function seedCharacters() { return [seedRogue(), seedCleric(), seedWizard(), see
 /* ============================================================
    SECTION 6: RULES ENGINE — resolution, costs, commit, rests
    ============================================================ */
+const CLASS_TOKEN_RE = new RegExp("\\{(" + Object.keys(CLASSES).join("|") + ")\\}", "gi");
 function noteTokens(text, ctx) {
   return String(text || "")
     .replace(/\{DC-(STR|DEX|CON|INT|WIS|CHA)\}/gi, (_, ab) => 8 + ctx.pb + ctx.mods[ab.toLowerCase()])
@@ -2854,11 +3120,13 @@ function noteTokens(text, ctx) {
     .replace(/\{PB\}/g, ctx.pb)
     .replace(/\{MOD\}/g, fmtMod(ctx.mod))
     .replace(/\{L\}/g, ctx.level)
+    .replace(CLASS_TOKEN_RE, (_, c) => (ctx.classLevels || {})[Object.keys(CLASSES).find(k => k.toUpperCase() === c.toUpperCase())] || 0)
     .replace(/\{(STR|DEX|CON|INT|WIS|CHA)\}/gi, (_, ab) => fmtMod(ctx.mods[ab.toLowerCase()]));
 }
 
 function optionApplies(opt, action) {
   const a = opt.applies || { mode: "all" };
+  if (a.mode === "none") return false;
   if (opt.requires === "attack" && action.attack !== "attack") return false;
   if (a.mode === "all") return true;
   if (a.mode === "tags") return (action.tags || []).some(t => (a.tags || []).includes(t));
@@ -3134,7 +3402,7 @@ function longRest(ch) {
   ch.state.hp = ch.maxHp; ch.state.tempHp = 0;
   ch.state.slotsUsed = [0,0,0,0,0,0,0,0,0]; ch.state.pactUsed = 0;
   for (const res of ch.resources) ch.state.res[res.id] = 0;
-  ch.state.hitDiceUsed = Math.max(0, ch.state.hitDiceUsed - Math.max(1, Math.floor(totalLevel(ch) / 2)));
+  ch.state.hdUsed = {}; // 2024: a Long Rest restores ALL spent Hit Point Dice
   ch.state.flags = ch.state.flags.filter(f => f.clear === "manual" && !/^Concentration/i.test(f.label));
   ch.state.econ = { action:false, bonus:false, reaction:false };
   ch.state.perTurnUsed = {};
@@ -3213,7 +3481,7 @@ function renderSheet() {
     </div>
 
     <div class="statrow">
-      <div class="stat"><div class="v">${ch.ac}</div><div class="l">AC</div></div>
+      <div class="stat" ${acBonus(ch) ? `title="${esc(ch.ac)} ${fmtMod(acBonus(ch))} from items/options"` : ""}><div class="v">${ch.ac + acBonus(ch)}</div><div class="l">AC</div></div>
       <div class="stat"><div class="v">${fmtMod(ctx.mods.dex + (ch.initExtra || 0))}</div><div class="l">Initiative</div></div>
       <div class="stat"><div class="v ${speedZero ? "zeroed" : ""}">${speedZero ? 0 : ch.speed}</div><div class="l">Speed</div></div>
       <div class="stat"><div class="v">${fmtMod(ctx.pb)}</div><div class="l">Prof.</div></div>
@@ -3228,9 +3496,11 @@ function renderSheet() {
       <h3>Skills</h3>
       <div class="skills">${Object.keys(SKILLS).map(name => {
         const lv = skillLevel(ch, name);
-        return `<div class="skill ${lv ? "trained" : ""}"><span class="dot l${lv}">${lv === 2 ? "★" : lv === 1 ? "●" : "○"}</span><span class="sn">${esc(name)}</span><b>${fmtMod(skillMod(ch, name))}</b></div>`;
+        const se = skillEffects(ch, name);
+        const tag = se.roll > 0 ? `<span class="advtag" title="Advantage">ADV</span>` : se.roll < 0 ? `<span class="advtag dis" title="Disadvantage">DIS</span>` : "";
+        return `<div class="skill ${lv ? "trained" : ""}" ${se.from.length ? `title="${esc("From: " + se.from.join(", "))}"` : ""}><span class="dot l${lv}">${lv === 2 ? "★" : lv === 1 ? "●" : "○"}</span><span class="sn">${esc(name)}</span>${tag}<b>${fmtMod(skillMod(ch, name))}</b></div>`;
       }).join("")}</div>
-      <div class="hint" style="margin-top:6px">● proficient · ★ expertise — set in Edit → Character</div>
+      <div class="hint" style="margin-top:6px">● proficient · ★ expertise — set in Edit → Character · ADV/DIS and item bonuses come from Edit → Options</div>
     </div>
 
     <div class="card">
@@ -3244,9 +3514,9 @@ function renderSheet() {
         <label class="muted">Temp <input type="number" style="width:60px" value="${ch.state.tempHp}" onchange="setTempHp(this.value)"></label>
       </div>
       <div class="hpbar"><div class="${hpCls}" style="width:${hpPct}%"></div></div>
-      <div class="muted">Hit dice (${esc(ch.hitDie)}): ${totalLevel(ch) - ch.state.hitDiceUsed} / ${totalLevel(ch)} left
-        <span class="stepper"><button onclick="adjustHitDice(1)" title="spend">−</button><button onclick="adjustHitDice(-1)" title="restore">+</button></span>
-      </div>
+      ${hitDicePools(ch).map(p => `<div class="muted">Hit dice (${esc(p.die)}): ${p.max - p.used} / ${p.max} left
+        <span class="stepper"><button onclick="adjustHitDice(1,'${p.die}')" title="spend">−</button><button onclick="adjustHitDice(-1,'${p.die}')" title="restore">+</button></span>
+      </div>`).join("")}
     </div>
 
     ${slotHtml ? `<div class="card"><h3>Spell Slots</h3>${slotHtml}</div>` : ""}
@@ -3318,7 +3588,12 @@ function adjustHp(d) {
   saveDB(); renderSheet();
 }
 function setTempHp(v) { currentChar().state.tempHp = Math.max(0, parseInt(v, 10) || 0); saveDB(); renderSheet(); }
-function adjustHitDice(d) { const ch = currentChar(); ch.state.hitDiceUsed = clamp(ch.state.hitDiceUsed + d, 0, totalLevel(ch)); saveDB(); renderSheet(); }
+function adjustHitDice(d, die) {
+  const ch = currentChar();
+  const pool = hitDicePools(ch).find(p => p.die === die) || hitDicePools(ch)[0];
+  ch.state.hdUsed = Object.assign({}, ch.state.hdUsed, { [pool.die]: clamp(pool.used + d, 0, pool.max) });
+  saveDB(); renderSheet();
+}
 function toggleSlot(lvlIdx, pipIdx) {
   const ch = currentChar(); const max = slotsFor(ch)[lvlIdx]; const used = ch.state.slotsUsed[lvlIdx] || 0;
   ch.state.slotsUsed[lvlIdx] = pipIdx < max - used ? used + 1 : used - 1;
@@ -3402,6 +3677,109 @@ function openAction(id) {
 }
 
 function closeModal() { UI.modal = null; $("#modalRoot").innerHTML = ""; }
+
+/* ---------------- LEVEL-UP PREVIEW ---------------- */
+// What gaining one level in `cls` would change. Pure: works on a copy, `ch` is untouched.
+function levelUpPreview(ch, cls) {
+  const after = JSON.parse(JSON.stringify(ch));
+  let row = after.classes.find(c => c.cls === cls);
+  const isNew = !row;
+  if (row) row.level = (row.level || 0) + 1;
+  else { row = { cls, subclass: "", level: 1 }; after.classes.push(row); }
+  const info = CLASS_INFO[cls] || {};
+  // Levels after 1 give the fixed value: half the die + 1, plus CON (PHB ch. 2).
+  const die = isMulticlass(after) ? (info.hitDie || ch.hitDie) : ch.hitDie;
+  const con = mod(ch.abilities.con);
+  const gain = Math.max(1, parseInt(die.slice(1), 10) / 2 + 1 + con);
+  const lib = CLASS_LIBRARY[cls];
+  const atLevel = f => f.level === row.level;
+  const features = lib ? lib.features.filter(atLevel).concat(((lib.subclasses || {})[row.subclass] || []).filter(atLevel)) : null;
+  // Prerequisites apply when taking a level in a NEW class.
+  const prereqs = isNew ? multiclassPrereqs(ch, after.classes) : [];
+  // First spellcasting class (Rogue → Rogue/Ranger): its ability becomes the spellcasting ability.
+  let spellAbility = null;
+  if (!spellcastingClasses(ch).length && spellcastingClasses(after).length === 1) {
+    const a = classSpellAbility(spellcastingClasses(after)[0]);
+    if (a && a !== ch.spellAbility) spellAbility = a;
+  }
+  const notes = [];
+  if (totalLevel(ch) >= 20) notes.push("You're already character level 20.");
+  const subs = Object.keys((lib && lib.subclasses) || {});
+  if (row.level === 3 && !row.subclass) notes.push(`${cls} 3: choose a subclass${subs.length ? ` (${subs.join(", ")})` : ""} in Edit → Classes.`);
+  if (!lib) notes.push(`The app has no ${cls} feature list yet — look up its level-${row.level} features in the PHB.`);
+  const extraAttack = c => c.level >= 5 && CLASS_LIBRARY[c.cls] && CLASS_LIBRARY[c.cls].features.some(f => f.name === "Extra Attack" && f.level === 5);
+  if (row.level === 5 && extraAttack(row) && after.classes.filter(extraAttack).length > 1)
+    notes.push("Extra Attack from two classes doesn't stack — still two attacks.");
+  return {
+    cls, isNew, classLevel: row.level, after,
+    totalBefore: totalLevel(ch), totalAfter: totalLevel(after),
+    pbBefore: profBonus(totalLevel(ch)), pbAfter: profBonus(totalLevel(after)),
+    hp: { die, con, gain, before: ch.maxHp, after: ch.maxHp + gain },
+    slotsBefore: slotsFor(ch), slotsAfter: slotsFor(after),
+    pactBefore: pactFor(ch), pactAfter: pactFor(after), slotSource: slotSourceText(after),
+    hitDiceBefore: hitDicePools(ch), hitDiceAfter: hitDicePools(after),
+    profs: isNew ? info.multiProfs || null : null,
+    prereqs, prereqOk: prereqs.every(p => p.ok),
+    features, spellAbility, notes
+  };
+}
+
+function openLevelUp() { UI.modal = { kind: "levelup", cls: currentChar().classes[0].cls }; renderLevelUpModal(); }
+
+function renderLevelUpModal() {
+  const ch = currentChar();
+  const p = levelUpPreview(ch, UI.modal.cls);
+  const slotStr = (slots, pact) => [slots.map((n, i) => n ? `${n}×L${i + 1}` : "").filter(Boolean).join(" "),
+    pact ? `Pact ${pact.n}×L${pact.lvl}` : ""].filter(Boolean).join(" + ") || "—";
+  const hdStr = pools => pools.map(x => `${x.max}${x.die}`).join(" + ");
+  const row = (label, before, after) => `<tr><td>${label}</td><td>${before}${before === after ? "" : ` → <b class="up">${after}</b>`}</td></tr>`;
+  const own = ch.classes.map(c => c.cls);
+  const choices = own.concat(Object.keys(CLASSES).filter(k => !own.includes(k)));
+  const feats = p.features === null ? "" : p.features.length
+    ? p.features.map(f => `<li><b>${esc(f.name)}</b> — ${esc(f.description || "")}</li>`).join("")
+    : `<li class="muted">No new ${esc(p.cls)} features at level ${p.classLevel}.</li>`;
+  $("#modalRoot").innerHTML = `<div class="overlay" onclick="if(event.target===this)closeModal()">
+    <div class="modal">
+      <div class="closebar"><div><h2>Preview level-up</h2><span class="muted">Nothing changes until you press Apply.</span></div>
+        <button onclick="closeModal()">✕</button></div>
+      <div class="formrow"><label>Next level in <select onchange="UI.modal.cls=this.value;renderLevelUpModal()">
+        ${choices.map(k => `<option value="${k}" ${k === p.cls ? "selected" : ""}>${k}${own.includes(k) ? ` (${classLevel(ch, k)} → ${classLevel(ch, k) + 1})` : " — multiclass"}</option>`).join("")}
+      </select></label></div>
+      ${p.prereqs.filter(x => !x.ok).map(x => `<div class="warnbox">⚠ Multiclassing needs ${x.abilities.map(a => ABILITY_NAMES[a]).join(" or ")} 13+ (${esc(x.cls)}) — you have ${x.have}.</div>`).join("")}
+      ${p.isNew && p.prereqOk ? `<div class="hint">✓ Requirements met: ${p.prereqs.map(x => `${x.abilities.map(a => a.toUpperCase()).join("/")} ${x.have}`).join(", ")} (13+ needed).</div>` : ""}
+      <table class="lvtable">
+        ${row("Character level", p.totalBefore, p.totalAfter)}
+        ${row(esc(p.cls) + " level", p.classLevel - 1 || "—", p.classLevel)}
+        ${row("Max HP", p.hp.before, p.hp.after)}
+        <tr><td></td><td class="muted">+${p.hp.gain} = ${p.hp.die} fixed (${parseInt(p.hp.die.slice(1), 10) / 2 + 1}) ${fmtMod(p.hp.con)} CON — or roll ${p.hp.die}${fmtMod(p.hp.con)}</td></tr>
+        ${row("Proficiency Bonus", fmtMod(p.pbBefore), fmtMod(p.pbAfter))}
+        ${row("Hit Point Dice", hdStr(p.hitDiceBefore), hdStr(p.hitDiceAfter))}
+        ${row("Spell slots", slotStr(p.slotsBefore, p.pactBefore), slotStr(p.slotsAfter, p.pactAfter))}
+      </table>
+      <div class="hint">${esc(p.slotSource)}</div>
+      ${p.spellAbility ? `<div class="hint">Your spellcasting ability becomes ${ABILITY_NAMES[p.spellAbility]} (${esc(p.cls)} spells).</div>` : ""}
+      ${p.profs ? `<div class="hint"><b>Multiclass proficiencies:</b> ${esc(p.profs)}.</div>` : ""}
+      ${feats ? `<h3 style="margin-top:10px">New features</h3><ul style="margin:4px 0 0 18px">${feats}</ul>` : ""}
+      ${p.notes.map(n => `<div class="hint">• ${esc(n)}</div>`).join("")}
+      <div class="btnrow" style="margin-top:12px">
+        <button class="btn primary" onclick="applyLevelUp()">Apply level-up</button>
+        <button class="btn" onclick="closeModal()">Close</button>
+      </div>
+    </div></div>`;
+}
+
+function applyLevelUp() {
+  const ch = currentChar();
+  const p = levelUpPreview(ch, UI.modal.cls);
+  if (!p.prereqOk && !confirm("The multiclass ability requirements aren't met. Apply anyway (e.g. your DM allows it)?")) return;
+  ch.classes = p.after.classes;
+  ch.maxHp += p.hp.gain; ch.state.hp += p.hp.gain;
+  if (p.spellAbility) ch.spellAbility = p.spellAbility;
+  const row = ch.classes.find(c => c.cls === p.cls);
+  const added = addClassFeatures(p.cls, row.subclass, row.level, ch, true);
+  logEvent(ch, `Level up: ${p.cls} ${row.level} (character level ${p.totalAfter}), +${p.hp.gain} max HP${added ? `, ${added} new feature${added === 1 ? "" : "s"}` : ""}`);
+  saveDB(); closeModal(); render();
+}
 
 function renderActionModal() {
   const ch = currentChar();
@@ -3550,6 +3928,7 @@ function doCommit() {
   render();
 }
 /* ---------------- EDIT VIEW ---------------- */
+const CLASS_SYMBOL_HINT = ` Multiclass: <code>ROGUE</code>, <code>RANGER</code>, … = your levels in that class (Sneak Attack is <code>ceil(ROGUE/2)d6</code>); notes take <code>{ROGUE}</code> etc.`;
 const DICE_HINT = `Dice language: e.g. <code>1d8+MOD</code>, <code>3d6</code>, <code>8d6</code>, <code>ceil(L/2)d6</code> (Sneak Attack), <code>L</code> (= level, flat), <code>-1d6</code> (forgo dice). Symbols: <code>MOD</code> attack/spell modifier, <code>PB</code> proficiency, <code>L</code> level, <code>STR</code>…<code>CHA</code>. Type <code>healing</code> restores HP.`;
 
 function renderEdit() {
@@ -3566,6 +3945,7 @@ function renderEdit() {
 
 function editCharacterHtml(ch) {
   const casterAuto = casterTypeOf(Object.assign({}, ch, { casterType: "auto" }));
+  const multi = isMulticlass(ch);
   return `
   <fieldset><legend>Basics</legend>
     <div class="formrow">
@@ -3578,7 +3958,7 @@ function editCharacterHtml(ch) {
       </select></label>
       <label style="flex-direction:row;align-items:center;gap:6px">Shield (+2) <input type="checkbox" ${ch.shield ? "checked" : ""} onchange="setShield(this.checked)"></label>
       <label>Speed <input type="number" value="${ch.speed}" onchange="updChar('speed',parseInt(this.value)||30)"></label>
-      <label>Hit die <select onchange="updChar('hitDie',this.value)">${["d6","d8","d10","d12"].map(d => `<option ${ch.hitDie === d ? "selected" : ""}>${d}</option>`).join("")}</select></label>
+      ${multi ? "" : `<label>Hit die <select onchange="updChar('hitDie',this.value)">${["d6","d8","d10","d12"].map(d => `<option ${ch.hitDie === d ? "selected" : ""}>${d}</option>`).join("")}</select></label>`}
       <label>Initiative bonus (extra) <input type="number" value="${ch.initExtra || 0}" onchange="updChar('initExtra',parseInt(this.value)||0)"></label>
     </div>
     <div class="formrow">
@@ -3601,9 +3981,14 @@ function editCharacterHtml(ch) {
       <label>Class <select onchange="updClass(${i},'cls',this.value)">${Object.keys(CLASSES).map(k => `<option ${c.cls === k ? "selected" : ""}>${k}</option>`).join("")}</select></label>
       <label>Subclass <input type="text" value="${esc(c.subclass)}" onchange="updClass(${i},'subclass',this.value)"></label>
       <label>Level <input type="number" min="1" max="20" value="${c.level}" onchange="updClass(${i},'level',clamp(parseInt(this.value)||1,1,20))"></label>
-      ${ch.classes.length > 1 ? `<button class="btn small danger" style="align-self:flex-end" onclick="removeClass(${i})">remove</button>` : ""}
-    </div>`).join("")}
-    <button class="btn small" onclick="addClass()">＋ Add class (multiclass)</button>
+      ${multi ? `<span class="muted" style="align-self:flex-end">${esc((CLASS_INFO[c.cls] || {}).hitDie || ch.hitDie)} Hit Die</span>
+      <button class="btn small danger" style="align-self:flex-end" onclick="removeClass(${i})">remove</button>` : ""}
+    </div>${multi && i > 0 && CLASS_INFO[c.cls] ? `<div class="hint">As a multiclass ${esc(c.cls)} you gain: ${esc(CLASS_INFO[c.cls].multiProfs)}.</div>` : ""}`).join("")}
+    ${multi ? multiclassPrereqHtml(ch) : ""}
+    <div class="btnrow">
+      <button class="btn small" onclick="openLevelUp()">🔍 Preview level-up</button>
+      <button class="btn small" onclick="addClass()">＋ Add class (multiclass)</button>
+    </div>
   </fieldset>
   <fieldset><legend>Abilities</legend>
     <div class="formrow">
@@ -3629,7 +4014,7 @@ function editCharacterHtml(ch) {
         ${ABILITIES.map(a => `<option value="${a}" ${ch.spellAbility === a ? "selected" : ""}>${ABILITY_NAMES[a]}</option>`).join("")}
       </select></label>
     </div>
-    <div class="hint">Slots follow the 2024 tables for the caster type (full / half = Paladin & Ranger / third = Arcane Trickster & Eldritch Knight / pact = Warlock).</div>
+    ${multi ? multiclassSpellHtml(ch) : `<div class="hint">Slots follow the 2024 tables for the caster type (full / half = Paladin & Ranger / third = Arcane Trickster & Eldritch Knight / pact = Warlock).</div>`}
   </fieldset>
   <fieldset><legend>Party Settings (all characters)</legend>
     <label style="display:flex;align-items:center;gap:8px;font-weight:600">
@@ -3674,8 +4059,43 @@ function setPortraitFile(file) {
 }
 function updAbility(a, v) { currentChar().abilities[a] = clamp(parseInt(v, 10) || 10, 1, 30); saveDB(); renderEdit(); }
 function updClass(i, f, v) { currentChar().classes[i][f] = v; saveDB(); renderEdit(); }
+
+// --- Multiclass-only parts of the Edit view ---
+function multiclassPrereqHtml(ch) {
+  const bad = multiclassPrereqs(ch).filter(p => !p.ok);
+  if (!bad.length) return `<div class="hint">✓ Multiclass requirements met (13+ in each class's primary ability).</div>`;
+  return bad.map(p => `<div class="warnbox">⚠ ${esc(p.cls)} needs ${p.abilities.map(a => ABILITY_NAMES[a]).join(" or ")} 13+ to multiclass — you have ${p.have}.</div>`).join("");
+}
+function multiclassSpellHtml(ch) {
+  const casters = spellcastingClasses(ch);
+  let h = `<div class="hint">${esc(slotSourceText(ch))}</div>`;
+  if (casters.length === 1) {
+    const want = classSpellAbility(casters[0]);
+    if (want && want !== ch.spellAbility)
+      h += `<div class="warnbox">⚠ ${esc(casters[0].cls)} casts with ${ABILITY_NAMES[want]}, but the spellcasting ability above is ${ABILITY_NAMES[ch.spellAbility] || ch.spellAbility}.
+        <button class="btn small" onclick="updChar('spellAbility','${want}')">Use ${ABILITY_NAMES[want]}</button></div>`;
+  }
+  if (casters.length > 1) {
+    h += `<div class="formrow">${casters.map(c => { const i = ch.classes.indexOf(c);
+      return `<label>${esc(c.cls)} spells use <select onchange="updClass(${i},'spellAbility',this.value)">
+        ${ABILITIES.map(a => `<option value="${a}" ${classSpellAbility(c) === a ? "selected" : ""}>${ABILITY_NAMES[a]}</option>`).join("")}</select></label>`; }).join("")}</div>
+      <div class="hint">Each spell uses the ability of the class it's prepared for ("Cast as" in the spell's editor). Spells without a class use the ability above.</div>`;
+  }
+  return h;
+}
 function addClass() { currentChar().classes.push({ cls: "Fighter", subclass: "", level: 1 }); saveDB(); renderEdit(); }
-function removeClass(i) { currentChar().classes.splice(i, 1); saveDB(); renderEdit(); }
+function removeClass(i) {
+  const ch = currentChar(); const cls = ch.classes[i].cls;
+  const others = ch.classes.filter((c, j) => j !== i && c.cls === cls).length;
+  const items = others ? { actions: [], options: [] } : classItems(ch, cls);
+  const n = items.actions.length + items.options.length;
+  ch.classes.splice(i, 1);
+  if (n && confirm(`Also remove the ${n} ${cls} feature${n === 1 ? "" : "s"}/spell${n === 1 ? "" : "s"} (${[...items.actions, ...items.options].map(x => x.name).join(", ")})?`)) {
+    ch.actions = ch.actions.filter(a => !items.actions.includes(a));
+    ch.options = ch.options.filter(o => !items.options.includes(o));
+  }
+  saveDB(); renderEdit();
+}
 function updSkill(name, lv) {
   const ch = currentChar();
   if (lv) ch.skills[name] = lv; else delete ch.skills[name];
@@ -3709,7 +4129,7 @@ function editActionsHtml(ch) {
       <input type="text" id="spellSearch" placeholder="search spells…" style="width:150px" oninput="filterSpellPick()">
       <select id="spellClass" onchange="filterSpellPick()">
         <option value="">all lists</option><option value="cleric">Cleric</option>
-        <option value="paladin">Paladin</option><option value="wizard">Wizard</option>
+        <option value="paladin">Paladin</option><option value="ranger">Ranger</option><option value="wizard">Wizard</option>
       </select>
       <select id="spellLevel" onchange="filterSpellPick()">
         <option value="">any level</option>${[0,1,2,3].map(l => `<option value="${l}">${l ? "Level " + l : "Cantrips"}</option>`).join("")}
@@ -3746,6 +4166,9 @@ function actionFormHtml(ch, a) {
         ${["weapon","spell","feature"].map(k => `<option ${a.kind === k ? "selected" : ""}>${k}</option>`).join("")}</select></label>
       <label>Time <select onchange="updAction('${a.id}','time',this.value)">
         ${["action","bonus","reaction","none"].map(t => `<option ${a.time === t ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+      ${a.kind === "spell" && spellcastingClasses(ch).length > 1 ? `<label>Cast as <select onchange="updAction('${a.id}','spellClass',this.value)">
+        <option value="">— default ability —</option>
+        ${spellcastingClasses(ch).map(c => `<option ${a.spellClass === c.cls ? "selected" : ""}>${esc(c.cls)}</option>`).join("")}</select></label>` : ""}
     </div>
     <div class="formrow">
       <label class="full">Short description <input type="text" class="wide" value="${esc(a.description || "")}" onchange="updAction('${a.id}','description',this.value)"></label>
@@ -3784,7 +4207,7 @@ function actionFormHtml(ch, a) {
           <option value="none" ${a.countScale !== "cantrip" ? "selected" : ""}>none</option>
           <option value="cantrip" ${a.countScale === "cantrip" ? "selected" : ""}>cantrip beams (2/3/4)</option></select></label>
       </div>
-      <div class="hint">${DICE_HINT}</div>
+      <div class="hint">${DICE_HINT}${isMulticlass(ch) ? CLASS_SYMBOL_HINT : ""}</div>
     </fieldset>
     <fieldset><legend>Spell level & upcasting</legend>
       <div class="formrow">
@@ -3872,7 +4295,7 @@ function filterSpellPick() {
 
 function addSpellFromLibrary() {
   const name = ($("#spellPick") || {}).value;
-  const a = name && spellFromLibrary(name);
+  const a = name && spellFromLibrary(name, currentChar());
   if (!a) return;
   currentChar().actions.push(a); UI.editActionId = a.id; saveDB(); renderEdit();
 }
@@ -3906,14 +4329,41 @@ function editOptionsHtml(ch) {
       </span>
       <span class="muted">✎</span>
     </div>`).join("");
-  return `<div class="hint" style="margin-bottom:10px">Options are toggles that appear on matching actions — combos like Sneak Attack, Steady Aim, Divine Smite, feats, fighting styles…</div>
+  return `<div class="hint" style="margin-bottom:10px">Options are toggles that appear on matching actions — combos like Sneak Attack, Steady Aim, Divine Smite, feats, fighting styles, magic weapons… Items like a cloak can also change skills or AC (Sheet modifiers).</div>
     ${rows}<div class="btnrow" style="margin-top:10px">
       <button class="btn" onclick="addOption()">＋ New option</button>
       <select id="featPick">${["Origin", "General", "Fighting Style", "Epic Boon"].map(cat =>
         `<optgroup label="${cat} feats">${FEAT_LIBRARY.map((f, i) => [f, i]).filter(([f]) => f.cat === cat)
           .map(([f, i]) => `<option value="${i}">${esc(f.name.replace(/ \((feat|fighting style)\)$/, ""))}${f.as === "feature" ? " — reference" : ""}</option>`).join("")}</optgroup>`).join("")}</select>
       <button class="btn" onclick="addFeatFromLibrary()">＋ Add feat from 2024 list</button>
+    </div>
+    <div class="btnrow" style="margin-top:6px">
+      <select id="itemPick">${ITEM_TEMPLATES.map((t, i) => `<option value="${i}">${esc(t.label)}</option>`).join("")}</select>
+      <button class="btn" onclick="addItemTemplate()">＋ Add magic item / modifier</button>
     </div>`;
+}
+
+// Starting points for gear that changes rolls. Generic on purpose — rename and tune in the form.
+const ITEM_TEMPLATES = [
+  { label: "Magic weapon +1 (to hit & damage)", o: { name: "+1 Weapon", description: "Tick the weapon(s) below.", requires: "attack", defaultOn: true,
+      applies: { mode: "actions", tags: [], actionIds: [] }, effects: { attackBonus: 1, dice: [{ expr: "1", type: "" }] } } },
+  { label: "Magic weapon +2 (to hit & damage)", o: { name: "+2 Weapon", description: "Tick the weapon(s) below.", requires: "attack", defaultOn: true,
+      applies: { mode: "actions", tags: [], actionIds: [] }, effects: { attackBonus: 2, dice: [{ expr: "2", type: "" }] } } },
+  { label: "Magic weapon +3 (to hit & damage)", o: { name: "+3 Weapon", description: "Tick the weapon(s) below.", requires: "attack", defaultOn: true,
+      applies: { mode: "actions", tags: [], actionIds: [] }, effects: { attackBonus: 3, dice: [{ expr: "3", type: "" }] } } },
+  { label: "Weapon with extra damage (e.g. +1d6 fire)", o: { name: "Extra damage weapon", description: "Tick the weapon(s) below; set the dice and type.", requires: "attack", defaultOn: true,
+      applies: { mode: "actions", tags: [], actionIds: [] }, effects: { dice: [{ expr: "1d6", type: "fire" }] } } },
+  { label: "Skill item (e.g. cloak: Advantage on Stealth)", o: { name: "Cloak", description: "Advantage on Dexterity (Stealth) checks.",
+      applies: { mode: "none", tags: [], actionIds: [] }, effects: { skills: [{ skill: "Stealth", roll: "adv", bonus: 0 }] } } },
+  { label: "Protection item (+1 AC)", o: { name: "Protection item", description: "+1 bonus to AC (and saving throws, if the item says so — the app doesn't roll saves).",
+      applies: { mode: "none", tags: [], actionIds: [] }, effects: { acBonus: 1 } } }
+];
+
+function addItemTemplate() {
+  const t = ITEM_TEMPLATES[parseInt($("#itemPick").value, 10)];
+  const o = makeOption(JSON.parse(JSON.stringify(t.o)));
+  currentChar().options.push(o); UI.editOptionId = o.id;
+  saveDB(); renderEdit();
 }
 
 function addFeatFromLibrary() {
@@ -3952,6 +4402,15 @@ function optionFormHtml(ch, o) {
     <button class="btn small danger" style="align-self:flex-end" onclick="removeOptRes('${o.id}',${i})">remove</button>
   </div>`).join("");
 
+  const skillRows = (fx.skills || []).map((s, i) => `<div class="formrow">
+    <label>Skill <select onchange="updOptSkill('${o.id}',${i},'skill',this.value)">
+      ${Object.keys(SKILLS).map(n => `<option ${s.skill === n ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></label>
+    <label>Roll <select onchange="updOptSkill('${o.id}',${i},'roll',this.value)">
+      ${[["", "normal"], ["adv", "Advantage"], ["dis", "Disadvantage"]].map(([v, t]) => `<option value="${v}" ${(s.roll || "") === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+    <label>Bonus <input type="number" style="width:64px" value="${s.bonus || 0}" onchange="updOptSkill('${o.id}',${i},'bonus',parseInt(this.value)||0)"></label>
+    <button class="btn small danger" style="align-self:flex-end" onclick="removeOptSkill('${o.id}',${i})">remove</button>
+  </div>`).join("");
+
   return `<div class="card" style="border-color:var(--gold)">
     <div class="formrow">
       <label>Name <input type="text" style="width:220px" value="${esc(o.name)}" onchange="updOption('${o.id}','name',this.value)"></label>
@@ -3963,7 +4422,8 @@ function optionFormHtml(ch, o) {
         <label>Mode <select onchange="updApplies('${o.id}','mode',this.value)">
           <option value="all" ${o.applies.mode === "all" ? "selected" : ""}>all actions</option>
           <option value="tags" ${o.applies.mode === "tags" ? "selected" : ""}>actions with tag…</option>
-          <option value="actions" ${o.applies.mode === "actions" ? "selected" : ""}>specific actions</option></select></label>
+          <option value="actions" ${o.applies.mode === "actions" ? "selected" : ""}>specific actions</option>
+          <option value="none" ${o.applies.mode === "none" ? "selected" : ""}>none — sheet modifiers only</option></select></label>
         ${o.applies.mode === "tags" ? `<label>Tags (any matches) <input type="text" style="width:240px" value="${esc((o.applies.tags || []).join(", "))}" onchange="updApplies('${o.id}','tags',this.value.split(',').map(s=>s.trim().toLowerCase()).filter(Boolean))"></label>` : ""}
         <label>Requires <select onchange="updOption('${o.id}','requires',this.value)">
           <option value="any" ${o.requires === "any" ? "selected" : ""}>—</option>
@@ -3974,7 +4434,7 @@ function optionFormHtml(ch, o) {
     </fieldset>
     <fieldset><legend>Effects</legend>
       ${diceRows}<button class="btn small" onclick="addOptDice('${o.id}')">＋ Extra damage dice</button>
-      <div class="hint">${DICE_HINT}</div>
+      <div class="hint">${DICE_HINT}${isMulticlass(ch) ? CLASS_SYMBOL_HINT : ""}</div>
       <div class="formrow" style="margin-top:8px">
         <label style="flex-direction:row;align-items:center;gap:6px">Advantage <input type="checkbox" ${fx.advantage ? "checked" : ""} onchange="updEffect('${o.id}','advantage',this.checked)"></label>
         <label style="flex-direction:row;align-items:center;gap:6px">Disadvantage <input type="checkbox" ${fx.disadvantage ? "checked" : ""} onchange="updEffect('${o.id}','disadvantage',this.checked)"></label>
@@ -3997,6 +4457,12 @@ function optionFormHtml(ch, o) {
       <div style="margin-top:8px">${flagRows}<button class="btn small" onclick="addOptFlag('${o.id}')">＋ Marker on the sheet</button></div>
       <div class="formrow" style="margin-top:8px"><label class="full">Instruction note (supports {DC}, {DC-DEX}, {PB}, {MOD}, {L})
         <textarea onchange="updEffect('${o.id}','note',this.value)">${esc(fx.note || "")}</textarea></label></div>
+    </fieldset>
+    <fieldset><legend>Sheet modifiers (always active — items like a cloak or ring)</legend>
+      ${skillRows}<button class="btn small" onclick="addOptSkill('${o.id}')">＋ Skill modifier</button>
+      <div class="formrow" style="margin-top:8px">
+        <label>AC bonus <input type="number" style="width:64px" value="${fx.acBonus || 0}" onchange="updEffect('${o.id}','acBonus',parseInt(this.value)||0)"></label>
+      </div>
     </fieldset>
     <div class="editrowbtns">
       <button class="btn small" onclick="duplicateOption('${o.id}')">⧉ Duplicate</button>
@@ -4024,6 +4490,9 @@ function addOptFlag(id) { const fx = findOption(id).effects; (fx.setFlags = fx.s
 function removeOptFlag(id, i) { findOption(id).effects.setFlags.splice(i, 1); saveDB(); renderEdit(); }
 function updOptRes(id, i, f, v) { findOption(id).effects.resourceCosts[i][f] = v; saveDB(); renderEdit(); }
 function addOptRes(id) { const ch = currentChar(); findOption(id).effects.resourceCosts.push({ id: ch.resources[0].id, amount: 1 }); saveDB(); renderEdit(); }
+function updOptSkill(id, i, f, v) { findOption(id).effects.skills[i][f] = v; saveDB(); renderEdit(); }
+function addOptSkill(id) { const fx = findOption(id).effects; (fx.skills = fx.skills || []).push({ skill: "Stealth", roll: "adv", bonus: 0 }); saveDB(); renderEdit(); }
+function removeOptSkill(id, i) { findOption(id).effects.skills.splice(i, 1); saveDB(); renderEdit(); }
 function removeOptRes(id, i) { findOption(id).effects.resourceCosts.splice(i, 1); saveDB(); renderEdit(); }
 function updOptUpcast(id, f, v) {
   const fx = findOption(id).effects;
@@ -4081,7 +4550,7 @@ function importJson(text) {
   for (const c of list) {
     if (!c || !c.name || !Array.isArray(c.actions)) continue;
     if (DB.characters.some(x => x.id === c.id)) c.id = uid();
-    c.state = Object.assign(freshState(), c.state || {});
+    migrateCharacterV5(c);
     DB.characters.push(c); DB.currentId = c.id; count++;
   }
   saveDB(); render();
