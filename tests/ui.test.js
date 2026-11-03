@@ -110,6 +110,42 @@ setTimeout(() => {
       w.currentChar().actions[w.currentChar().actions.length - 1].kind === "feature");
     check("feat library complete", G("FEAT_LIBRARY.length") === 75);
 
+    // --- multiclass: hidden while single-class, preview, apply, remove ---
+    w.eval(`DB.currentId = DB.characters.find(c => c.name.startsWith("Sylas")).id; UI.tab="edit"; UI.editTab="character"; render()`);
+    const editHtml = () => d.querySelector("#view-edit").innerHTML;
+    check("single class: no multiclass UI", !/Hit Die<\/span>|Multiclass requirements|Cast as/.test(editHtml()) && /Hit die <select/.test(editHtml()));
+    check("preview button present", /Preview level-up/.test(editHtml()));
+    const sylBefore = JSON.stringify(w.currentChar());
+    w.openLevelUp();
+    w.eval(`UI.modal.cls = "Ranger"; renderLevelUpModal()`);
+    const lv = d.querySelector("#modalRoot").textContent;
+    check("preview modal shows Ranger features + slots", /Favored Enemy/.test(lv) && /2×L1/.test(lv) && /Martial weapons/.test(lv), lv.slice(0, 300));
+    check("preview modal warns about WIS 13 (Sylas has 13 — ok)", /Requirements met/.test(lv));
+    check("preview changes nothing", JSON.stringify(w.currentChar()) === sylBefore);
+    w.applyLevelUp();
+    const syl = w.currentChar();
+    check("apply: Rogue 5 / Ranger 1", syl.classes.length === 2 && syl.classes[1].cls === "Ranger" && syl.classes[1].level === 1);
+    check("apply: +8 max HP, spell ability WIS", syl.maxHp === 46 && syl.spellAbility === "wis", syl.maxHp + " " + syl.spellAbility);
+    check("apply: Hunter's Mark spell + option added", syl.actions.some(a => a.name === "Hunter's Mark" && a.spellClass === "Ranger") && syl.options.some(o => /^Hunter's Mark: marked target/.test(o.name)));
+    check("apply: no duplicate Rogue features", syl.options.filter(o => /^Sneak Attack/.test(o.name)).length === 1);
+    w.eval(`UI.tab="edit"; render()`);
+    check("multiclass UI appears", /d10 Hit Die/.test(editHtml()) && /Spell slots of a level-1 Ranger/.test(editHtml()) && !/Hit die <select/.test(editHtml()));
+    w.eval(`UI.tab="sheet"; render()`);
+    const sheet = d.querySelector("#view-sheet").textContent;
+    check("sheet: split Hit Dice + 2 slot pips", /Hit dice \(d8\): 5 \/ 5/.test(sheet) && /Hit dice \(d10\): 1 \/ 1/.test(sheet) && d.querySelectorAll("#view-sheet .slotrow .pip").length === 2, sheet.match(/Hit dice[^\n]*/g));
+    const hm = syl.actions.find(a => a.name === "Hunter's Mark");
+    const rHm = G(`resolveSelection(currentChar(), currentChar().actions.find(a => a.name === "Hunter's Mark"), { opts: new Set(), slotLevel: 1, optSlots: {} })`);
+    check("Hunter's Mark: bonus action + level-1 slot", rHm.costs.some(c => c.kind === "slot" && c.level === 1) && rHm.costs.some(c => c.time === "bonus"));
+    const bowR = G(`(() => { const ch = currentChar(); const bow = ch.actions.find(a => a.name === "Shortbow"); const hmo = ch.options.find(o => /^Hunter's Mark: marked/.test(o.name));
+      return resolveSelection(ch, bow, { opts: new Set([hmo.id, ch.options.find(o => o.name === "Sneak Attack").id]), slotLevel: null, optSlots: {} }); })()`);
+    check("Shortbow + Sneak Attack + Hunter's Mark: 3d6 sneak + 1d6 force", bowR.damage.some(g => g.type === "force") && bowR.stats.max === 6 + 4 + 18 + 6, JSON.stringify(bowR.stats));
+    w.eval(`UI.tab="edit"; render()`);
+    const nBefore = syl.actions.length + syl.options.length;
+    w.removeClass(1);
+    check("remove Ranger: back to single class, Ranger items gone", w.currentChar().classes.length === 1 &&
+      !w.currentChar().actions.some(a => a.name === "Hunter's Mark") && w.currentChar().actions.length + w.currentChar().options.length < nBefore);
+    check("single-class UI restored", /Hit die <select/.test(editHtml()) && !/d10 Hit Die/.test(editHtml()));
+
     w.menuAction("new");
     check("new character created", G("DB.characters.length") === 5);
     w.menuAction("delete");

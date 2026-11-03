@@ -59,8 +59,19 @@ Decisions already made with the user (don't relitigate):
   `abilities`, `skills{name:0|1|2}` (1 = proficient, 2 = expertise; list in `SKILLS`),
   `equipment[{id,name,qty}]`, `coins{pp,gp,ep,sp,cp}`,
   `resources[{id,name,max,reset,style}]`, `actions[]`, `options[]`,
-  `portrait` (data-URI or null), `state` (hp, slotsUsed[9], pactUsed, res{}, econ{},
-  flags[], perTurnUsed{}, log[]). Migration v3 backfills skills/equipment/coins.
+  `portrait` (data-URI or null), `state` (hp, hdUsed{d8:n…}, slotsUsed[9], pactUsed, res{},
+  econ{}, flags[], perTurnUsed{}, log[]). Migration v3 backfills skills/equipment/coins.
+- **Multiclassing** (v5): more than one entry in `classes` *is* the switch. The
+  multiclass-only bits (per-class Hit Die, 13+ prereq check, slot-source line, per-class
+  spell ability, "Cast as" on spells, split Hit Dice) render only then — a single-class
+  character must look and compute exactly as before. `slotsFor()` follows the 2024 rules
+  (one Spellcasting class → its own table at its class level; several → full table at
+  `multiclassCasterLevel()`, Paladin/Ranger halves rounded UP); `pactFor()` keys on Warlock
+  levels; a manual `casterType` keeps the old total-level behaviour. `CLASS_INFO` (§1) has
+  Hit Die / primary abilities / multiclass proficiencies. A class row may carry
+  `spellAbility`; spell actions carry `spellClass` (only used with 2+ casting classes);
+  items added from `CLASS_LIBRARY` carry `fromClass`. `levelUpPreview(ch, cls)` is pure
+  (works on a copy) and feeds the "Preview level-up" modal; `applyLevelUp()` commits it.
   Actions/options order is user-sorted (drag & drop or ▲▼ in the Edit lists) — don't re-sort.
 - Reference libraries (§1) are all instantiated into the ordinary Action/Option
   model, never consumed directly by the engine: `weaponAction()`, `featOption()` /
@@ -73,30 +84,39 @@ Decisions already made with the user (don't relitigate):
 - Action: unified weapon/spell/feature. `dcAbility` overrides the save DC's ability
   (Dragonborn Breath Weapon uses CON, not the spellcasting ability); empty = spell DC.
   Damage rows use the dice language
-  (`1d8+MOD`, `ceil(L/2)d6`; symbols L/PB/MOD/STR…CHA). `spellLevel` + `upcast`
+  (`1d8+MOD`, `ceil(ROGUE/2)d6`; symbols L/PB/MOD/STR…CHA and ROGUE/RANGER/… = levels in
+  that class — **class features scale with their class symbol, never `L`**, which is total
+  character level for feats and cantrips). `spellLevel` + `upcast`
   (`{mode:"dice",expr,type}` or `{mode:"count"}`), `count`/`countLabel` for
   multi-projectile spells, `damageScale:"cantrip"` for 5/11/17 scaling.
 - Option: `applies` (all | tags | actionIds) + `effects` (dice[], advantage,
   autoCrit, attackBonus, slotCost+upcast, resourceCosts, time, speedZero,
   oncePerTurn, setFlags, note with `{DC}`-style tokens — `noteTokens()` knows
-  `{DC}`, `{DC-XXX}`, `{PB}`, `{MOD}`, `{L}` and `{STR}`…`{CHA}`, nothing else). Options ARE the combo system (Sneak Attack,
+  `{DC}`, `{DC-XXX}`, `{PB}`, `{MOD}`, `{L}`, `{STR}`…`{CHA}` and `{ROGUE}`/`{RANGER}`/… class levels, nothing else), plus sheet
+  modifiers `skills[{skill,roll:""|adv|dis,bonus}]` and `acBonus` that are always active (read via
+  `skillEffects()`/`acBonus()`; `ch.ac` stays the base). `applies.mode:"none"` = sheet-only option
+  (magic cloak/ring); `ITEM_TEMPLATES` are generic starting points (+N weapon, extra damage, skill
+  item, +1 AC) — no DMG item library, the PDFs only cover the PHB. Options ARE the combo system (Sneak Attack,
   Steady Aim, Divine Smite are seed options). **Feats are also Options**:
   `FEAT_LIBRARY` (§1) holds 2024 combat feats added via a quick-pick in
   Edit → Options. All 75 are there, split by `cat` (Origin/General/Fighting
   Style/Epic Boon). Note-only feats (2024 Sharpshooter has no −5/+10 anymore!) are
   `defaultOn` rules reminders; GWM adds `PB` damage on `heavy`-tagged attacks.
   Schema migrations live in `migrateDB()` gated by `DB.version` (v2 = feats,
-  v3 = skills/equipment/coins, v4 = armor).
+  v3 = skills/equipment/coins, v4 = armor, v5 = multiclass via
+  `migrateCharacterV5()`, which JSON import runs too).
 - Library coverage: all 37 weapons + 2 firearms, all 13 armor rows, all 75 feats,
   all 10 species (38 traits) and 16 backgrounds, the 168 Cleric/Paladin/Wizard
-  spells of level 0-3, and all Rogue/Cleric/Wizard/Paladin class + subclass features
-  (131, all 16 subclasses). Spells above level 3 and the other eight classes are
-  deliberately not in yet.
+  spells of level 0-3 plus the 14 level-1 Ranger spells, all Rogue/Cleric/Wizard/Paladin
+  class + subclass features (131, all 16 subclasses) and the Ranger base class (no Ranger
+  subclasses yet; a feature's `grantsSpells` adds always-prepared spells). Spells above
+  level 3 and the other seven classes are deliberately not in yet.
 - 2024 rules gotchas already encoded: Assassinate is **not** auto-crit (advantage +
   initiative advantage + rogue-level bonus damage); Paladins get slots at level 1;
   Cure Wounds/Healing Word are 2d8/2d4 and upcast by the same amount; Inflict Wounds
   is a CON save now, not a melee spell attack; Ray of Sickness poisons with no save;
-  the smite spells (Searing/Wrathful) last 1 minute *without* Concentration.
+  the smite spells (Searing/Wrathful) last 1 minute *without* Concentration; a Long Rest
+  restores ALL Hit Point Dice; multiclass Paladin/Ranger caster levels round UP.
 
 ## Conventions
 
