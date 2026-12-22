@@ -67,11 +67,11 @@ Structural differences to the other tools rather than single features. Agreed or
   (Tidy 5e, D&D Beyond desktop). CSS only.
 - [ ] **31. Edit-in-place lock** — unlock the sheet to edit ability scores, AC, max HP, coins where
   they are; the Edit tab stays for building (Tidy 5e).
-- [ ] **32. Generic effects model** — replace `acBonus` / `saveBonus` / `skills[]` with one list of
+- [x] **32. Generic effects model** *(2026-12-22, schema v7 — see docs/plan-effects.md)* — replace `acBonus` / `saveBonus` / `skills[]` with one list of
   `{target, op, value}` (add / advantage / disadvantage / set / min), read by one function
   (Foundry Active Effects, DiceCloud). Conditions, Exhaustion, Aura of Protection and
   "where does this number come from" build on it. Needs a v7 migration.
-- [ ] **33. Explicit `source` on every action / option** — `{type: class|species|background|feat|item,
+- [x] **33. Explicit `source` on every action / option** *(2026-12-22, schema v7)* — `{type: class|species|background|feat|item,
   name}` instead of inferring from tags and name suffixes (DiceCloud's tree).
 - [ ] **34. Weapons as inventory items** — an inventory weapon carries its attack action; "equipped"
   turns it on (Foundry, D&D Beyond). Pairs with #16.

@@ -1,6 +1,6 @@
 # Plan: generic modifiers (#32) and explicit sources (#33)
 
-Status: draft for review · Roadmap: #32, #33 (foundation for #3 Conditions & Exhaustion and
+Status: **phases 1–3 done** (2026-12-22, commits 00ba248, db1b907, d86129d); phase 4 = roadmap #3 / #22 · Roadmap: #32, #33 (foundation for #3 Conditions & Exhaustion and
 #22 "where does this number come from") · Schema: v6 → v7
 
 ## Why
@@ -148,6 +148,14 @@ modifiers.
 
 ## Open questions
 
-1. Phase 2 for conditions: Exhaustion only first, or all 15 conditions at once?
+1. Phase 4 for conditions: Exhaustion only first, or all 15 conditions at once? *(open)*
 2. Should actions (not just options) be able to carry modifiers (e.g. a stance feature)?
-   Proposal: no — an always-on bonus is an option with `applies: none`.
+   **Decided: no** — an always-on bonus is an option with `applies: none`.
+
+## As built (differences to the plan)
+
+- One schema bump (v7) covers both modifiers and sources — v7 was never released in between.
+- Dice language gained `max(a,b)` / `min(a,b)` for values like `max(1,CHA)`.
+- `attack.all` exists as a target in the form (labelled "not applied yet"); `resolveSelection`
+  reads neither it nor `d20.all` until phase 4.
+- Feat sources use the plain name ("Sharpshooter", not "Sharpshooter (feat)").
