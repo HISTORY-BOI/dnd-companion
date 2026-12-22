@@ -286,6 +286,29 @@ main { max-width: 860px; margin: 0 auto; padding: 16px; transform-origin: 50% 0;
   animation: flag-in 360ms cubic-bezier(.2,.9,.3,1.15);
 }
 @keyframes flag-in { from { transform: scale(.7); opacity: 0; } }
+button.stat, button.ab { font: inherit; color: inherit; border: none; cursor: pointer; width: 100%; }
+.tap:active { transform: scale(.97); }
+button.skill { font: inherit; background: none; border: none; text-align: left; cursor: pointer; width: 100%; border-radius: 8px; padding: 3px 4px; }
+button.skill:hover, .save:hover { background: var(--bg2); }
+.save .dot { color: var(--pip-empty); font-size: 11px; }
+.save .dot.l1 { color: var(--ink); }
+.rollbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 0 0 12px; font-size: 14px; }
+.seg { display: inline-flex; background: var(--bg2); border-radius: 10px; padding: 2px; }
+.seg button { padding: 5px 12px; border-radius: 8px; font-size: 14px; font-weight: 600; color: var(--ink-soft); }
+.seg button.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.saves { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px 6px; }
+@media (min-width: 640px) { .saves { grid-template-columns: repeat(6, 1fr); } }
+.save { display: flex; align-items: baseline; gap: 6px; padding: 8px 10px; border-radius: 10px; background: none; font: inherit; color: var(--ink-soft); cursor: pointer; border: none; }
+.save .sn { flex: 1; text-align: left; font-weight: 600; }
+.save.trained { color: var(--ink); }
+.alertbox { margin-top: 12px; padding: 12px; border-radius: 12px; background: rgba(255,149,0,.12); font-size: 15px; display: grid; gap: 8px; }
+.alertbox.death { background: var(--accent-soft); }
+.deathrow { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 14px; color: var(--ink-soft); }
+.dpip { width: 22px; height: 22px; border-radius: 50%; border: 2px solid currentColor; background: none; cursor: pointer; }
+.dpip.s { color: var(--good); } .dpip.f { color: var(--accent); }
+.dpip.on { background: currentColor; }
+.dead { color: var(--accent); } .stable { color: var(--good); }
+#undoBtn { width: 36px; height: 36px; border-radius: 50%; background: var(--bg2); font-size: 19px; flex: none; }
 .flag.lang { background: var(--accent-soft); color: var(--accent); }
 .langline { margin-top: 10px; font-size: 15px; }
 .featrow { border-top: 1px solid var(--line, rgba(127,127,127,.18)); }
@@ -520,6 +543,7 @@ code { background: var(--bg2); border-radius: 5px; padding: 0 5px; font-size: 13
 <header>
   <h1>Party Companion</h1>
   <select id="charSelect"></select>
+  <button id="undoBtn" class="hidden" onclick="undoLast()" aria-label="Undo">↶</button>
   <button id="menuBtn" title="Menu" aria-label="Menu">•••</button>
   <div id="menuPanel" class="hidden">
     <button data-menu="new">＋ New character</button>
@@ -604,20 +628,21 @@ const THIRD_CASTER_SUBCLASSES = { "Fighter": "Eldritch Knight", "Rogue": "Arcane
 // Per-class facts the multiclassing rules need (PHB ch. 2 + each class's "Core Traits" and
 // "As a Multiclass Character"). primary: every entry needs a score of 13+ to multiclass
 // (into the new class AND out of your current ones); a nested array means "either".
-// multiProfs: what you gain when this is NOT your first class.
+// multiProfs: what you gain when this is NOT your first class. saves: saving throw proficiencies,
+// which only the FIRST class grants (multiclassing adds none).
 const CLASS_INFO = {
-  "Barbarian": { hitDie: "d12", primary: ["str"],          spellAbility: null,  multiProfs: "Martial weapons; Shields" },
-  "Bard":      { hitDie: "d8",  primary: ["cha"],          spellAbility: "cha", multiProfs: "one skill of your choice; one Musical Instrument; Light armor" },
-  "Cleric":    { hitDie: "d8",  primary: ["wis"],          spellAbility: "wis", multiProfs: "Light and Medium armor; Shields" },
-  "Druid":     { hitDie: "d8",  primary: ["wis"],          spellAbility: "wis", multiProfs: "Light armor; Shields" },
-  "Fighter":   { hitDie: "d10", primary: [["str", "dex"]], spellAbility: null,  multiProfs: "Martial weapons; Light and Medium armor; Shields" },
-  "Monk":      { hitDie: "d8",  primary: ["dex", "wis"],   spellAbility: null,  multiProfs: "Hit Point Die only" },
-  "Paladin":   { hitDie: "d10", primary: ["str", "cha"],   spellAbility: "cha", multiProfs: "Martial weapons; Light and Medium armor; Shields" },
-  "Ranger":    { hitDie: "d10", primary: ["dex", "wis"],   spellAbility: "wis", multiProfs: "Martial weapons; one skill from Animal Handling, Athletics, Insight, Investigation, Nature, Perception, Stealth or Survival; Light and Medium armor; Shields" },
-  "Rogue":     { hitDie: "d8",  primary: ["dex"],          spellAbility: null,  multiProfs: "one skill from the Rogue list (Acrobatics, Athletics, Deception, Insight, Intimidation, Investigation, Perception, Persuasion, Sleight of Hand, Stealth); Thieves' Tools; Light armor" },
-  "Sorcerer":  { hitDie: "d6",  primary: ["cha"],          spellAbility: "cha", multiProfs: "Hit Point Die only" },
-  "Warlock":   { hitDie: "d8",  primary: ["cha"],          spellAbility: "cha", multiProfs: "Light armor" },
-  "Wizard":    { hitDie: "d6",  primary: ["int"],          spellAbility: "int", multiProfs: "Hit Point Die only" }
+  "Barbarian": { hitDie: "d12", saves: ["str", "con"], primary: ["str"],          spellAbility: null,  multiProfs: "Martial weapons; Shields" },
+  "Bard":      { hitDie: "d8", saves: ["dex", "cha"],  primary: ["cha"],          spellAbility: "cha", multiProfs: "one skill of your choice; one Musical Instrument; Light armor" },
+  "Cleric":    { hitDie: "d8", saves: ["wis", "cha"],  primary: ["wis"],          spellAbility: "wis", multiProfs: "Light and Medium armor; Shields" },
+  "Druid":     { hitDie: "d8", saves: ["int", "wis"],  primary: ["wis"],          spellAbility: "wis", multiProfs: "Light armor; Shields" },
+  "Fighter":   { hitDie: "d10", saves: ["str", "con"], primary: [["str", "dex"]], spellAbility: null,  multiProfs: "Martial weapons; Light and Medium armor; Shields" },
+  "Monk":      { hitDie: "d8", saves: ["str", "dex"],  primary: ["dex", "wis"],   spellAbility: null,  multiProfs: "Hit Point Die only" },
+  "Paladin":   { hitDie: "d10", saves: ["wis", "cha"], primary: ["str", "cha"],   spellAbility: "cha", multiProfs: "Martial weapons; Light and Medium armor; Shields" },
+  "Ranger":    { hitDie: "d10", saves: ["str", "dex"], primary: ["dex", "wis"],   spellAbility: "wis", multiProfs: "Martial weapons; one skill from Animal Handling, Athletics, Insight, Investigation, Nature, Perception, Stealth or Survival; Light and Medium armor; Shields" },
+  "Rogue":     { hitDie: "d8", saves: ["dex", "int"],  primary: ["dex"],          spellAbility: null,  multiProfs: "one skill from the Rogue list (Acrobatics, Athletics, Deception, Insight, Intimidation, Investigation, Perception, Persuasion, Sleight of Hand, Stealth); Thieves' Tools; Light armor" },
+  "Sorcerer":  { hitDie: "d6", saves: ["con", "cha"],  primary: ["cha"],          spellAbility: "cha", multiProfs: "Hit Point Die only" },
+  "Warlock":   { hitDie: "d8", saves: ["wis", "cha"],  primary: ["cha"],          spellAbility: "cha", multiProfs: "Light armor" },
+  "Wizard":    { hitDie: "d6", saves: ["int", "wis"],  primary: ["int"],          spellAbility: "int", multiProfs: "Hit Point Die only" }
 };
 
 // 2024 weapons table (PHB ch. 6) — used by the "add weapon" quick-pick in the editor.
@@ -2437,7 +2462,8 @@ function freshState() {
     hp: 0, tempHp: 0, hdUsed: {},   // spent Hit Point Dice per die size, e.g. {d8: 2}
     slotsUsed: [0,0,0,0,0,0,0,0,0], pactUsed: 0,
     res: {}, econ: { action:false, bonus:false, reaction:false },
-    flags: [], perTurnUsed: {}, log: [], inspiration: false
+    flags: [], perTurnUsed: {}, log: [], inspiration: false,
+    death: { s: 0, f: 0 }, concCheck: null   // death saves; pending Concentration save {damage}
   };
 }
 
@@ -2652,6 +2678,22 @@ function skillEffects(ch, name) {
   }
   return { bonus, roll: adv && dis ? 0 : adv ? 1 : dis ? -1 : 0, from };
 }
+// Saving throws: proficiencies come from the first class unless set by hand (ch.saveProfs,
+// e.g. for Resilient). Options add a flat bonus to all saves (Ring/Cloak of Protection).
+function saveProfs(ch) {
+  if (Array.isArray(ch.saveProfs)) return ch.saveProfs;
+  const first = (ch.classes || [])[0], info = first && CLASS_INFO[first.cls];
+  return info && info.saves ? info.saves : [];
+}
+function saveBonusFx(ch) { return (ch.options || []).reduce((n, o) => n + (o.effects.saveBonus || 0), 0); }
+function saveMod(ch, ab) {
+  return mod(ch.abilities[ab]) + (saveProfs(ch).includes(ab) ? profBonus(totalLevel(ch)) : 0) + saveBonusFx(ch);
+}
+// Concentration save DC after taking `damage`: 10 or half the damage, whichever is higher (max 30).
+function concentrationDC(damage) { return Math.min(30, Math.max(10, Math.floor(damage / 2))); }
+function concentrationFlags(ch) { return ch.state.flags.filter(f => /^Concentration/i.test(f.label)); }
+function deathState(ch) { return ch.state.death || (ch.state.death = { s: 0, f: 0 }); }
+
 function acBonus(ch) { return (ch.options || []).reduce((n, o) => n + (o.effects.acBonus || 0), 0); }
 // 2024: Advantage on Perception adds 5 to Passive Perception, Disadvantage subtracts 5.
 function passivePerception(ch) { return 10 + skillMod(ch, "Perception") + 5 * skillEffects(ch, "Perception").roll; }
@@ -3492,6 +3534,11 @@ function commitSelection(ch, action, sel, r) {
       if (!ch.state.flags.some(f => f.label.startsWith("Speed 0"))) ch.state.flags.push({ id: uid(), label: "Speed 0 (Steady Aim)", clear: "turn" });
     }
     else if (c.kind === "flag") {
+      if (/^Concentration/i.test(c.flag.label)) { // only one Concentration at a time: the new spell ends the old
+        const old = concentrationFlags(ch).filter(f => f.label !== c.flag.label);
+        if (old.length) { ch.state.flags = ch.state.flags.filter(f => !old.includes(f)); parts.push(`ended ${old.map(f => f.label.replace(/^Concentration:\s*/i, "")).join(", ")}`); }
+        ch.state.concCheck = null;
+      }
       if (!ch.state.flags.some(f => f.label === c.flag.label)) ch.state.flags.push({ id: uid(), label: c.flag.label, clear: c.flag.clear || "manual" });
     }
     else if (c.kind === "perTurn") { ch.state.perTurnUsed[c.id] = true; }
@@ -3528,6 +3575,7 @@ function longRest(ch) {
   ch.state.slotsUsed = [0,0,0,0,0,0,0,0,0]; ch.state.pactUsed = 0;
   for (const res of ch.resources) ch.state.res[res.id] = 0;
   ch.state.hdUsed = {}; // 2024: a Long Rest restores ALL spent Hit Point Dice
+  ch.state.death = { s: 0, f: 0 }; ch.state.concCheck = null;
   ch.state.flags = ch.state.flags.filter(f => f.clear === "manual" && !/^Concentration/i.test(f.label));
   ch.state.econ = { action:false, bonus:false, reaction:false };
   ch.state.perTurnUsed = {};
@@ -3554,6 +3602,7 @@ function render() {
   if (UI.tab === "sheet") renderSheet();
   if (UI.tab === "actions") renderActions();
   if (UI.tab === "edit") renderEdit();
+  updateUndoBtn();
 }
 
 /* ---------------- SHEET ---------------- */
@@ -3566,6 +3615,7 @@ function pipsHtml(max, used, cb) {
 }
 
 function renderSheet() {
+  updateUndoBtn();
   const ch = currentChar();
   const ctx = contextOf(ch, null);
   const speedZero = ch.state.flags.some(f => f.label.startsWith("Speed 0"));
@@ -3613,14 +3663,28 @@ function renderSheet() {
 
     <div class="statrow">
       <div class="stat" ${acBonus(ch) ? `title="${esc(ch.ac)} ${fmtMod(acBonus(ch))} from items/options"` : ""}><div class="v">${ch.ac + acBonus(ch)}</div><div class="l">AC</div></div>
-      <div class="stat"><div class="v">${fmtMod(ctx.mods.dex + (ch.initExtra || 0))}</div><div class="l">Initiative</div></div>
+      <button class="stat tap" onclick="rollInitiative()" title="Roll Initiative"><div class="v">${fmtMod(ctx.mods.dex + (ch.initExtra || 0))}</div><div class="l">Initiative</div></button>
       <div class="stat"><div class="v ${speedZero ? "zeroed" : ""}">${speedZero ? 0 : ch.speed}</div><div class="l">Speed</div></div>
       <div class="stat"><div class="v">${fmtMod(ctx.pb)}</div><div class="l">Prof.</div></div>
       <div class="stat"><div class="v">${passivePerception(ch)}</div><div class="l">Pass. Perc.</div></div>
     </div>
 
     <div class="abilities">${ABILITIES.map(a => `
-      <div class="ab"><div class="name">${a.toUpperCase()}</div><div class="mod">${fmtMod(ctx.mods[a])}</div><div class="score">${ch.abilities[a]}</div></div>`).join("")}
+      <button class="ab tap" onclick="rollAbility('${a}')" title="Roll a ${ABILITY_NAMES[a]} check"><div class="name">${a.toUpperCase()}</div><div class="mod">${fmtMod(ctx.mods[a])}</div><div class="score">${ch.abilities[a]}</div></button>`).join("")}
+    </div>
+
+    <div class="rollbar">
+      <span class="muted">Tap any number to roll · next roll:</span>
+      <span class="seg">${[[0, "Normal"], [1, "ADV"], [-1, "DIS"]].map(([v, t]) => `<button class="${(UI.nextRoll || 0) === v ? "on" : ""}" onclick="setNextRoll(${v})">${t}</button>`).join("")}</span>
+    </div>
+
+    <div class="card">
+      <h3>Saving Throws</h3>
+      <div class="saves">${ABILITIES.map(a => {
+        const p = saveProfs(ch).includes(a);
+        return `<button class="save ${p ? "trained" : ""}" onclick="rollSave('${a}')" title="Roll a ${ABILITY_NAMES[a]} saving throw"><span class="dot l${p ? 1 : 0}">${p ? "●" : "○"}</span><span class="sn">${a.toUpperCase()}</span><b>${fmtMod(saveMod(ch, a))}</b></button>`;
+      }).join("")}</div>
+      ${saveBonusFx(ch) ? `<div class="hint" style="margin-top:6px">Includes ${fmtMod(saveBonusFx(ch))} from items/options.</div>` : ""}
     </div>
 
     <div class="card">
@@ -3629,7 +3693,7 @@ function renderSheet() {
         const lv = skillLevel(ch, name);
         const se = skillEffects(ch, name);
         const tag = se.roll > 0 ? `<span class="advtag" title="Advantage">ADV</span>` : se.roll < 0 ? `<span class="advtag dis" title="Disadvantage">DIS</span>` : "";
-        return `<div class="skill ${lv ? "trained" : ""}" ${se.from.length ? `title="${esc("From: " + se.from.join(", "))}"` : ""}><span class="dot l${lv}">${lv === 2 ? "★" : lv === 1 ? "●" : "○"}</span><span class="sn">${esc(name)}</span>${tag}<b>${fmtMod(skillMod(ch, name))}</b></div>`;
+        return `<button class="skill tap ${lv ? "trained" : ""}" onclick="rollSkill('${name}')" title="${esc("Roll " + name + (se.from.length ? " · from: " + se.from.join(", ") : ""))}"><span class="dot l${lv}">${lv === 2 ? "★" : lv === 1 ? "●" : "○"}</span><span class="sn">${esc(name)}</span>${tag}<b>${fmtMod(skillMod(ch, name))}</b></button>`;
       }).join("")}</div>
       <div class="hint" style="margin-top:6px">● proficient · ★ expertise — set in Edit → Character · ADV/DIS and item bonuses come from Edit → Options</div>
       <div class="langline"><b>Languages</b> ${ch.languages.length ? esc(ch.languages.join(", ")) : `<span class="muted">none — add in Edit → Character</span>`}</div>
@@ -3648,6 +3712,8 @@ function renderSheet() {
         <label class="muted">Temp <input type="number" style="width:60px" value="${ch.state.tempHp}" onchange="setTempHp(this.value)"></label>
       </div>
       <div class="hpbar"><div class="${hpCls}" style="width:${hpPct}%"></div></div>
+      ${concCheckHtml(ch)}
+      ${ch.state.hp === 0 ? deathSavesHtml(ch) : ""}
       ${hitDicePools(ch).map(p => `<div class="muted">Hit dice (${esc(p.die)}): ${p.max - p.used} / ${p.max} left
         <span class="stepper"><button onclick="adjustHitDice(1,'${p.die}')" title="spend">−</button><button onclick="adjustHitDice(-1,'${p.die}')" title="restore">+</button></span>
       </div>`).join("")}
@@ -3717,6 +3783,30 @@ function featureGroup(ch, x) {
   if (tags.includes("feat") || findFeat(x.name)) return { key: "feat", label: "Feats", order: 2 };
   return { key: "other", label: "Items & other", order: 3 };
 }
+function concCheckHtml(ch) {
+  const cc = ch.state.concCheck, conc = concentrationFlags(ch);
+  if (!cc || !conc.length) return "";
+  const dc = concentrationDC(cc.damage);
+  return `<div class="alertbox">
+    <div><b>Concentration check</b> — ${esc(conc.map(f => f.label.replace(/^Concentration:\s*/i, "")).join(", "))}:
+      CON save <b>DC ${dc}</b> (${cc.damage} damage). Separate hits each need their own save.</div>
+    <div class="btnrow" style="margin-top:8px">
+      <button class="btn small primary" onclick="rollConcentration()">🎲 Roll ${fmtMod(saveMod(ch, "con"))}</button>
+      <button class="btn small" onclick="resolveConcentration(true)">Kept it</button>
+      <button class="btn small danger" onclick="resolveConcentration(false)">Lost it</button>
+    </div>
+  </div>`;
+}
+function deathSavesHtml(ch) {
+  const ds = deathState(ch);
+  const pips = (kind, n) => [1, 2, 3].map(i => `<button class="dpip ${kind} ${i <= n ? "on" : ""}" onclick="setDeathPip('${kind}',${i})" aria-label="${kind === "s" ? "success" : "failure"} ${i}"></button>`).join("");
+  const status = ds.f >= 3 ? `<b class="dead">Dead</b>` : ds.s >= 3 ? `<b class="stable">Stable</b> — unconscious at 0 HP, regains 1 HP after 1d4 hours` : "";
+  return `<div class="alertbox death">
+    <div><b>Death Saving Throws</b> — at the start of each turn: 10+ succeeds, a 20 brings you back with 1 HP, a 1 counts twice. Damage at 0 HP is a failure.</div>
+    <div class="deathrow"><span>Successes</span>${pips("s", ds.s)}<span style="margin-left:14px">Failures</span>${pips("f", ds.f)}</div>
+    ${status ? `<div>${status}</div>` : `<button class="btn small primary" onclick="rollDeathSave()">🎲 Roll death save</button>`}
+  </div>`;
+}
 function featuresCardHtml(ch) {
   const feats = ch.actions.filter(showOnSheet);
   const opts = alwaysOnOptions(ch);
@@ -3759,7 +3849,7 @@ function toggleFeatureRow(id, isOpen) {
 }
 
 function setInspiration(on) {
-  const ch = currentChar(); ch.state.inspiration = !!on;
+  snapshot("Heroic Inspiration"); const ch = currentChar(); ch.state.inspiration = !!on;
   logEvent(ch, on ? "Heroic Inspiration gained" : "Heroic Inspiration used");
   saveDB(); renderSheet();
 }
@@ -3768,8 +3858,8 @@ function setInspiration(on) {
 function updNotes(v) { currentChar().notes = v; saveDB(); }
 
 // equipment & coin
-function updEquipQty(i, d) { const e = currentChar().equipment[i]; e.qty = Math.max(0, (e.qty || 0) + d); saveDB(); renderSheet(); }
-function removeEquip(i) { currentChar().equipment.splice(i, 1); saveDB(); renderSheet(); }
+function updEquipQty(i, d) { snapshot("item quantity"); const e = currentChar().equipment[i]; e.qty = Math.max(0, (e.qty || 0) + d); saveDB(); renderSheet(); }
+function removeEquip(i) { snapshot("remove item"); currentChar().equipment.splice(i, 1); saveDB(); renderSheet(); }
 function addEquip() {
   const inp = $("#newEquip"); const name = (inp.value || "").trim();
   if (!name) return;
@@ -3780,49 +3870,152 @@ function addEquip() {
 function updCoin(c, v) { currentChar().coins[c] = Math.max(0, parseInt(v, 10) || 0); saveDB(); renderSheet(); }
 function clearLog() { currentChar().state.log = []; saveDB(); renderSheet(); }
 
+// --- Undo: one step, in memory. Taken right before a sheet mutation; the Log is kept as is
+// (the undone entry stays, followed by "Undone: …"), so rolls made since aren't lost.
+function snapshot(label) {
+  const ch = currentChar();
+  UI.undo = { id: ch.id, json: JSON.stringify(ch), label };
+}
+function undoLast() {
+  const u = UI.undo; if (!u) return;
+  const i = DB.characters.findIndex(c => c.id === u.id); if (i < 0) { UI.undo = null; return; }
+  const restored = JSON.parse(u.json);
+  restored.state.log = DB.characters[i].state.log;
+  DB.characters[i] = restored; DB.currentId = u.id; UI.undo = null;
+  logEvent(restored, `↶ Undone: ${u.label}`);
+  saveDB(); render(); showToast(`Undone: ${u.label}`);
+}
+function updateUndoBtn() {
+  const b = $("#undoBtn"); if (!b) return;
+  const u = UI.undo, on = !!u && u.id === DB.currentId;
+  b.classList.toggle("hidden", !on);
+  b.title = on ? `Undo: ${u.label}` : "";
+}
+
+// --- Tap-to-roll: d20 + modifier; ADV/DIS from items plus the "next roll" toggle (they cancel
+// out like on attacks). Result goes to the Log and a toast. Rolling changes nothing else.
+function d20Check(label, modifier, itemRoll, quiet) {
+  const ch = currentChar();
+  const manual = UI.nextRoll || 0;
+  const adv = (itemRoll > 0) + (manual > 0), dis = (itemRoll < 0) + (manual < 0);
+  const st = adv && dis ? 0 : adv ? 1 : dis ? -1 : 0;
+  const r = rollD20(st);
+  const total = r.pick + modifier;
+  const dice = r.rolls.length > 1 ? `${r.rolls.join("/")} ${st > 0 ? "ADV" : "DIS"}` : `${r.pick}`;
+  const nat = r.pick === 20 ? " — natural 20!" : r.pick === 1 ? " — natural 1" : "";
+  const msg = `🎲 ${label}: ${total} (d20 ${dice} ${fmtMod(modifier)})${nat}`;
+  UI.nextRoll = 0;
+  logEvent(ch, msg); saveDB();
+  if (!quiet) { renderSheet(); showToast(msg); }
+  return { total, nat: r.pick, msg };
+}
+function rollSkill(name) { const ch = currentChar(); d20Check(name, skillMod(ch, name), skillEffects(ch, name).roll); }
+function rollAbility(ab) { d20Check(`${ABILITY_NAMES[ab]} check`, mod(currentChar().abilities[ab]), 0); }
+function rollSave(ab) { d20Check(`${ABILITY_NAMES[ab]} save`, saveMod(currentChar(), ab), 0); }
+function rollInitiative() { const ch = currentChar(); d20Check("Initiative", mod(ch.abilities.dex) + (ch.initExtra || 0), 0); }
+function setNextRoll(v) { UI.nextRoll = UI.nextRoll === v ? 0 : v; renderSheet(); }
+
 // sheet interactions
 function adjustHp(d) {
   const ch = currentChar();
+  snapshot(d < 0 ? `${-d} damage` : `+${d} HP`);
+  const dealt = d < 0 ? -d : 0, wasZero = ch.state.hp === 0;
   if (d < 0 && ch.state.tempHp > 0) { // damage eats temp HP first
     const absorb = Math.min(ch.state.tempHp, -d);
     ch.state.tempHp -= absorb; d += absorb;
   }
   ch.state.hp = clamp(ch.state.hp + d, 0, ch.maxHp);
+  if (ch.state.hp > 0) { ch.state.death = { s: 0, f: 0 }; }
+  if (dealt && wasZero) { // 2024: damage at 0 HP is a failed Death Saving Throw (a crit is two — tap a pip)
+    const ds = deathState(ch); ds.f = Math.min(3, ds.f + 1);
+    logEvent(ch, `Damage at 0 HP: Death Saving Throw failure (${ds.f}/3)${ds.f >= 3 ? " — dead" : ""}`);
+  } else if (dealt && ch.state.hp === 0) { // dropping to 0: Unconscious, so Concentration ends
+    const conc = concentrationFlags(ch);
+    if (conc.length) { ch.state.flags = ch.state.flags.filter(f => !conc.includes(f)); logEvent(ch, `Dropped to 0 HP — ${conc.map(f => f.label).join(", ")} ended`); }
+    ch.state.concCheck = null;
+  } else if (dealt && concentrationFlags(ch).length) {
+    // Several taps for one hit (−5, −5) add up; resolve the check between separate hits.
+    const cc = ch.state.concCheck || (ch.state.concCheck = { damage: 0 });
+    cc.damage += dealt;
+  }
   saveDB(); renderSheet();
 }
-function setTempHp(v) { currentChar().state.tempHp = Math.max(0, parseInt(v, 10) || 0); saveDB(); renderSheet(); }
+// --- Concentration check (pending after damage) ---
+function rollConcentration() {
+  const ch = currentChar(), cc = ch.state.concCheck; if (!cc) return;
+  const dc = concentrationDC(cc.damage);
+  snapshot("Concentration check");
+  const res = d20Check(`CON save (Concentration, DC ${dc})`, saveMod(ch, "con"), 0, true);
+  resolveConcentration(res.total >= dc, res.msg);
+}
+// rollMsg: set when called from rollConcentration (snapshot already taken, toast shows the roll).
+function resolveConcentration(kept, rollMsg) {
+  const ch = currentChar(); if (!ch.state.concCheck) return;
+  if (!rollMsg) snapshot("Concentration check");
+  const conc = concentrationFlags(ch);
+  if (!kept) ch.state.flags = ch.state.flags.filter(f => !conc.includes(f));
+  logEvent(ch, kept ? `Concentration kept (${conc.map(f => f.label.replace(/^Concentration:\s*/i, "")).join(", ")})`
+                    : `Concentration lost — ${conc.map(f => f.label.replace(/^Concentration:\s*/i, "")).join(", ")} ended`);
+  ch.state.concCheck = null;
+  saveDB(); renderSheet();
+  if (rollMsg) showToast(`${rollMsg.replace(/^🎲 /, "")} — ${kept ? "kept" : "lost"}`);
+}
+// --- Death saves ---
+function setDeathPip(kind, n) {
+  const ch = currentChar(), ds = deathState(ch);
+  snapshot("death save");
+  ds[kind] = ds[kind] === n ? n - 1 : n;   // tapping the last filled pip clears it
+  saveDB(); renderSheet();
+}
+function rollDeathSave() {
+  const ch = currentChar(), ds = deathState(ch);
+  if (ds.s >= 3 || ds.f >= 3 || ch.state.hp > 0) return;
+  snapshot("death save");
+  const st = UI.nextRoll || 0; UI.nextRoll = 0;
+  const r = rollD20(st);
+  let out;
+  if (r.pick === 20) { ch.state.hp = 1; ch.state.death = { s: 0, f: 0 }; out = "natural 20 — back up with 1 HP!"; }
+  else if (r.pick === 1) { ds.f = Math.min(3, ds.f + 2); out = "natural 1 — two failures"; }
+  else if (r.pick >= 10) { ds.s++; out = "success"; }
+  else { ds.f++; out = "failure"; }
+  if (ch.state.hp === 0 && ds.s >= 3) out += " — Stable";
+  if (ds.f >= 3) out += " — dead";
+  const msg = `🎲 Death save: ${r.rolls.join("/")}${st > 0 ? " ADV" : st < 0 ? " DIS" : ""} — ${out}`;
+  logEvent(ch, msg); saveDB(); renderSheet(); showToast(msg);
+}
+function setTempHp(v) { snapshot("Temp HP"); currentChar().state.tempHp = Math.max(0, parseInt(v, 10) || 0); saveDB(); renderSheet(); }
 function adjustHitDice(d, die) {
-  const ch = currentChar();
+  const ch = currentChar(); snapshot("Hit Dice");
   const pool = hitDicePools(ch).find(p => p.die === die) || hitDicePools(ch)[0];
   ch.state.hdUsed = Object.assign({}, ch.state.hdUsed, { [pool.die]: clamp(pool.used + d, 0, pool.max) });
   saveDB(); renderSheet();
 }
 function toggleSlot(lvlIdx, pipIdx) {
-  const ch = currentChar(); const max = slotsFor(ch)[lvlIdx]; const used = ch.state.slotsUsed[lvlIdx] || 0;
+  snapshot("spell slot"); const ch = currentChar(); const max = slotsFor(ch)[lvlIdx]; const used = ch.state.slotsUsed[lvlIdx] || 0;
   ch.state.slotsUsed[lvlIdx] = pipIdx < max - used ? used + 1 : used - 1;
   saveDB(); renderSheet();
 }
 function togglePact(pipIdx) {
-  const ch = currentChar(); const pact = pactFor(ch);
+  snapshot("pact slot"); const ch = currentChar(); const pact = pactFor(ch);
   ch.state.pactUsed = pipIdx < pact.n - ch.state.pactUsed ? ch.state.pactUsed + 1 : ch.state.pactUsed - 1;
   saveDB(); renderSheet();
 }
 function toggleRes(id, pipIdx) {
-  const ch = currentChar(); const res = ch.resources.find(r => r.id === id); const used = ch.state.res[id] || 0;
+  snapshot("resource"); const ch = currentChar(); const res = ch.resources.find(r => r.id === id); const used = ch.state.res[id] || 0;
   ch.state.res[id] = pipIdx < res.max - used ? used + 1 : used - 1;
   saveDB(); renderSheet();
 }
 function adjustRes(id, d) {
-  const ch = currentChar(); const res = ch.resources.find(r => r.id === id);
+  snapshot("resource"); const ch = currentChar(); const res = ch.resources.find(r => r.id === id);
   ch.state.res[id] = clamp((ch.state.res[id] || 0) + d, 0, res.max);
   saveDB(); renderSheet();
 }
-function removeFlag(id) { const ch = currentChar(); ch.state.flags = ch.state.flags.filter(f => f.id !== id); saveDB(); renderSheet(); }
-function toggleEcon(t) { const ch = currentChar(); ch.state.econ[t] = !ch.state.econ[t]; saveDB(); renderSheet(); }
-function doNewTurn() { newTurn(currentChar()); renderSheet(); }
-function doNewEncounter() { newEncounter(currentChar()); renderSheet(); }
-function doShortRest() { shortRest(currentChar()); renderSheet(); }
-function doLongRest() { longRest(currentChar()); renderSheet(); }
+function removeFlag(id) { snapshot("remove marker"); const ch = currentChar(); ch.state.flags = ch.state.flags.filter(f => f.id !== id); saveDB(); renderSheet(); }
+function toggleEcon(t) { snapshot(cap(t)); const ch = currentChar(); ch.state.econ[t] = !ch.state.econ[t]; saveDB(); renderSheet(); }
+function doNewTurn() { snapshot("New turn"); newTurn(currentChar()); renderSheet(); }
+function doNewEncounter() { snapshot("New encounter"); newEncounter(currentChar()); renderSheet(); }
+function doShortRest() { snapshot("Short rest"); shortRest(currentChar()); renderSheet(); }
+function doLongRest() { snapshot("Long rest"); longRest(currentChar()); renderSheet(); }
 
 /* ---------------- ACTIONS LIST ---------------- */
 function actionDamageSummary(ch, action) {
@@ -4245,6 +4438,7 @@ function doCommit() {
   const ch = currentChar();
   const action = ch.actions.find(a => a.id === UI.modal.actionId);
   const r = resolveSelection(ch, action, UI.modal.sel);
+  snapshot(action.name);
   commitSelection(ch, action, UI.modal.sel, r);
   closeModal();
   UI.tab = "sheet";
@@ -4329,6 +4523,14 @@ function editCharacterHtml(ch) {
         </select></label>`).join("")}
     </div>
   </fieldset>
+  <fieldset><legend>Saving Throws</legend>
+    <div class="formrow">
+      ${ABILITIES.map(a => `<label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" ${saveProfs(ch).includes(a) ? "checked" : ""} onchange="toggleSaveProf('${a}',this.checked)">${ABILITY_NAMES[a]}</label>`).join("")}
+    </div>
+    <div class="hint">${Array.isArray(ch.saveProfs)
+      ? `Set by hand. <button class="btn small" onclick="updChar('saveProfs',undefined)">Reset to ${esc((ch.classes[0] || {}).cls || "class")} default</button>`
+      : `From your first class (${esc((ch.classes[0] || {}).cls || "—")}); multiclassing adds none. Tick more for e.g. the Resilient feat.`}</div>
+  </fieldset>
   <fieldset><legend>Languages</legend>
     <div>${ch.languages.map((l, i) => `<span class="flag lang">${esc(l)} <button onclick="removeLanguage(${i})" title="remove">×</button></span>`).join("")
       || `<span class="muted">No languages yet.</span>`}</div>
@@ -4374,6 +4576,12 @@ function editCharacterHtml(ch) {
   </fieldset>` : ""}`;
 }
 
+function toggleSaveProf(ab, on) {
+  const ch = currentChar(), list = saveProfs(ch).filter(x => x !== ab);
+  if (on) list.push(ab);
+  ch.saveProfs = ABILITIES.filter(a => list.includes(a));
+  saveDB(); renderEdit();
+}
 function addLanguage(name) {
   const ch = currentChar(), n = String(name || "").trim();
   if (!n) return;
@@ -4699,8 +4907,8 @@ const ITEM_TEMPLATES = [
       applies: { mode: "actions", tags: [], actionIds: [] }, effects: { dice: [{ expr: "1d6", type: "fire" }] } } },
   { label: "Skill item (e.g. cloak: Advantage on Stealth)", o: { name: "Cloak", description: "Advantage on Dexterity (Stealth) checks.",
       applies: { mode: "none", tags: [], actionIds: [] }, effects: { skills: [{ skill: "Stealth", roll: "adv", bonus: 0 }] } } },
-  { label: "Protection item (+1 AC)", o: { name: "Protection item", description: "+1 bonus to AC (and saving throws, if the item says so — the app doesn't roll saves).",
-      applies: { mode: "none", tags: [], actionIds: [] }, effects: { acBonus: 1 } } }
+  { label: "Protection item (+1 AC & saves)", o: { name: "Protection item", description: "+1 bonus to AC and saving throws (Ring / Cloak of Protection). Set the save bonus to 0 if yours only gives AC.",
+      applies: { mode: "none", tags: [], actionIds: [] }, effects: { acBonus: 1, saveBonus: 1 } } }
 ];
 
 function addItemTemplate() {
@@ -4806,6 +5014,7 @@ function optionFormHtml(ch, o) {
       ${skillRows}<button class="btn small" onclick="addOptSkill('${o.id}')">＋ Skill modifier</button>
       <div class="formrow" style="margin-top:8px">
         <label>AC bonus <input type="number" style="width:64px" value="${fx.acBonus || 0}" onchange="updEffect('${o.id}','acBonus',parseInt(this.value)||0)"></label>
+        <label>Saving throw bonus (all) <input type="number" style="width:64px" value="${fx.saveBonus || 0}" onchange="updEffect('${o.id}','saveBonus',parseInt(this.value)||0)"></label>
       </div>
     </fieldset>
     <div class="editrowbtns">

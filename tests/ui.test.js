@@ -195,6 +195,68 @@ setTimeout(() => {
     check("Human Resourceful: inspiration on long rest", G("currentChar().state.inspiration") === true);
     w.menuAction("delete");
 
+    // ---- Roadmap 1/2/4/7/8: saves, death saves, concentration, tap-to-roll, undo ----
+    const realRandom = w.Math.random;
+    const dice = (...d20s) => { const q = d20s.map(n => (n - 1) / 20 + 0.001); w.Math.random = () => q.length ? q.shift() : 0.5; };
+    G(`DB.currentId=DB.characters.find(c=>c.name.startsWith("Sylas")).id; UI.tab="sheet"; UI.undo=null; render()`);
+    const saveTile = ab => [...d.querySelectorAll("#view-sheet .save")].find(b => b.textContent.includes(ab));
+    check("saves: Rogue proficient in DEX/INT (DEX +7, INT +4, STR +0)", saveTile("DEX").classList.contains("trained") &&
+      saveTile("DEX").textContent.includes("+7") && saveTile("INT").textContent.includes("+4") && !saveTile("STR").classList.contains("trained"));
+    dice(11); w.rollSave("dex");
+    check("tap-to-roll save: 11 + 7 = 18 in the log", G("currentChar().state.log[0].msg").includes("Dexterity save: 18"), G("currentChar().state.log[0].msg"));
+    dice(5, 17); w.setNextRoll(1); w.rollSkill("Stealth");
+    check("next-roll ADV takes the higher d20 (17 + 10 = 27), then resets", G("currentChar().state.log[0].msg").includes("Stealth: 27") && G("UI.nextRoll") === 0, G("currentChar().state.log[0].msg"));
+    dice(20); w.rollInitiative();
+    check("initiative roll + natural 20 note", /Initiative: 24 .*natural 20/.test(G("currentChar().state.log[0].msg")), G("currentChar().state.log[0].msg"));
+    check("rolling doesn't create an undo step", G("UI.undo") === null && d.querySelector("#undoBtn").classList.contains("hidden"));
+    G(`UI.tab="edit"; UI.editTab="character"; render()`);
+    w.toggleSaveProf("con", true);
+    check("edit: extra save proficiency (Resilient)", JSON.stringify(G("saveProfs(currentChar())")) === JSON.stringify(["dex", "con", "int"]));
+    G("updChar('saveProfs', undefined)");
+    check("edit: reset save proficiencies to class default", JSON.stringify(G("saveProfs(currentChar())")) === JSON.stringify(["dex", "int"]));
+    G(`UI.tab="sheet"; render()`);
+    check("protection template adds +1 to saves", G(`(() => { const t = ITEM_TEMPLATES.find(t => t.label.startsWith("Protection")); return t.o.effects.saveBonus; })()`) === 1);
+
+    // undo
+    G("doLongRest(); UI.undo = null");
+    const fullHp = G("currentChar().state.hp");
+    w.adjustHp(-5);
+    check("undo button appears after a change", !d.querySelector("#undoBtn").classList.contains("hidden") && G("currentChar().state.hp") === fullHp - 5);
+    w.undoLast();
+    check("undo restores HP, logs it, hides the button", G("currentChar().state.hp") === fullHp && G("currentChar().state.log[0].msg").includes("Undone: 5 damage") &&
+      G("currentChar().state.log").some(l => l.msg.includes("Initiative")) && d.querySelector("#undoBtn").classList.contains("hidden"));
+    G("toggleEcon('bonus'); doNewTurn(); undoLast()");
+    check("undo New turn brings the spent bonus action back", G("currentChar().state.econ.bonus") === true);
+    G("doNewTurn()");
+
+    // concentration
+    G(`currentChar().state.flags.push({ id: "c1", label: "Concentration: Bless", clear: "manual" }); renderSheet()`);
+    w.adjustHp(-5); w.adjustHp(-17);
+    check("damage while concentrating → CON save DC 11 (22 damage)", d.querySelector("#view-sheet .alertbox") && d.querySelector("#view-sheet .alertbox").textContent.includes("DC 11"));
+    dice(3); w.rollConcentration();   // 3 + CON save +2 = 5 < 11
+    check("failed concentration roll ends the spell", !G("currentChar().state.flags").some(f => f.label.startsWith("Concentration")) && !d.querySelector("#view-sheet .alertbox"));
+    w.undoLast();
+    check("undo brings the concentration back", G("currentChar().state.flags").some(f => f.label === "Concentration: Bless") && G("currentChar().state.concCheck.damage") === 22);
+    w.resolveConcentration(true);
+    check("'Kept it' clears the prompt, spell stays", G("currentChar().state.concCheck") === null && G("currentChar().state.flags").some(f => f.label === "Concentration: Bless"));
+    G(`(() => { const ch = currentChar(); const sf = spellFromLibrary("Shield of Faith", ch); commitSelection(ch, sf, { opts: new Set(), slotLevel: 1, optSlots: {} }, resolveSelection(ch, sf, { opts: new Set(), slotLevel: 1, optSlots: {} })); })()`);
+    check("a second Concentration spell replaces the first", JSON.stringify(G("concentrationFlags(currentChar()).map(f => f.label)")) === JSON.stringify(["Concentration: Shield of Faith"]));
+
+    // death saves
+    w.adjustHp(-100);
+    check("dropping to 0 HP ends Concentration and shows death saves", G("concentrationFlags(currentChar()).length") === 0 && d.querySelector("#view-sheet .alertbox.death") !== null);
+    dice(12); w.rollDeathSave();
+    dice(1); w.rollDeathSave();
+    check("death saves: 12 = success, natural 1 = two failures", JSON.stringify(G("currentChar().state.death")) === JSON.stringify({ s: 1, f: 2 }));
+    w.adjustHp(-3);
+    check("damage at 0 HP = third failure → Dead", G("currentChar().state.death.f") === 3 && d.querySelector("#view-sheet .dead") !== null);
+    w.undoLast(); w.setDeathPip("f", 2);
+    check("tapping the last filled pip clears it", G("currentChar().state.death.f") === 1);
+    dice(20); w.rollDeathSave();
+    check("natural 20: back up with 1 HP, death saves reset", G("currentChar().state.hp") === 1 && G("currentChar().state.death.f") === 0 && !d.querySelector("#view-sheet .alertbox.death"));
+    w.Math.random = realRandom;
+    G("doLongRest()");
+
     // languages (Edit → Character) and notes (sheet), v6
     G(`DB.currentId=DB.characters.find(c=>c.name.startsWith("Sylas")).id; UI.tab="edit"; UI.editTab="character"; render()`);
     check("Sylas knows Common + Thieves' Cant", JSON.stringify(G("currentChar().languages")) === JSON.stringify(["Common", "Thieves' Cant"]));
