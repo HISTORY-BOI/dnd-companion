@@ -146,6 +146,75 @@ setTimeout(() => {
       !w.currentChar().actions.some(a => a.name === "Hunter's Mark") && w.currentChar().actions.length + w.currentChar().options.length < nBefore);
     check("single-class UI restored", /Hit die <select/.test(editHtml()) && !/d10 Hit Die/.test(editHtml()));
 
+    // Features card: passive features by default, "Show on sheet" overrides, expand state survives re-render
+    w.menuAction("new");
+    G(`currentChar().classes=[{cls:"Rogue",subclass:"",level:7}]; addClassFeatures("Rogue","",7,currentChar()); addSpecies("Elf"); UI.tab="sheet"; render()`);
+    const featNames = () => [...d.querySelectorAll("#view-sheet .featrow summary b")].map(b => b.textContent);
+    const nSpecies = G(`currentChar().actions.length + currentChar().options.length`);
+    G(`addSpecies("Elf")`);
+    check("adding a species twice doesn't duplicate traits", G(`currentChar().actions.length + currentChar().options.length`) === nSpecies);
+    check("features card lists passives (Evasion, Darkvision)", featNames().includes("Evasion") && featNames().some(n => n.startsWith("Darkvision")), featNames());
+    check("features card skips triggered ones (Cunning Action, Uncanny Dodge)", !featNames().includes("Cunning Action") && !featNames().includes("Uncanny Dodge"));
+    const cunning = G(`currentChar().actions.find(a=>a.name.startsWith("Cunning Action"))`);
+    G(`UI.tab="edit"; UI.editTab="actions"; UI.editActionId="${cunning.id}"; render()`);
+    const sheetBox = [...d.querySelectorAll("#view-edit label")].find(l => l.textContent.trim().startsWith("Show on sheet"));
+    check("Show on sheet checkbox in action editor (unticked for Cunning Action)", sheetBox && sheetBox.querySelector("input").checked === false);
+    w.updAction(cunning.id, "onSheet", true);
+    const evasion = G(`currentChar().actions.find(a=>a.name.startsWith("Evasion")).id`);
+    w.updAction(evasion, "onSheet", false);
+    G(`UI.editActionId=null; UI.tab="sheet"; render()`);
+    check("ticking/unticking moves features in/out", featNames().includes("Cunning Action") && !featNames().includes("Evasion"));
+    const row = d.querySelector("#view-sheet details.featrow");
+    row.open = true; w.toggleFeatureRow(G(`currentChar().actions.filter(showOnSheet)[0].id`), true);
+    G("renderSheet()");
+    check("expanded feature stays open after re-render", d.querySelector("#view-sheet details.featrow").open === true);
+    G(`addBackground("Acolyte"); currentChar().options.push(featOption("Sharpshooter")); UI.tab="sheet"; render()`);
+    const groupLabels = () => [...d.querySelectorAll("#view-sheet details.featgroup > summary")].map(s => s.textContent.replace(/[›\d]/g, "").trim());
+    check("features grouped: Rogue, Elf, Feats", JSON.stringify(groupLabels()) === JSON.stringify(["Rogue", "Elf", "Feats"]), groupLabels());
+    const featGroup = [...d.querySelectorAll("#view-sheet details.featgroup")].find(g => g.querySelector("summary").textContent.includes("Feats"));
+    check("feat option chip sits in the Feats group", featGroup.querySelector(".featchips") && featGroup.textContent.includes("Sharpshooter"));
+    w.toggleFeatGroup("species", false); G("renderSheet()");
+    const elfGroup = () => [...d.querySelectorAll("#view-sheet details.featgroup")].find(g => g.querySelector("summary").textContent.includes("Elf"));
+    check("folded group stays folded after re-render, others open", elfGroup().open === false && d.querySelector("#view-sheet details.featgroup").open === true);
+    w.toggleFeatGroup("species", true); G("renderSheet()");
+    check("unfold group again", elfGroup().open === true);
+    // background tool → proficient item; manual add with the Proficient checkbox
+    check("background tool is proficient", G(`currentChar().equipment.find(e=>e.name==="Calligrapher's Supplies").prof`) === true);
+    d.querySelector("#newEquip").value = "Thieves' Tools"; d.querySelector("#newEquipProf").checked = true; w.addEquip();
+    d.querySelector("#newEquip").value = "Rope"; w.addEquip();
+    const eqRow = n => [...d.querySelectorAll("#view-sheet .equiprow")].find(r => r.querySelector(".eqname").textContent.startsWith(n));
+    check("PROF tag on proficient items only", !!eqRow("Thieves' Tools").querySelector(".proftag") && !eqRow("Rope").querySelector(".proftag"));
+    // Heroic Inspiration: manual toggle, kept by rests, Human Resourceful regains it on a Long Rest
+    w.setInspiration(true);
+    check("inspiration toggle on", G("currentChar().state.inspiration") === true && d.querySelector("#view-sheet .inspo input").checked);
+    G("doShortRest(); doLongRest()");
+    check("rests don't clear inspiration", G("currentChar().state.inspiration") === true);
+    w.setInspiration(false); G("doLongRest()");
+    check("non-Human doesn't regain it on long rest", G("currentChar().state.inspiration") === false);
+    G(`addSpecies("Human"); doLongRest()`);
+    check("Human Resourceful: inspiration on long rest", G("currentChar().state.inspiration") === true);
+    w.menuAction("delete");
+
+    // languages (Edit → Character) and notes (sheet), v6
+    G(`DB.currentId=DB.characters.find(c=>c.name.startsWith("Sylas")).id; UI.tab="edit"; UI.editTab="character"; render()`);
+    check("Sylas knows Common + Thieves' Cant", JSON.stringify(G("currentChar().languages")) === JSON.stringify(["Common", "Thieves' Cant"]));
+    check("languages fieldset in Edit → Character", d.querySelector("#newLang") !== null && d.querySelectorAll("#langList option").length === 17);
+    w.addLanguage("Elvish"); w.addLanguage("elvish"); w.addLanguage("  ");
+    check("add language (deduped, blank ignored)", G("currentChar().languages.length") === 3 && d.querySelectorAll("#view-edit .flag.lang").length === 3);
+    w.removeLanguage(1);
+    check("remove language", JSON.stringify(G("currentChar().languages")) === JSON.stringify(["Common", "Elvish"]));
+    G(`UI.tab="sheet"; render()`);
+    check("sheet shows languages", d.querySelector("#view-sheet .langline").textContent.includes("Common, Elvish"));
+    const notes = d.querySelector("#view-sheet textarea.notes");
+    notes.value = "Owes <Bram> 5 gp"; notes.dispatchEvent(new w.Event("input"));
+    check("notes saved on input", G("currentChar().notes") === "Owes <Bram> 5 gp" && JSON.parse(w.localStorage.getItem(G("STORE_KEY"))).characters.some(c => c.notes === "Owes <Bram> 5 gp"));
+    G("renderSheet()");
+    check("notes survive re-render, escaped", d.querySelector("#view-sheet textarea.notes").value === "Owes <Bram> 5 gp");
+    const old = G(`(() => { const c = JSON.parse(JSON.stringify(currentChar())); delete c.languages; delete c.notes; c.id = "old1"; return c; })()`);
+    w.importJson(JSON.stringify(old));
+    check("import of pre-v6 file backfills languages/notes", G(`currentChar().notes === "" && currentChar().languages.includes("Thieves' Cant")`));
+    w.menuAction("delete");
+
     w.menuAction("new");
     check("new character created", G("DB.characters.length") === 5);
     w.menuAction("delete");

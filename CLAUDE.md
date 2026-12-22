@@ -57,7 +57,8 @@ Decisions already made with the user (don't relitigate):
   `armorName`/`shield` (v4; `ac` stays the editable source of truth, `computeAC()`
   just fills it from the picker),
   `abilities`, `skills{name:0|1|2}` (1 = proficient, 2 = expertise; list in `SKILLS`),
-  `equipment[{id,name,qty}]`, `coins{pp,gp,ep,sp,cp}`,
+  `equipment[{id,name,qty}]`, `coins{pp,gp,ep,sp,cp}`, `languages[]` (strings; quick-pick from
+  `LANGUAGES`, any custom name allowed), `notes` (free text, saved on input without re-render),
   `resources[{id,name,max,reset,style}]`, `actions[]`, `options[]`,
   `portrait` (data-URI or null), `state` (hp, hdUsed{d8:n…}, slotsUsed[9], pactUsed, res{},
   econ{}, flags[], perTurnUsed{}, log[]). Migration v3 backfills skills/equipment/coins.
@@ -81,7 +82,8 @@ Decisions already made with the user (don't relitigate):
   keep that split when adding data.
 - `tests/wizard-walkthrough.js` (manual, not in run.sh) prints every wizard spell's
   resolution text — useful when changing instruction wording.
-- Action: unified weapon/spell/feature. `dcAbility` overrides the save DC's ability
+- Action: unified weapon/spell/feature. Features carry optional `onSheet` (the sheet's Features
+  card); unset = `defaultOnSheet()` (time "none", no roll, no damage), so old data needs no migration. `dcAbility` overrides the save DC's ability
   (Dragonborn Breath Weapon uses CON, not the spellcasting ability); empty = spell DC.
   Damage rows use the dice language
   (`1d8+MOD`, `ceil(ROGUE/2)d6`; symbols L/PB/MOD/STR…CHA and ROGUE/RANGER/… = levels in
@@ -104,10 +106,10 @@ Decisions already made with the user (don't relitigate):
   `defaultOn` rules reminders; GWM adds `PB` damage on `heavy`-tagged attacks.
   Schema migrations live in `migrateDB()` gated by `DB.version` (v2 = feats,
   v3 = skills/equipment/coins, v4 = armor, v5 = multiclass via
-  `migrateCharacterV5()`, which JSON import runs too).
+  `migrateCharacterV5()`, v6 = languages/notes via `migrateCharacterV6()`; JSON import runs both).
 - Library coverage: all 37 weapons + 2 firearms, all 13 armor rows, all 75 feats,
   all 10 species (38 traits) and 16 backgrounds, the 168 Cleric/Paladin/Wizard
-  spells of level 0-3 plus the 14 level-1 Ranger spells, all Rogue/Cleric/Wizard/Paladin
+  spells of level 0-3 plus the 14 level-1 Ranger spells, Pass without Trace (L2 Ranger) and Druidcraft; all Rogue/Cleric/Wizard/Paladin
   class + subclass features (131, all 16 subclasses) and the Ranger base class (no Ranger
   subclasses yet; a feature's `grantsSpells` adds always-prepared spells). Spells above
   level 3 and the other seven classes are deliberately not in yet.
@@ -126,6 +128,10 @@ Decisions already made with the user (don't relitigate):
 - `resolveSelection(ch, action, sel)` is pure (no state writes) — costs/warnings are
   computed there, applied only in `commitSelection`.
 - Escape all user strings with `esc()` when building HTML.
+- Modals go through `showModal(html)` / `closeModal()` — never write `#modalRoot` directly.
+  The sheet shell persists and only `.modal-body` is swapped, so re-renders don't restart its
+  spring. Motion uses `spring()` (Apple damping/response); it jumps straight to the target
+  without `requestAnimationFrame` (jsdom) or with Reduce Motion, so tests stay synchronous.
 - Keep the file openable from `file://` — nothing that requires a server or remote
   fetch; images embedded as data URIs.
 
