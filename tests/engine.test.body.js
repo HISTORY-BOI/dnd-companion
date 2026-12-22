@@ -146,6 +146,30 @@ check("cloak: Stealth modifier unchanged", skillMod(itemRogue, "Stealth") === st
 check("Perception +1 bonus and adv => passive +6", passivePerception(itemRogue) === ppBefore + 6, passivePerception(itemRogue));
 check("ring: +1 AC", itemRogue.ac + acBonus(itemRogue) === acBefore + 1);
 check("sheet-only option never on an action", !optionApplies(cloak, ibow));
+// --- Exhaustion (condition, PHB p. 366) ---
+{
+  const ch = seedRogue();
+  const bow = ch.actions.find(a => a.name === "Shortbow");
+  const noSel = { opts: new Set(), slotLevel: null, optSlots: {} };
+  const before = { stealth: skillMod(ch, "Stealth"), dex: saveMod(ch, "dex"), init: computeStat(ch, "init").total,
+    pp: passivePerception(ch), hit: resolveSelection(ch, bow, noSel).attackBonus };
+  ch.state.exhaustion = 2;
+  check("exhaustion 2: checks/skills −4", skillMod(ch, "Stealth") === before.stealth - 4);
+  check("exhaustion 2: saves −4", saveMod(ch, "dex") === before.dex - 4);
+  check("exhaustion 2: initiative −4", computeStat(ch, "init").total === before.init - 4);
+  check("exhaustion 2: speed −10", computeStat(ch, "speed").total === ch.speed - 10);
+  check("exhaustion 2: passive Perception unchanged (not a d20 Test)", passivePerception(ch) === before.pp);
+  const r = resolveSelection(ch, bow, noSel);
+  check("exhaustion 2: attack roll −4, with a note", r.attackBonus === before.hit - 4 && r.notes.some(n => n.includes("Exhaustion 2")), r.notes);
+  check("exhaustion 2: death saves −4", computeStat(ch, "save.death").total === -4);
+  ch.state.exhaustion = 9;
+  check("exhaustion clamps at 6; speed never below 0", exhaustionLevel(ch) === 6 && computeStat(ch, "speed").total === 0);
+  ch.state.exhaustion = 2; longRest(ch);
+  check("long rest removes one level", ch.state.exhaustion === 1);
+  ch.state.exhaustion = 6; longRest(ch);
+  check("long rest doesn't undo death (level 6 stays)", ch.state.exhaustion === 6);
+}
+
 // --- generic modifiers (v7, docs/plan-effects.md) ---
 {
   const ch = seedRogue();          // DEX 18, CHA 8, WIS 13, Stealth expertise

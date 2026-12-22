@@ -1,6 +1,6 @@
 # Plan: generic modifiers (#32) and explicit sources (#33)
 
-Status: **phases 1–3 done** (2026-12-22, commits 00ba248, db1b907, d86129d); phase 4 = roadmap #3 / #22 · Roadmap: #32, #33 (foundation for #3 Conditions & Exhaustion and
+Status: **phases 1–3 done** (2026-12-22, commits 00ba248, db1b907, d86129d); phase 4 started — Exhaustion done, other conditions and #22 open · Roadmap: #32, #33 (foundation for #3 Conditions & Exhaustion and
 #22 "where does this number come from") · Schema: v6 → v7
 
 ## Why
@@ -148,7 +148,7 @@ modifiers.
 
 ## Open questions
 
-1. Phase 4 for conditions: Exhaustion only first, or all 15 conditions at once? *(open)*
+1. Phase 4 for conditions: **decided — Exhaustion first** (done), the other conditions next.
 2. Should actions (not just options) be able to carry modifiers (e.g. a stance feature)?
    **Decided: no** — an always-on bonus is an option with `applies: none`.
 
@@ -159,3 +159,11 @@ modifiers.
 - `attack.all` exists as a target in the form (labelled "not applied yet"); `resolveSelection`
   reads neither it nor `d20.all` until phase 4.
 - Feat sources use the plain name ("Sharpshooter", not "Sharpshooter (feat)").
+- Conditions are **not** options (as first planned) but come from character state:
+  `conditionModifiers(ch)` turns `state.exhaustion` into `d20.all` / `speed` modifiers, and
+  `activeModifiers(ch)` = option modifiers + condition modifiers is what `computeStat` reads.
+  A leveled condition fits state better than an option per level.
+- Attack rolls now read `attack.all` + `d20.all` (`computeStat(ch, "attack")`) in
+  `resolveSelection`, with a note listing the parts. Death saves read `save.death`
+  (= `save.all` + `d20.all`), so a Ring of Protection now helps them too.
+- Passive scores skip `d20.all` (`computeStat(…, { skipD20: true })`): not d20 Tests.

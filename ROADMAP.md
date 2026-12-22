@@ -13,8 +13,10 @@ refer back to them; add new ideas at the end of their section with the next free
   first class (multiclassing adds none); option bonuses apply. *(2026-12-22)*
 - [x] **2. Death saves** — 3 ✓ / 3 ✗ pips at 0 HP; nat 20 = back at 1 HP, nat 1 = two failures;
   healing above 0 or a Long Rest resets. *(2026-12-22)*
-- [ ] **3. Conditions & Exhaustion** — toggle the 2024 conditions; Exhaustion −2 per level on d20
-  tests and −5 ft Speed per level, death at 6; feed ADV/DIS into the "what to roll" text.
+- [~] **3. Conditions & Exhaustion** — **Exhaustion done** *(2026-12-22)*: levels 1–6 on the
+  sheet, −2 × level on every d20 Test (checks, saves incl. death saves, attack rolls) and −5 ft
+  Speed per level, death at 6, a Long Rest removes 1 level; passive scores unaffected.
+  Still open: the other 14 conditions (Blinded, Poisoned, Prone …) as toggles feeding ADV/DIS.
 - [x] **4. Concentration helper** — taking damage while concentrating prompts a CON save vs.
   DC max(10, half the damage, capped at 30); casting a second Concentration spell replaces the first. *(2026-12-22)*
 - [ ] **5. Attunement** — mark items attuned, max 3 ("2/3").

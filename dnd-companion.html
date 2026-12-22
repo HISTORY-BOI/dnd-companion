@@ -308,6 +308,13 @@ button.skill:hover, .save:hover { background: var(--bg2); }
 .dpip.s { color: var(--good); } .dpip.f { color: var(--accent); }
 .dpip.on { background: currentColor; }
 .dead { color: var(--accent); } .stable { color: var(--good); }
+.xrow { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.xlabel { font-weight: 600; margin-right: 6px; min-width: 90px; }
+.xpip { width: 32px; height: 32px; border-radius: 8px; background: var(--bg2); font-weight: 700; color: var(--ink-soft); }
+.xpip.on { background: rgba(255,149,0,.85); color: #fff; }
+.condchip { display: inline-flex; align-items: center; padding: 6px 12px; border-radius: 999px; font-size: 14px; font-weight: 600;
+  background: rgba(255,149,0,.18); color: var(--warn); }
+.condchip.dead { background: var(--accent-soft); color: var(--accent); }
 #undoBtn { width: 36px; height: 36px; border-radius: 50%; background: var(--bg2); font-size: 19px; flex: none; }
 .flag.lang { background: var(--accent-soft); color: var(--accent); }
 .langline { margin-top: 10px; font-size: 15px; }
@@ -2475,7 +2482,8 @@ function freshState() {
     slotsUsed: [0,0,0,0,0,0,0,0,0], pactUsed: 0,
     res: {}, econ: { action:false, bonus:false, reaction:false },
     flags: [], perTurnUsed: {}, log: [], inspiration: false,
-    death: { s: 0, f: 0 }, concCheck: null   // death saves; pending Concentration save {damage}
+    death: { s: 0, f: 0 }, concCheck: null,  // death saves; pending Concentration save {damage}
+    exhaustion: 0                             // 2024 Exhaustion level 0-6 (a condition, see conditionModifiers)
   };
 }
 
@@ -2704,6 +2712,8 @@ function statKeys(target) {
   if (kind === "save") return which === "all" ? ["save.all", "d20.all"] : [target, "save.all", "d20.all"];
   if (kind === "check") return which === "all" ? ["check.all", "d20.all"] : [target, "check.all", "d20.all"];
   if (target === "init") return ["init", "check.dex", "check.all", "d20.all"];
+  if (target === "attack") return ["attack.all", "d20.all"];          // added to an attack's to-hit
+  if (target === "save.death") return ["save.all", "d20.all"];        // a Death Saving Throw is a save
   return [target];
 }
 function statBase(ch, target) {
@@ -2711,6 +2721,7 @@ function statBase(ch, target) {
   const pb = profBonus(totalLevel(ch));
   if (target === "ac") return ch.ac;
   if (target === "speed") return ch.speed;
+  if (target === "save.death" || target === "attack") return 0;   // plain d20 / added to an attack's own bonus
   if (target === "init") return mod(ch.abilities.dex) + (ch.initExtra || 0);
   if (kind === "skill") return mod(ch.abilities[SKILLS[which]]) + skillLevel(ch, which) * pb;
   if (kind === "save") return which === "all" ? 0 : mod(ch.abilities[which]) + (saveProfs(ch).includes(which) ? pb : 0);
@@ -2724,24 +2735,45 @@ function modValue(ch, v) {
   if (parsed.errors.length || parsed.terms.some(t => t.size)) return 0;
   return parsed.terms.reduce((n, t) => n + t.sign * t.count, 0);
 }
+// Conditions (roadmap #3) produce modifiers from the character's state, like options do.
+// Exhaustion (PHB p. 366): each level −2 to every d20 Test and −5 ft Speed; level 6 = death.
+function exhaustionLevel(ch) { return clamp((ch.state && ch.state.exhaustion) || 0, 0, 6); }
+function conditionModifiers(ch) {
+  const lv = exhaustionLevel(ch), label = `Exhaustion ${lv}`;
+  return lv ? [{ label, m: { target: "d20.all", op: "add", value: -2 * lv } },
+               { label, m: { target: "speed", op: "add", value: -5 * lv } }] : [];
+}
+// Every always-on modifier with the name it came from: options first, then conditions.
+function activeModifiers(ch) {
+  const out = [];
+  for (const o of ch.options || []) for (const m of (o.modifiers || [])) out.push({ label: o.name, m });
+  return out.concat(conditionModifiers(ch));
+}
 // Every sheet number in one place: base + all matching modifiers, keeping its parts (#22).
-function computeStat(ch, target) {
-  const keys = statKeys(target);
+// skipD20: leave out d20.all — for passive scores, which aren't d20 Tests (Exhaustion).
+function computeStat(ch, target, { skipD20 = false } = {}) {
+  const keys = statKeys(target).filter(k => !(skipD20 && k === "d20.all"));
   const base = statBase(ch, target);
   const parts = [], from = [];
   let add = 0, adv = 0, dis = 0, set = null;
-  for (const o of ch.options || []) for (const m of (o.modifiers || [])) {
+  for (const { label, m } of activeModifiers(ch)) {
     if (!keys.includes(m.target)) continue;
-    if (!from.includes(o.name)) from.push(o.name);
-    if (m.op === "add") { const v = modValue(ch, m.value); add += v; parts.push({ label: o.name, value: v, target: m.target }); }
+    if (!from.includes(label)) from.push(label);
+    if (m.op === "add") { const v = modValue(ch, m.value); add += v; parts.push({ label, value: v, target: m.target }); }
     else if (m.op === "advantage") adv++;
     else if (m.op === "disadvantage") dis++;
     else if (m.op === "set") set = modValue(ch, m.value);   // last one wins
   }
-  return { base, total: set !== null ? set : base + add, parts, roll: adv && dis ? 0 : adv ? 1 : dis ? -1 : 0, from, set };
+  let total = set !== null ? set : base + add;
+  if (target === "speed") total = Math.max(0, total);
+  return { base, total, parts, roll: adv && dis ? 0 : adv ? 1 : dis ? -1 : 0, from, set };
 }
 // 2024: Advantage on Perception adds 5 to Passive Perception, Disadvantage subtracts 5.
-function passivePerception(ch) { return 10 + skillMod(ch, "Perception") + 5 * skillEffects(ch, "Perception").roll; }
+// Passive scores aren't d20 Tests, so d20.all (Exhaustion) doesn't touch them.
+function passivePerception(ch) {
+  const st = computeStat(ch, "skill.Perception", { skipD20: true });
+  return 10 + st.total + 5 * st.roll;
+}
 
 function saveDB() { localStorage.setItem(STORE_KEY, JSON.stringify(DB)); }
 
@@ -3505,6 +3537,11 @@ function resolveSelection(ch, action, sel) {
   // --- attack / save ---
   if (action.attack === "attack") {
     r.attackBonus = ctx.mod + (action.proficient ? ctx.pb : 0) + (action.attackExtra || 0);
+    const am = computeStat(ch, "attack");       // always-on modifiers on attack rolls (Exhaustion …)
+    r.attackBonus += am.total;
+    if (am.roll > 0) r.advCount++;
+    if (am.roll < 0) r.disCount++;
+    if (am.parts.length) r.notes.push(esc(`To hit includes ${am.parts.map(p => `${fmtMod(p.value)} ${p.label}`).join(", ")}.`));
   } else if (action.attack === "save") {
     const dcAb = action.dcAbility && ABILITIES.includes(action.dcAbility) ? action.dcAbility : null;
     r.save = { ability: action.saveAbility, dc: dcAb ? 8 + ctx.pb + ctx.mods[dcAb] : ctx.dc, half: action.saveHalf };
@@ -3674,6 +3711,10 @@ function longRest(ch) {
   for (const res of ch.resources) ch.state.res[res.id] = 0;
   ch.state.hdUsed = {}; // 2024: a Long Rest restores ALL spent Hit Point Dice
   ch.state.death = { s: 0, f: 0 }; ch.state.concCheck = null;
+  if (exhaustionLevel(ch) > 0 && exhaustionLevel(ch) < 6) {   // a Long Rest removes 1 Exhaustion level
+    ch.state.exhaustion = exhaustionLevel(ch) - 1;
+    logEvent(ch, `Long rest: Exhaustion ${ch.state.exhaustion + 1} → ${ch.state.exhaustion}`);
+  }
   ch.state.flags = ch.state.flags.filter(f => f.clear === "manual" && !/^Concentration/i.test(f.label));
   ch.state.econ = { action:false, bonus:false, reaction:false };
   ch.state.perTurnUsed = {};
@@ -3757,6 +3798,7 @@ function renderSheet() {
       <div class="muted" style="text-align:right">Spell DC <b>${ctx.dc}</b><br>Spell atk <b>${fmtMod(ctx.spellMod + ctx.pb)}</b></div>
       <label class="inspo ${ch.state.inspiration ? "on" : ""}" title="Heroic Inspiration: reroll any die once, then it's gone">
         <input type="checkbox" ${ch.state.inspiration ? "checked" : ""} onchange="setInspiration(this.checked)"> ★ Heroic Inspiration</label>
+      ${exhaustionLevel(ch) ? `<span class="condchip ${exhaustionLevel(ch) >= 6 ? "dead" : ""}">Exhaustion ${exhaustionLevel(ch)}</span>` : ""}
     </div>
 
     <div class="statrow">
@@ -3816,6 +3858,8 @@ function renderSheet() {
         <span class="stepper"><button onclick="adjustHitDice(1,'${p.die}')" title="spend">−</button><button onclick="adjustHitDice(-1,'${p.die}')" title="restore">+</button></span>
       </div>`).join("")}
     </div>
+
+    ${conditionsCardHtml(ch)}
 
     <div class="card">
       <h3>Notes</h3>
@@ -3877,6 +3921,25 @@ function featureGroup(ch, x) {
   if (s.type === "species") return { key: "species", label: s.name || "Species", order: 1 };
   if (s.type === "feat") return { key: "feat", label: "Feats", order: 2 };
   return { key: "other", label: "Items & other", order: 3 };
+}
+function conditionsCardHtml(ch) {
+  const lv = exhaustionLevel(ch);
+  const pips = [1, 2, 3, 4, 5, 6].map(i => `<button class="xpip ${i <= lv ? "on" : ""}" onclick="setExhaustion(${i})" aria-label="Exhaustion level ${i}">${i}</button>`).join("");
+  const effect = lv >= 6 ? `<b class="dead">Level 6 — the character dies.</b>`
+    : lv ? `d20 Tests <b>${-2 * lv}</b> (checks, saves, attacks — already in the numbers above) · Speed <b>−${5 * lv} ft</b> · a Long Rest removes 1 level.`
+    : `None. Tap a level when you gain Exhaustion.`;
+  return `<div class="card">
+      <h3>Conditions</h3>
+      <div class="xrow"><span class="xlabel">Exhaustion</span>${pips}</div>
+      <div class="hint" style="margin-top:6px">${effect}</div>
+    </div>`;
+}
+function setExhaustion(n) {
+  const ch = currentChar(), lv = exhaustionLevel(ch);
+  snapshot("Exhaustion");
+  ch.state.exhaustion = lv === n ? n - 1 : n;   // tapping the current level lowers it by one
+  logEvent(ch, `Exhaustion ${lv} → ${ch.state.exhaustion}${ch.state.exhaustion >= 6 ? " — the character dies" : ""}`);
+  saveDB(); renderSheet();
 }
 function concCheckHtml(ch) {
   const cc = ch.state.concCheck, conc = concentrationFlags(ch);
@@ -4068,13 +4131,17 @@ function rollDeathSave() {
   const ch = currentChar(), ds = deathState(ch);
   if (ds.s >= 3 || ds.f >= 3 || ch.state.hp > 0) return;
   snapshot("death save");
-  const st = UI.nextRoll || 0; UI.nextRoll = 0;
-  const r = rollD20(st);
+  // A Death Saving Throw is a saving throw: save bonuses (Ring of Protection) and Exhaustion apply.
+  const sv = computeStat(ch, "save.death"), manual = UI.nextRoll || 0; UI.nextRoll = 0;
+  const adv = (sv.roll > 0) + (manual > 0), dis = (sv.roll < 0) + (manual < 0);
+  const st = adv && dis ? 0 : adv ? 1 : dis ? -1 : 0;
+  const r = rollD20(st), total = r.pick + sv.total;
   let out;
   if (r.pick === 20) { ch.state.hp = 1; ch.state.death = { s: 0, f: 0 }; out = "natural 20 — back up with 1 HP!"; }
   else if (r.pick === 1) { ds.f = Math.min(3, ds.f + 2); out = "natural 1 — two failures"; }
-  else if (r.pick >= 10) { ds.s++; out = "success"; }
+  else if (total >= 10) { ds.s++; out = "success"; }
   else { ds.f++; out = "failure"; }
+  if (sv.total && r.pick !== 20 && r.pick !== 1) out = `${total} (${fmtMod(sv.total)}) — ${out}`;
   if (ch.state.hp === 0 && ds.s >= 3) out += " — Stable";
   if (ds.f >= 3) out += " — dead";
   const msg = `🎲 Death save: ${r.rolls.join("/")}${st > 0 ? " ADV" : st < 0 ? " DIS" : ""} — ${out}`;

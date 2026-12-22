@@ -247,13 +247,30 @@ setTimeout(() => {
     check("dropping to 0 HP ends Concentration and shows death saves", G("concentrationFlags(currentChar()).length") === 0 && d.querySelector("#view-sheet .alertbox.death") !== null);
     dice(12); w.rollDeathSave();
     dice(1); w.rollDeathSave();
-    check("death saves: 12 = success, natural 1 = two failures", JSON.stringify(G("currentChar().state.death")) === JSON.stringify({ s: 1, f: 2 }));
+    check("death saves: 12 = success, natural 1 = two failures", JSON.stringify(G("currentChar().state.death")) === JSON.stringify({ s: 1, f: 2 }), JSON.stringify(G("currentChar().state.death")) + " " + G("currentChar().state.log.slice(0,3).map(l=>l.msg).join(' | ')") + " savestat " + JSON.stringify(G("computeStat(currentChar(),'save.death')")));
     w.adjustHp(-3);
     check("damage at 0 HP = third failure → Dead", G("currentChar().state.death.f") === 3 && d.querySelector("#view-sheet .dead") !== null);
     w.undoLast(); w.setDeathPip("f", 2);
     check("tapping the last filled pip clears it", G("currentChar().state.death.f") === 1);
     dice(20); w.rollDeathSave();
     check("natural 20: back up with 1 HP, death saves reset", G("currentChar().state.hp") === 1 && G("currentChar().state.death.f") === 0 && !d.querySelector("#view-sheet .alertbox.death"));
+    // Exhaustion on the sheet
+    G("doLongRest(); UI.undo = null");
+    w.setExhaustion(3);
+    const xOn = () => d.querySelectorAll("#view-sheet .xpip.on").length;
+    check("exhaustion: 3 pips, chip in the name card, speed tile reduced", xOn() === 3 &&
+      d.querySelector("#view-sheet .condchip").textContent.includes("Exhaustion 3") &&
+      [...d.querySelectorAll("#view-sheet .stat")].some(t => t.textContent.includes("Speed") && t.textContent.includes(String(G("currentChar().speed") - 15))));
+    w.setExhaustion(3);
+    check("exhaustion: tapping the current level lowers it", G("currentChar().state.exhaustion") === 2 && xOn() === 2);
+    w.undoLast();
+    check("exhaustion: undo", G("currentChar().state.exhaustion") === 3);
+    G("doLongRest()");
+    check("exhaustion: long rest −1 (logged)", G("currentChar().state.exhaustion") === 2 && G("currentChar().state.log").some(l => l.msg.includes("Exhaustion 3 → 2")));
+    w.setExhaustion(6);
+    check("exhaustion 6: death shown", d.querySelector("#view-sheet .condchip.dead") !== null && d.querySelector("#view-sheet .dead") !== null);
+    w.setExhaustion(1); w.setExhaustion(1);
+    check("exhaustion cleared", G("currentChar().state.exhaustion") === 0 && !d.querySelector("#view-sheet .condchip"));
     w.Math.random = realRandom;
     G("doLongRest()");
 

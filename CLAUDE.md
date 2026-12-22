@@ -116,7 +116,9 @@ Decisions already made with the user (don't relitigate):
   disadvantage / set; value = number or flat dice expr like `max(1,CHA)`). **Every sheet number
   goes through `computeStat(ch, target)`** (base + parts + ADV/DIS); `skillMod`, `saveMod`,
   `acBonus`, `skillEffects` are thin wrappers. `ch.ac`/`ch.speed` stay the base values.
-  `tests/sheet-fixture.js` guards that refactors don't change any number. `applies.mode:"none"` = sheet-only option
+  `tests/sheet-fixture.js` guards that refactors don't change any number.
+  Conditions come from state, not options: `conditionModifiers(ch)` (Exhaustion so far:
+  `state.exhaustion` 0-6 → `d20.all` −2/level, `speed` −5/level); `activeModifiers()` merges them. `applies.mode:"none"` = sheet-only option
   (magic cloak/ring); `ITEM_TEMPLATES` are generic starting points (+N weapon, extra damage, skill
   item, +1 AC) — no DMG item library, the PDFs only cover the PHB. Options ARE the combo system (Sneak Attack,
   Steady Aim, Divine Smite are seed options). **Feats are also Options**:
