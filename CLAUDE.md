@@ -123,6 +123,7 @@ Decisions already made with the user (don't relitigate):
   Conditions come from state, not options: `CONDITIONS` (§1, 14 toggles with `mods`/`implies`/
   `notes`, toggled names in `state.conditions`) and Exhaustion (`state.exhaustion` 0-6 → `d20.all`
   −2/level, `speed` −5/level) become modifiers in `conditionModifiers()`; op `fail` = auto-fail.
+  The worn armor adds its own (`armorModifiers()`: Stealth DIS, −10 ft without its STR score).
   0 HP adds Unconscious (`syncUnconscious`), Incapacitated breaks Concentration.
   `statBreakdown(ch, target)` explains any number (hold a number on the sheet); when adding a
   new base part to `statBase`, add it to `statBaseParts` too — a test checks they add up. `applies.mode:"none"` = sheet-only option

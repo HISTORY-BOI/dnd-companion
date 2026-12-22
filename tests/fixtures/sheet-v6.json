@@ -207,7 +207,7 @@
    },
    "Stealth": {
     "mod": 0,
-    "roll": 0
+    "roll": -1
    },
    "Survival": {
     "mod": 3,
@@ -423,7 +423,7 @@
    },
    "Stealth": {
     "mod": 0,
-    "roll": 0
+    "roll": -1
    },
    "Survival": {
     "mod": 1,

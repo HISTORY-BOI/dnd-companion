@@ -2,7 +2,9 @@
 // Records every computed sheet number for a fixed set of characters, then checks later code
 // against it — both for characters built fresh and for v6 data loaded through JSON import.
 //
-//   node tests/sheet-fixture.js --write   record tests/fixtures/{characters-v6,sheet-v6}.json
+//   node tests/sheet-fixture.js --write   re-record the expected numbers (tests/fixtures/sheet-v6.json)
+//   … --write --characters                also re-record the stored characters — only on a v6 app!
+//                                         (characters-v6.json must stay old-format data for the import check)
 //   node tests/sheet-fixture.js           check (run.sh does this)
 //
 // Only re-record when a number is SUPPOSED to change, and say why in the commit.
@@ -105,7 +107,8 @@ async function main() {
   if (write) {
     fs.mkdirSync(FIX, { recursive: true });
     fs.writeFileSync(path.join(FIX, "sheet-v6.json"), JSON.stringify(fresh, null, 1) + "\n");
-    fs.writeFileSync(path.join(FIX, "characters-v6.json"), JSON.stringify(JSON.parse(JSON.stringify(all)), null, 1) + "\n");
+    if (process.argv.includes("--characters"))
+      fs.writeFileSync(path.join(FIX, "characters-v6.json"), JSON.stringify(JSON.parse(JSON.stringify(all)), null, 1) + "\n");
     console.log(`recorded ${Object.keys(fresh).length} characters -> tests/fixtures/`);
     return;
   }

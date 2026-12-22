@@ -171,6 +171,22 @@ check("sheet-only option never on an action", !optionApplies(cloak, ibow));
   check("breakdown: auto-fail shown as such", statBreakdown(extra, "save.dex").totalText === "automatic failure");
 }
 
+// --- armor penalties (PHB p. 219) ---
+{
+  const ch = seedRogue();
+  const speed = computeStat(ch, "speed").total;
+  check("Leather Armor: no penalties", skillEffects(ch, "Stealth").roll >= 0 && computeStat(ch, "speed").total === speed);
+  ch.armorName = "Plate Armor"; ch.abilities.str = 10;    // Plate: Stealth DIS, needs STR 15
+  check("Plate: Stealth Disadvantage, named in the breakdown", computeStat(ch, "skill.Stealth").disFrom.includes("Plate Armor") &&
+    statBreakdown(ch, "skill.Stealth").rows.some(r => r.label === "Plate Armor" && r.note === "Disadvantage"));
+  check("Plate without STR 15: Speed −10", computeStat(ch, "speed").total === speed - 10 &&
+    statBreakdown(ch, "speed").rows.some(r => /needs STR 15/.test(r.label) && r.value === -10));
+  ch.abilities.str = 15;
+  check("Plate with STR 15: no Speed penalty", computeStat(ch, "speed").total === speed);
+  ch.armorName = "";
+  check("no armor: no penalties", !computeStat(ch, "skill.Stealth").disFrom.length);
+}
+
 // --- conditions (PHB appendix C) ---
 {
   const ch = seedRogue();

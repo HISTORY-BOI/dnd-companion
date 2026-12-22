@@ -2909,7 +2909,16 @@ function conditionModifiers(ch) {
 function activeModifiers(ch) {
   const out = [];
   for (const o of ch.options || []) for (const m of (o.modifiers || [])) out.push({ label: o.name, m });
-  return out.concat(conditionModifiers(ch));
+  return out.concat(armorModifiers(ch), conditionModifiers(ch));
+}
+// The worn armor's own penalties (PHB p. 219): "Disadvantage" in the Stealth column, and −10 ft
+// Speed unless the wearer's Strength meets the armor's Strength score.
+function armorModifiers(ch) {
+  const a = armorEntry(ch.armorName), out = [];
+  if (!a) return out;
+  if (a.stealthDis) out.push({ label: a.name, m: { target: "skill.Stealth", op: "disadvantage" } });
+  if (a.str && (ch.abilities.str || 0) < a.str) out.push({ label: `${a.name} (needs STR ${a.str})`, m: { target: "speed", op: "add", value: -10 } });
+  return out;
 }
 // Every sheet number in one place: base + all matching modifiers, keeping its parts (#22).
 // skipD20: leave out d20.all — for passive scores, which aren't d20 Tests (Exhaustion).
@@ -5000,7 +5009,7 @@ function editCharacterHtml(ch) {
       <button class="btn small" style="align-self:flex-end" onclick="addBackground($('#bgPick').value)">＋ Apply background</button>
       <button class="btn small" style="align-self:flex-end" onclick="addClassFeaturesForCharacter()">＋ Add class features</button>
     </div>
-    <div class="hint">Armor sets AC to ${computeAC(ch)} (you can still type any AC by hand).${armorNotes(ch).map(n => " " + esc(n)).join("")}</div>
+    <div class="hint">Armor sets AC to ${computeAC(ch)} (you can still type any AC by hand).${armorNotes(ch).length ? " Applied on the sheet: " + armorNotes(ch).map(esc).join(" ") : ""}</div>
     <div class="formrow" style="align-items:center">
       ${ch.portrait ? `<img class="portrait editpreview" src="${ch.portrait}" alt="Portrait">` : ""}
       <label>Portrait <input type="file" accept="image/*" onchange="setPortraitFile(this.files[0])"></label>
