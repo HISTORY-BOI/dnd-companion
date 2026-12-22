@@ -257,6 +257,30 @@ setTimeout(() => {
     w.Math.random = realRandom;
     G("doLongRest()");
 
+    // ---- explicit sources (v7, roadmap #33) ----
+    w.menuAction("new");
+    G(`(() => { const ch = currentChar(); ch.classes = [{ cls: "Rogue", subclass: "Assassin", level: 5 }];
+      addClassFeatures("Rogue", "Assassin", 5, ch); addSpecies("Elf"); addBackground("Acolyte");
+      ch.options.push(featOption("Sharpshooter")); ch.actions.push(weaponAction("Shortbow")); ch.actions.push(spellFromLibrary("Bless", ch)); })()`);
+    const src = n => G(`(() => { const x = [...currentChar().actions, ...currentChar().options].find(x => x.name.startsWith(${JSON.stringify(n)})); return x && x.source; })()`);
+    check("every created item has a source", G(`[...currentChar().actions, ...currentChar().options].every(x => x.source && x.source.type)`));
+    check("class feature: Rogue, no sub", JSON.stringify(src("Sneak Attack")) === JSON.stringify({ type: "class", name: "Rogue" }), src("Sneak Attack"));
+    check("subclass feature: sub Assassin", JSON.stringify(src("Assassinate")) === JSON.stringify({ type: "class", name: "Rogue", sub: "Assassin" }), src("Assassinate"));
+    check("species trait: Elf", src("Darkvision").type === "species" && src("Darkvision").name === "Elf");
+    check("background feat: via Acolyte", JSON.stringify(src("Magic Initiate")) === JSON.stringify({ type: "feat", name: "Magic Initiate", via: "Acolyte" }), src("Magic Initiate"));
+    check("weapon / spell / feat sources", src("Shortbow").type === "item" && src("Bless").type === "spell" && src("Sharpshooter").type === "feat");
+    check("no fromClass left on new items", !G(`[...currentChar().actions, ...currentChar().options].some(x => "fromClass" in x)`));
+    G(`currentChar().classes.push({ cls: "Ranger", subclass: "", level: 1 }); addClassFeatures("Ranger", "", 1, currentChar())`);
+    check("granted spell is sourced to its class", src("Hunter's Mark").type === "class" && src("Hunter's Mark").name === "Ranger");
+    check("classItems reads source (Ranger items only)", G(`classItems(currentChar(), "Ranger").actions.every(a => a.source.name === "Ranger" || a.spellClass === "Ranger")`) &&
+      G(`classItems(currentChar(), "Ranger").actions.length`) > 0 && !G(`classItems(currentChar(), "Ranger").actions.some(a => a.name.startsWith("Sneak"))`));
+    w.menuAction("delete");
+    const oldRogue = JSON.parse(require("fs").readFileSync(require("path").join(__dirname, "fixtures", "characters-v6.json"), "utf8")).find(c => c.name.startsWith("Sylas"));
+    oldRogue.id = "v6sylas"; oldRogue.name = "Imported Sylas";
+    w.importJson(JSON.stringify(oldRogue));
+    check("v6 import: sources inferred (Sneak Attack → Rogue)", src("Sneak Attack").name === "Rogue" && G(`currentChar().actions.every(a => a.source)`));
+    w.menuAction("delete");
+
     // languages (Edit → Character) and notes (sheet), v6
     G(`DB.currentId=DB.characters.find(c=>c.name.startsWith("Sylas")).id; UI.tab="edit"; UI.editTab="character"; render()`);
     check("Sylas knows Common + Thieves' Cant", JSON.stringify(G("currentChar().languages")) === JSON.stringify(["Common", "Thieves' Cant"]));

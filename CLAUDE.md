@@ -85,7 +85,9 @@ Decisions already made with the user (don't relitigate):
   levels; a manual `casterType` keeps the old total-level behaviour. `CLASS_INFO` (§1) has
   Hit Die / primary abilities / multiclass proficiencies. A class row may carry
   `spellAbility`; spell actions carry `spellClass` (only used with 2+ casting classes);
-  items added from `CLASS_LIBRARY` carry `fromClass`. `levelUpPreview(ch, cls)` is pure
+  every action/option carries `source: {type: class|species|feat|item|spell|custom, name,
+  sub?, via?}` (v7; set by the creating helper, `inferSource()` only for migration / hand-made
+  data — `fromClass` is gone). `classItems()` and the Features groups read `source`. `levelUpPreview(ch, cls)` is pure
   (works on a copy) and feeds the "Preview level-up" modal; `applyLevelUp()` commits it.
   Actions/options order is user-sorted (drag & drop or ▲▼ in the Edit lists) — don't re-sort.
 - Reference libraries (§1) are all instantiated into the ordinary Action/Option

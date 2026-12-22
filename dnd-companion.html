@@ -2821,7 +2821,7 @@ function migrateCharacterV5(ch) {
   // Class features that scale with "L" really scale with that class's level (Sneak Attack
   // = Rogue level). Same number for a single-class character, correct once multiclassed.
   for (const item of [...(ch.actions || []), ...(ch.options || [])]) {
-    const cls = item.fromClass || classOfFeature(ch, item.name);
+    const cls = item.fromClass || (item.source && item.source.type === "class" && item.source.name) || classOfFeature(ch, item.name);
     if (!cls) continue;
     const sym = cls.toUpperCase();
     const fixExpr = e => typeof e === "string" ? e.replace(/(^|[^A-Za-z])L(?=$|[^A-Za-z]|d\d)/g, "$1" + sym) : e;
@@ -2842,9 +2842,36 @@ function migrateCharacterV6(ch) {
     if ((ch.classes || []).some(c => c.cls === "Rogue")) ch.languages.push("Thieves' Cant"); // Rogue level 1 feature
   }
 }
-// v7, per character (JSON import runs it too). Idempotent: the old fields are removed.
-// effects.acBonus / effects.saveBonus / effects.skills[] → option.modifiers[].
+// Where an action/option came from (roadmap #33): { type: class|species|feat|item|spell|custom,
+// name, sub? (subclass), via? (background that granted a feat) }. Set when an item is created;
+// inferSource() is the old name/tag guess, used by the v7 migration and for hand-made data.
+function sourceOf(ch, x) { return x.source || inferSource(ch, x); }
+function inferSource(ch, x) {
+  const tags = x.tags || [];
+  const cls = x.fromClass || classOfFeature(ch, x.name);
+  if (cls) {
+    const base = String(x.name || "").replace(/\s*\([^)]*\)\s*$/, "");
+    const sub = Object.entries((CLASS_LIBRARY[cls] || {}).subclasses || {}).find(([, l]) => l.some(f => f.name === base));
+    return sub ? { type: "class", name: cls, sub: sub[0] } : { type: "class", name: cls };
+  }
+  if (tags.includes("class")) return { type: "class", name: "" };
+  const sp = SPECIES_LIBRARY.find(s => String(x.name || "").endsWith(` (${s.name})`));
+  if (tags.includes("species") || sp) return { type: "species", name: sp ? sp.name : "" };
+  const feat = findFeat(x.name);
+  if (tags.includes("feat") || feat) return { type: "feat", name: featBaseName(feat ? feat.name : x.name) };
+  if (x.kind === "weapon") return { type: "item", name: x.name };
+  if (x.kind === "spell") return { type: "spell", name: x.name };
+  return { type: "custom", name: "" };
+}
+
+// v7, per character (JSON import runs it too). Idempotent: old fields are removed / skipped.
+// effects.acBonus / effects.saveBonus / effects.skills[] → option.modifiers[]; every action and
+// option gets an explicit `source` (replaces fromClass).
 function migrateCharacterV7(ch) {
+  for (const x of [...(ch.actions || []), ...(ch.options || [])]) {
+    if (!x.source) x.source = inferSource(ch, x);
+    delete x.fromClass;
+  }
   for (const o of ch.options || []) {
     const fx = o.effects || {}, mods = Array.isArray(o.modifiers) ? o.modifiers : [];
     if (fx.acBonus) mods.push({ target: "ac", op: "add", value: fx.acBonus });
@@ -2862,7 +2889,7 @@ function migrateCharacterV7(ch) {
 // ("Sneak Attack", "Assassinate (first round)", "Lay On Hands (1)" …).
 function classOfFeature(ch, name) {
   const base = String(name || "").replace(/\s*\([^)]*\)\s*$/, "");
-  return ch.classes.map(c => c.cls).find(cls => {
+  return (ch.classes || []).map(c => c.cls).find(cls => {
     const e = CLASS_LIBRARY[cls];
     return e && e.features.concat(...Object.values(e.subclasses || {})).some(f => f.name === base);
   });
@@ -2895,7 +2922,7 @@ function weaponAction(libName, overrides) {
     damage: [{ expr: w.dmg, type: w.type }],
     spellLevel: null, upcast: null, count: 1, countLabel: "", countScale: "none",
     damageScale: "none", concentration: false, oncePerTurn: false, setFlags: [], costs: [],
-    tags: w.tags.slice(),
+    tags: w.tags.slice(), source: { type: "item", name: w.name },
     description: `${w.cat}. ${w.props}. Mastery: ${w.mastery}.`,
     procedure: `Mastery (${w.mastery}): ${MASTERY_DESCRIPTIONS[w.mastery]}`
   }, overrides || {});
@@ -2982,6 +3009,8 @@ function applyKit(ch, kit) {
 }
 
 // Instantiate a feat from FEAT_LIBRARY as a regular (editable) Option.
+// "Sharpshooter (feat)" → "Sharpshooter": the plain name used in `source`.
+function featBaseName(n) { return String(n || "").replace(/\s*\((?:feat|fighting style)\)\s*$/i, ""); }
 function findFeat(name) {
   return FEAT_LIBRARY.find(x => x.name === name || x.name.startsWith(name));
 }
@@ -2989,7 +3018,7 @@ function findFeat(name) {
 function featOption(name, overrides) {
   const f = JSON.parse(JSON.stringify(findFeat(name)));
   delete f.cat; delete f.as;
-  return makeOption(Object.assign(f, overrides || {}));
+  return makeOption(Object.assign(f, { source: { type: "feat", name: featBaseName(f.name) } }, overrides || {}));
 }
 
 // Add a class's features (and its subclass's) up to the character's level.
@@ -2999,8 +3028,8 @@ function addClassFeatures(clsName, subclass, level, ch, onlyLevel) {
   if (!entry) return 0;
   ch = ch || currentChar();
   const want = f => onlyLevel ? f.level === level : f.level <= level;
-  const picked = entry.features.filter(want)
-    .concat(((entry.subclasses || {})[subclass] || []).filter(want));
+  const subFeats = ((entry.subclasses || {})[subclass] || []).filter(want);
+  const picked = entry.features.filter(want).concat(subFeats);
   let added = 0;
   for (const f of picked) {
     const label = `${f.name} (${f.level})`;
@@ -3009,16 +3038,17 @@ function addClassFeatures(clsName, subclass, level, ch, onlyLevel) {
     for (const name of f.grantsSpells || []) {
       if (ch.actions.some(a => a.name === name)) continue;
       const sp = spellFromLibrary(name, ch);
-      if (sp) { sp.spellClass = clsName; sp.fromClass = clsName; ch.actions.push(sp); added++; }
+      if (sp) { sp.spellClass = clsName; sp.source = { type: "class", name: clsName }; ch.actions.push(sp); added++; }
     }
     if (ch.options.some(has) || ch.actions.some(has)) continue;
     const copy = JSON.parse(JSON.stringify(f));
     delete copy.as; delete copy.level; delete copy.grantsSpells;
+    const source = subFeats.includes(f) ? { type: "class", name: clsName, sub: subclass } : { type: "class", name: clsName };
     if (f.as === "option") {
-      ch.options.push(makeOption(Object.assign(copy, { name: label, fromClass: clsName })));
+      ch.options.push(makeOption(Object.assign(copy, { name: label, source })));
     } else {
       ch.actions.push(featureAction(Object.assign(copy, {
-        name: label, time: f.time || "none", tags: ["class"], fromClass: clsName
+        name: label, time: f.time || "none", tags: ["class"], source
       })));
     }
     added++;
@@ -3040,7 +3070,8 @@ function addClassFeaturesForCharacter() {
 
 // Actions/options that came from one class: tagged when added, or recognised by library name.
 function classItems(ch, cls) {
-  const mine = x => x.fromClass === cls || (!x.fromClass && classOfFeature({ classes: [{ cls }] }, x.name) === cls);
+  const mine = x => x.source ? x.source.type === "class" && x.source.name === cls
+                             : classOfFeature({ classes: [{ cls }] }, x.name) === cls;
   return { actions: ch.actions.filter(a => mine(a) || (a.kind === "spell" && a.spellClass === cls)), options: ch.options.filter(mine) };
 }
 
@@ -3061,7 +3092,7 @@ function spellFromLibrary(name, ch) {
     count: sp.count || 1, countLabel: sp.countLabel || "",
     concentration: !!sp.conc, tags,
     description: `${sp.level ? "Level " + sp.level : "Cantrip"} ${sp.school} · ${sp.range}${sp.duration ? " · " + sp.duration : ""}${sp.ritual ? " · Ritual" : ""} — ${sp.description}`,
-    procedure: sp.procedure, spellClass: own ? own.cls : ""
+    procedure: sp.procedure, spellClass: own ? own.cls : "", source: { type: "spell", name: sp.name }
   });
 }
 
@@ -3074,12 +3105,13 @@ function addSpecies(name) {
   for (const t of sp.traits) {
     const label = `${t.name} (${sp.name})`;
     if (ch.actions.some(a => a.name === label) || ch.options.some(o => o.name === label)) continue; // already there
+    const source = { type: "species", name: sp.name };
     if (t.as === "option") {
       const o = JSON.parse(JSON.stringify(t)); delete o.as;
-      ch.options.push(makeOption(Object.assign(o, { name: label })));
+      ch.options.push(makeOption(Object.assign(o, { name: label, source })));
     } else {
       const a = JSON.parse(JSON.stringify(t)); delete a.as;
-      ch.actions.push(featureAction(Object.assign(a, { name: label, tags: ["species"] })));
+      ch.actions.push(featureAction(Object.assign(a, { name: label, tags: ["species"], source })));
     }
   }
   saveDB(); renderEdit();
@@ -3102,8 +3134,9 @@ function addBackground(name) {
   ch.coins.gp = (ch.coins.gp || 0) + bg.gp;
   const feat = findFeat(bg.feat);
   if (feat && !ch.options.some(o => o.name === feat.name) && !ch.actions.some(a => a.name === feat.name)) {
-    if (feat.as === "feature") ch.actions.push(featFeature(feat.name));
-    else ch.options.push(featOption(feat.name));
+    const source = { type: "feat", name: featBaseName(feat.name), via: bg.name };   // the background's Origin feat
+    if (feat.as === "feature") ch.actions.push(featFeature(feat.name, { source }));
+    else ch.options.push(featOption(feat.name, { source }));
   }
   saveDB(); renderEdit();
   alert(`${bg.name}: skills, tool, gear and ${bg.gp} GP added, plus the ${bg.feat} feat` +
@@ -3116,7 +3149,7 @@ function addBackground(name) {
 function featFeature(name, overrides) {
   const f = JSON.parse(JSON.stringify(findFeat(name)));
   return featureAction(Object.assign({
-    name: f.name, time: f.time || "none", tags: ["feat"],
+    name: f.name, time: f.time || "none", tags: ["feat"], source: { type: "feat", name: featBaseName(f.name) },
     description: f.description, procedure: f.procedure || ""
   }, overrides || {}));
 }
@@ -3339,7 +3372,8 @@ function seedPaladin() {
   return ch;
 }
 
-function seedCharacters() { return [seedRogue(), seedCleric(), seedWizard(), seedPaladin()]; }
+// Seeds go through the v7 migration so every hand-built item gets its `source`.
+function seedCharacters() { return [seedRogue(), seedCleric(), seedWizard(), seedPaladin()].map(ch => (migrateCharacterV7(ch), ch)); }
 /* ============================================================
    SECTION 6: RULES ENGINE — resolution, costs, commit, rests
    ============================================================ */
@@ -3838,13 +3872,10 @@ function renderSheet() {
 // Which sub-list of the Features card an action/option belongs to: its class, its species,
 // feats (Origin feats from backgrounds included) or items & other.
 function featureGroup(ch, x) {
-  const tags = x.tags || [];
-  const cls = x.fromClass || classOfFeature(ch, x.name);
-  if (cls) return { key: "class:" + cls, label: cls, order: 0 };
-  if (tags.includes("class")) return { key: "class:?", label: "Class", order: 0 };
-  const sp = SPECIES_LIBRARY.find(s => x.name.endsWith(` (${s.name})`));
-  if (tags.includes("species") || sp) return { key: "species", label: sp ? sp.name : "Species", order: 1 };
-  if (tags.includes("feat") || findFeat(x.name)) return { key: "feat", label: "Feats", order: 2 };
+  const s = sourceOf(ch, x);
+  if (s.type === "class") return s.name ? { key: "class:" + s.name, label: s.name, order: 0 } : { key: "class:?", label: "Class", order: 0 };
+  if (s.type === "species") return { key: "species", label: s.name || "Species", order: 1 };
+  if (s.type === "feat") return { key: "feat", label: "Feats", order: 2 };
   return { key: "other", label: "Items & other", order: 3 };
 }
 function concCheckHtml(ch) {
@@ -4895,7 +4926,7 @@ function removeActionFlag(id, i) { findAction(id).setFlags.splice(i, 1); saveDB(
 function updActionCost(id, i, f, v) { findAction(id).costs[i][f] = v; saveDB(); renderEdit(); }
 function addActionCost(id) { const ch = currentChar(); findAction(id).costs.push({ type: "resource", id: ch.resources[0].id, amount: 1 }); saveDB(); renderEdit(); }
 function removeActionCost(id, i) { findAction(id).costs.splice(i, 1); saveDB(); renderEdit(); }
-function addAction() { const a = featureAction({ name: "New action", description: "" }); currentChar().actions.push(a); UI.editActionId = a.id; saveDB(); renderEdit(); }
+function addAction() { const a = featureAction({ name: "New action", description: "", source: { type: "custom", name: "" } }); currentChar().actions.push(a); UI.editActionId = a.id; saveDB(); renderEdit(); }
 // The spell picker rebuilds its own <option> list so typing doesn't lose focus.
 function filterSpellPick() {
   const sel = $("#spellPick"); if (!sel) return;
@@ -4979,7 +5010,7 @@ const ITEM_TEMPLATES = [
 
 function addItemTemplate() {
   const t = ITEM_TEMPLATES[parseInt($("#itemPick").value, 10)];
-  const o = makeOption(JSON.parse(JSON.stringify(t.o)));
+  const o = makeOption(Object.assign(JSON.parse(JSON.stringify(t.o)), { source: { type: "item", name: t.o.name } }));
   currentChar().options.push(o); UI.editOptionId = o.id;
   saveDB(); renderEdit();
 }
@@ -5130,7 +5161,7 @@ function updOptUpcast(id, f, v) {
   fx.upcast = fx.upcast || { expr: "1d8", type: "" };
   fx.upcast[f] = v; saveDB(); renderEdit();
 }
-function addOption() { const o = makeOption({ name: "New option", description: "" }); currentChar().options.push(o); UI.editOptionId = o.id; saveDB(); renderEdit(); }
+function addOption() { const o = makeOption({ name: "New option", description: "", source: { type: "custom", name: "" } }); currentChar().options.push(o); UI.editOptionId = o.id; saveDB(); renderEdit(); }
 function duplicateOption(id) {
   const o = JSON.parse(JSON.stringify(findOption(id)));
   o.id = uid(); o.name += " (copy)";
