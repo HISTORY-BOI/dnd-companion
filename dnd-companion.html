@@ -321,6 +321,11 @@ button.skill:hover, .save:hover { background: var(--bg2); }
 .condbtn.implied { background: rgba(255,149,0,.18); color: var(--warn); }
 .condbtn small { font-weight: 500; opacity: .8; }
 .condnotes { margin-top: 10px; display: grid; gap: 6px; font-size: 14px; }
+.bdtable { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 16px; }
+.bdtable td { padding: 9px 4px; box-shadow: 0 .5px 0 var(--line); }
+.bdtable td:last-child { text-align: right; white-space: nowrap; }
+.bdtable .bdtotal td { box-shadow: none; padding-top: 12px; font-size: 17px; }
+.tap { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .failtag { font-size: 12px; font-weight: 700; color: var(--accent); text-transform: uppercase; }
 .save .advtag { font-size: 10px; font-weight: 700; color: var(--good); background: rgba(52,168,83,.14); border-radius: 5px; padding: 1px 5px; }
 .save .advtag.dis { color: var(--accent); background: var(--accent-soft); }
@@ -2820,6 +2825,62 @@ function modValue(ch, v) {
   if (parsed.errors.length || parsed.terms.some(t => t.size)) return 0;
   return parsed.terms.reduce((n, t) => n + t.sign * t.count, 0);
 }
+// "Where does this number come from?" (roadmap #22). Pure: { title, rows: [{label, value?, note?}],
+// total, totalText, roll } built from statBase's pieces plus computeStat's parts / ADV-DIS / fail.
+function statTitle(target) {
+  const kind = target.split(".")[0], which = target.slice(target.indexOf(".") + 1);
+  if (target === "ac") return "Armor Class";
+  if (target === "speed") return "Speed";
+  if (target === "init") return "Initiative";
+  if (target === "passive.Perception") return "Passive Perception";
+  if (kind === "skill") return `${which} (${ABILITY_NAMES[SKILLS[which]]})`;
+  if (kind === "save") return `${ABILITY_NAMES[which]} saving throw`;
+  if (kind === "check") return `${ABILITY_NAMES[which]} check`;
+  return target;
+}
+function statBaseParts(ch, target) {
+  const kind = target.split(".")[0], which = target.slice(target.indexOf(".") + 1);
+  const pb = profBonus(totalLevel(ch)), m = ab => ({ label: `${ab.toUpperCase()} modifier`, value: mod(ch.abilities[ab]) });
+  if (target === "ac") {
+    const a = armorEntry(ch.armorName), auto = computeAC(ch) === ch.ac;
+    if (!auto || !a && !ch.shield) return [{ label: a || ch.shield ? "AC (set by hand)" : "Base AC", value: ch.ac }];
+    const dex = mod(ch.abilities.dex), dexUsed = a ? (a.dexMax === null ? dex : Math.min(dex, a.dexMax)) : dex;
+    return [{ label: a ? a.name : "Unarmored", value: a ? a.ac : 10 }, { label: "DEX modifier" + (a && a.dexMax !== null ? ` (max ${a.dexMax})` : ""), value: dexUsed }]
+      .concat(ch.shield ? [{ label: "Shield", value: SHIELD_BONUS }] : []);
+  }
+  if (target === "speed") return [{ label: "Speed", value: ch.speed, unit: " ft" }];
+  if (target === "init") return [m("dex")].concat(ch.initExtra ? [{ label: "Initiative bonus (Edit → Character)", value: ch.initExtra }] : []);
+  if (kind === "skill") {
+    const lv = skillLevel(ch, which);
+    return [m(SKILLS[which])].concat(lv ? [{ label: lv === 2 ? "Expertise (2 × Proficiency)" : "Proficiency", value: lv * pb }] : []);
+  }
+  if (kind === "save") return [m(which)].concat(saveProfs(ch).includes(which) ? [{ label: "Proficiency", value: pb }] : []);
+  if (kind === "check") return [m(which)];
+  return [];
+}
+function statBreakdown(ch, target) {
+  const passive = target === "passive.Perception";
+  const st = passive ? computeStat(ch, "skill.Perception", { skipD20: true }) : computeStat(ch, target);
+  const unit = target === "speed" ? " ft" : "";
+  const rows = (passive ? [{ label: "Base", value: 10 }] : []).concat(statBaseParts(ch, passive ? "skill.Perception" : target));
+  for (const p of st.parts) rows.push({ label: p.label, value: p.value });
+  if (st.set !== null) rows.push({ label: st.from.filter(f => !st.parts.some(p => p.label === f)).join(", ") || "Set", note: `sets it to ${st.set}${unit}` });
+  for (const f of st.advFrom) rows.push({ label: f, note: passive ? "Advantage (+5)" : "Advantage" });
+  for (const f of st.disFrom) rows.push({ label: f, note: passive ? "Disadvantage (−5)" : "Disadvantage" });
+  for (const f of st.failFrom) rows.push({ label: f, note: "automatically fails" });
+  const total = passive ? 10 + st.total + 5 * st.roll : st.total;
+  const plain = target === "ac" || target === "speed" || passive;
+  return {
+    title: statTitle(target), rows, total, unit,
+    totalText: st.fail ? "automatic failure" : plain ? `${total}${unit}` : fmtMod(total),
+    roll: st.fail ? "fail" : st.roll, rollable: !plain
+  };
+}
+function breakdownText(ch, target) {   // one-line version for hover tooltips
+  const b = statBreakdown(ch, target);
+  return `${b.title}: ${b.totalText} = ` + b.rows.map(r => r.note ? `${r.label} (${r.note})` : `${r.label} ${b.unit ? r.value + b.unit : fmtMod(r.value)}`).join(", ");
+}
+
 // Conditions (roadmap #3) produce modifiers from the character's state, like options do.
 // Exhaustion (PHB p. 366): each level −2 to every d20 Test and −5 ft Speed; level 6 = death.
 function exhaustionLevel(ch) { return clamp((ch.state && ch.state.exhaustion) || 0, 0, 6); }
@@ -3950,20 +4011,20 @@ function renderSheet() {
     </div>
 
     <div class="statrow">
-      <div class="stat" ${acBonus(ch) ? `title="${esc(ch.ac)} ${fmtMod(acBonus(ch))} from items/options"` : ""}><div class="v">${ch.ac + acBonus(ch)}</div><div class="l">AC</div></div>
-      <button class="stat tap" onclick="rollInitiative()" title="Roll Initiative"><div class="v">${fmtMod(computeStat(ch, "init").total)}</div><div class="l">Initiative</div></button>
-      <div class="stat"><div class="v ${speedZero ? "zeroed" : ""}">${speedZero ? 0 : computeStat(ch, "speed").total}</div><div class="l">Speed</div></div>
+      <button class="stat tap" onclick="showBreakdown('ac')" title="${esc(breakdownText(ch, "ac"))}"><div class="v">${ch.ac + acBonus(ch)}</div><div class="l">AC</div></button>
+      <button class="stat tap" onclick="tapped()&&rollInitiative()" ${holdAttrs(ch, "init")}><div class="v">${fmtMod(computeStat(ch, "init").total)}</div><div class="l">Initiative</div></button>
+      <button class="stat tap" onclick="showBreakdown('speed')" title="${esc(breakdownText(ch, "speed"))}"><div class="v ${speedZero ? "zeroed" : ""}">${speedZero ? 0 : computeStat(ch, "speed").total}</div><div class="l">Speed</div></button>
       <div class="stat"><div class="v">${fmtMod(ctx.pb)}</div><div class="l">Prof.</div></div>
-      <div class="stat"><div class="v">${passivePerception(ch)}</div><div class="l">Pass. Perc.</div></div>
+      <button class="stat tap" onclick="showBreakdown('passive.Perception')" title="${esc(breakdownText(ch, "passive.Perception"))}"><div class="v">${passivePerception(ch)}</div><div class="l">Pass. Perc.</div></button>
     </div>
 
     <div class="sheetcols"><div class="col">
     <div class="abilities">${ABILITIES.map(a => `
-      <button class="ab tap" onclick="rollAbility('${a}')" title="Roll a ${ABILITY_NAMES[a]} check"><div class="name">${a.toUpperCase()}</div><div class="mod">${fmtMod(ctx.mods[a])}</div><div class="score">${ch.abilities[a]}</div></button>`).join("")}
+      <button class="ab tap" onclick="tapped()&&rollAbility('${a}')" ${holdAttrs(ch, "check." + a)}><div class="name">${a.toUpperCase()}</div><div class="mod">${fmtMod(ctx.mods[a])}</div><div class="score">${ch.abilities[a]}</div></button>`).join("")}
     </div>
 
     <div class="rollbar">
-      <span class="muted">Tap any number to roll · next roll:</span>
+      <span class="muted">Tap a number to roll · hold it to see how it's made up · next roll:</span>
       <span class="seg">${[[0, "Normal"], [1, "ADV"], [-1, "DIS"]].map(([v, t]) => `<button class="${(UI.nextRoll || 0) === v ? "on" : ""}" onclick="setNextRoll(${v})">${t}</button>`).join("")}</span>
     </div>
 
@@ -3973,7 +4034,7 @@ function renderSheet() {
         const p = saveProfs(ch).includes(a);
         const sv = computeStat(ch, "save." + a);
         const tag = sv.roll > 0 ? `<span class="advtag">ADV</span>` : sv.roll < 0 ? `<span class="advtag dis">DIS</span>` : "";
-        return `<button class="save ${p ? "trained" : ""}" onclick="rollSave('${a}')" title="Roll a ${ABILITY_NAMES[a]} saving throw"><span class="dot l${p ? 1 : 0}">${p ? "●" : "○"}</span><span class="sn">${a.toUpperCase()}</span>${tag}<b>${sv.fail ? `<span class="failtag">fail</span>` : fmtMod(sv.total)}</b></button>`;
+        return `<button class="save ${p ? "trained" : ""}" onclick="tapped()&&rollSave('${a}')" ${holdAttrs(ch, "save." + a)}><span class="dot l${p ? 1 : 0}">${p ? "●" : "○"}</span><span class="sn">${a.toUpperCase()}</span>${tag}<b>${sv.fail ? `<span class="failtag">fail</span>` : fmtMod(sv.total)}</b></button>`;
       }).join("")}</div>
       ${(() => { const parts = computeStat(ch, "save.all").parts;   // name each source (item, Exhaustion …)
         return parts.length ? `<div class="hint" style="margin-top:6px">Includes ${esc(parts.map(p => `${fmtMod(p.value)} ${p.label}`).join(", "))}.</div>` : ""; })()}
@@ -3985,7 +4046,7 @@ function renderSheet() {
         const lv = skillLevel(ch, name);
         const se = skillEffects(ch, name);
         const tag = se.roll > 0 ? `<span class="advtag" title="Advantage">ADV</span>` : se.roll < 0 ? `<span class="advtag dis" title="Disadvantage">DIS</span>` : "";
-        return `<button class="skill tap ${lv ? "trained" : ""}" onclick="rollSkill('${name}')" title="${esc("Roll " + name + (se.from.length ? " · from: " + se.from.join(", ") : ""))}"><span class="dot l${lv}">${lv === 2 ? "★" : lv === 1 ? "●" : "○"}</span><span class="sn">${esc(name)}</span>${tag}<b>${fmtMod(skillMod(ch, name))}</b></button>`;
+        return `<button class="skill tap ${lv ? "trained" : ""}" onclick="tapped()&&rollSkill('${name}')" ${holdAttrs(ch, "skill." + name)}><span class="dot l${lv}">${lv === 2 ? "★" : lv === 1 ? "●" : "○"}</span><span class="sn">${esc(name)}</span>${tag}<b>${fmtMod(skillMod(ch, name))}</b></button>`;
       }).join("")}</div>
       <div class="hint" style="margin-top:6px">● proficient · ★ expertise — set in Edit → Character · ADV/DIS and item bonuses come from Edit → Options</div>
       <div class="langline"><b>Languages</b> ${ch.languages.length ? esc(ch.languages.join(", ")) : `<span class="muted">none — add in Edit → Character</span>`}</div>
@@ -4280,6 +4341,40 @@ function rollStat(label, target) {
 function rollAbility(ab) { rollStat(`${ABILITY_NAMES[ab]} check`, "check." + ab); }
 function rollSave(ab) { rollStat(`${ABILITY_NAMES[ab]} save`, "save." + ab); }
 function rollInitiative() { rollStat("Initiative", "init"); }
+function showBreakdown(target) {
+  const ch = currentChar(), b = statBreakdown(ch, target);
+  UI.modal = { breakdown: target };
+  const val = r => r.note ? `<span class="muted">${esc(r.note)}</span>` : `<b>${b.unit ? r.value + b.unit : fmtMod(r.value)}</b>`;
+  showModal(`
+    <div class="closebar"><div><h2>${esc(b.title)}</h2><span class="muted">How this number is made up</span></div>
+      <button onclick="closeModal()">✕</button></div>
+    <table class="bdtable">
+      ${b.rows.map(r => `<tr><td>${esc(r.label)}</td><td>${val(r)}</td></tr>`).join("")}
+      <tr class="bdtotal"><td>Total${b.roll === 1 ? " · roll with Advantage" : b.roll === -1 ? " · roll with Disadvantage" : ""}</td><td><b>${esc(b.totalText)}</b></td></tr>
+    </table>
+    <div class="btnrow" style="margin-top:12px">
+      ${b.rollable && b.roll !== "fail" ? `<button class="btn primary" onclick="closeModal();rollTarget('${esc(target)}')">🎲 Roll</button>` : ""}
+      <button class="btn" onclick="closeModal()">Close</button>
+    </div>
+    <div class="hint" style="margin-top:8px">Hold any number on the sheet (right-click on a computer) to see this. Change the parts in Edit → Character / Options.</div>`);
+}
+function rollTarget(target) {
+  const kind = target.split(".")[0], which = target.slice(target.indexOf(".") + 1);
+  if (target === "init") return rollInitiative();
+  if (kind === "skill") return rollSkill(which);
+  if (kind === "save") return rollSave(which);
+  if (kind === "check") return rollAbility(which);
+}
+// Hold-to-explain on tap-to-roll numbers: a ≥450 ms press opens the breakdown, and the click that
+// follows it doesn't roll. Scrolling cancels the press (pointercancel).
+const HOLD = { t: 0, fired: false };
+function holdStart(target) { HOLD.fired = false; clearTimeout(HOLD.t); HOLD.t = setTimeout(() => { HOLD.fired = true; showBreakdown(target); }, 450); }
+function holdEnd() { clearTimeout(HOLD.t); }
+function tapped() { if (HOLD.fired) { HOLD.fired = false; return false; } return true; }
+function holdAttrs(ch, target) {
+  return `onpointerdown="holdStart('${esc(target)}')" onpointerup="holdEnd()" onpointerleave="holdEnd()" onpointercancel="holdEnd()"
+    oncontextmenu="event.preventDefault();holdEnd();showBreakdown('${esc(target)}')" title="${esc(breakdownText(ch, target))}"`;
+}
 function setNextRoll(v) { UI.nextRoll = UI.nextRoll === v ? 0 : v; renderSheet(); }
 
 // sheet interactions

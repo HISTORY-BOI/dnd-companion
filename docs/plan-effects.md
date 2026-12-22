@@ -1,6 +1,6 @@
 # Plan: generic modifiers (#32) and explicit sources (#33)
 
-Status: **phases 1–3 done** (2026-12-22, commits 00ba248, db1b907, d86129d); phase 4: all 15 conditions done (#3), #22 open · Roadmap: #32, #33 (foundation for #3 Conditions & Exhaustion and
+Status: **phases 1–3 done** (2026-12-22, commits 00ba248, db1b907, d86129d); **complete** — phase 4: all 15 conditions (#3) and the number breakdown (#22) done · Roadmap: #32, #33 (foundation for #3 Conditions & Exhaustion and
 #22 "where does this number come from") · Schema: v6 → v7
 
 ## Why
@@ -170,3 +170,5 @@ modifiers.
 - All 15 conditions are data in `CONDITIONS` (§1) with `mods`, `implies` and `notes`; toggled
   names live in `state.conditions`, `activeConditions()` adds the implied ones. New op `fail`
   (auto-fail) for saves. Attacker-side effects (attacks *against* you) are notes only.
+- #22: `statBreakdown(ch, target)` (pure) = `statBaseParts()` + `computeStat` parts / ADV / DIS /
+  fail; a test asserts the rows add up to the sheet's number for every stat of every seed.

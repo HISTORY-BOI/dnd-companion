@@ -330,6 +330,21 @@ setTimeout(() => {
     check("main drops the wide class outside the sheet", !d.querySelector("main").classList.contains("wide"));
     G(`DB.currentId = DB.characters.find(c => c.name.startsWith("Sylas")).id; doNewTurn(); UI.tab = "sheet"; render()`);
 
+    // ---- number breakdown (#22) ----
+    G(`DB.currentId = DB.characters.find(c => c.name.startsWith("Sylas")).id; UI.tab = "sheet"; render()`);
+    const stealthBtn = [...d.querySelectorAll("#view-sheet .skill")].find(b => b.textContent.includes("Stealth"));
+    check("skill tooltip carries the breakdown", /Stealth.*DEX modifier \+4/.test(stealthBtn.getAttribute("title")), stealthBtn.getAttribute("title"));
+    stealthBtn.dispatchEvent(new w.MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+    check("right-click / hold opens the breakdown sheet", /How this number is made up/.test(d.querySelector("#modalRoot").textContent) && d.querySelector("#modalRoot .bdtable") !== null);
+    G("closeModal()");
+    G("HOLD.fired = true");
+    const logLen = G("currentChar().state.log.length");
+    stealthBtn.click();
+    check("the click right after a hold doesn't roll", G("currentChar().state.log.length") === logLen && G("HOLD.fired") === false);
+    [...d.querySelectorAll("#view-sheet .stat")].find(b => b.textContent.includes("AC")).click();
+    check("tapping AC opens its breakdown", /Armor Class/.test(d.querySelector("#modalRoot").textContent));
+    G("closeModal()");
+
     // ---- grouped, searchable Edit lists ----
     G(`DB.currentId = DB.characters.find(c => c.name.startsWith("Sylas")).id; UI.tab = "edit"; UI.editTab = "actions"; UI.editActionId = null; UI.editQuery = {}; render()`);
     const groupKeys = () => [...d.querySelectorAll("#view-edit details.editgroup")].map(g => g.dataset.key);

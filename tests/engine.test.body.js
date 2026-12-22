@@ -146,6 +146,31 @@ check("cloak: Stealth modifier unchanged", skillMod(itemRogue, "Stealth") === st
 check("Perception +1 bonus and adv => passive +6", passivePerception(itemRogue) === ppBefore + 6, passivePerception(itemRogue));
 check("ring: +1 AC", itemRogue.ac + acBonus(itemRogue) === acBefore + 1);
 check("sheet-only option never on an action", !optionApplies(cloak, ibow));
+// --- number breakdown (#22) ---
+{
+  const targets = ["ac", "speed", "init", "passive.Perception", ...ABILITIES.map(a => "save." + a), ...ABILITIES.map(a => "check." + a), ...Object.keys(SKILLS).map(n => "skill." + n)];
+  const shown = (ch, t) => t === "ac" ? ch.ac + acBonus(ch) : t === "passive.Perception" ? passivePerception(ch) : computeStat(ch, t).total;
+  let bad = [];
+  const chars = seedCharacters();
+  const extra = seedRogue();
+  extra.options.push(makeOption({ name: "Cloak", applies: { mode: "none", tags: [], actionIds: [] }, modifiers: [{ target: "skill.Stealth", op: "advantage" }, { target: "save.all", op: "add", value: 1 }] }));
+  extra.state.exhaustion = 1; extra.state.conditions = ["Poisoned"];
+  for (const ch of chars.concat(extra)) for (const t of targets) {
+    const b = statBreakdown(ch, t);
+    const sum = b.rows.reduce((n, r) => n + (r.value || 0), 0) + (t === "passive.Perception" ? 5 * computeStat(ch, "skill.Perception", { skipD20: true }).roll : 0);
+    if (b.total !== shown(ch, t) || sum !== b.total) bad.push(`${ch.name} ${t}: rows ${sum}, total ${b.total}, sheet ${shown(ch, t)}`);
+  }
+  check("breakdown: every number's parts add up to what the sheet shows", bad.length === 0, bad.slice(0, 5));
+  const st = statBreakdown(extra, "skill.Stealth");
+  check("breakdown: Stealth lists DEX, Expertise, Exhaustion −2, Cloak ADV, Poisoned DIS",
+    ["DEX modifier", "Expertise (2 × Proficiency)", "Exhaustion 1"].every(l => st.rows.some(r => r.label === l)) &&
+    st.rows.some(r => r.label === "Cloak" && r.note === "Advantage") && st.rows.some(r => r.label === "Poisoned" && r.note === "Disadvantage") && st.roll === 0, st.rows);
+  const ac = statBreakdown(seedRogue(), "ac");
+  check("breakdown: AC = Leather Armor 11 + DEX 4", ac.rows[0].label === "Leather Armor" && ac.rows[0].value === 11 && ac.rows[1].value === 4 && ac.total === 15, ac.rows);
+  extra.state.conditions = ["Stunned"];
+  check("breakdown: auto-fail shown as such", statBreakdown(extra, "save.dex").totalText === "automatic failure");
+}
+
 // --- conditions (PHB appendix C) ---
 {
   const ch = seedRogue();
