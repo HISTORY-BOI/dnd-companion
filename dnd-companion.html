@@ -315,6 +315,16 @@ button.skill:hover, .save:hover { background: var(--bg2); }
 .condchip { display: inline-flex; align-items: center; padding: 6px 12px; border-radius: 999px; font-size: 14px; font-weight: 600;
   background: rgba(255,149,0,.18); color: var(--warn); }
 .condchip.dead { background: var(--accent-soft); color: var(--accent); }
+.condgrid { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.condbtn { padding: 6px 11px; border-radius: 999px; background: var(--bg2); font-size: 14px; font-weight: 600; color: var(--ink-soft); }
+.condbtn.on { background: rgba(255,149,0,.85); color: #fff; }
+.condbtn.implied { background: rgba(255,149,0,.18); color: var(--warn); }
+.condbtn small { font-weight: 500; opacity: .8; }
+.condnotes { margin-top: 10px; display: grid; gap: 6px; font-size: 14px; }
+.failtag { font-size: 12px; font-weight: 700; color: var(--accent); text-transform: uppercase; }
+.save .advtag { font-size: 10px; font-weight: 700; color: var(--good); background: rgba(52,168,83,.14); border-radius: 5px; padding: 1px 5px; }
+.save .advtag.dis { color: var(--accent); background: var(--accent-soft); }
+.cb-tag.cond { color: var(--warn); background: rgba(255,149,0,.15); }
 #undoBtn { width: 36px; height: 36px; border-radius: 50%; background: var(--bg2); font-size: 19px; flex: none; }
 .flag.lang { background: var(--accent-soft); color: var(--accent); }
 .langline { margin-top: 10px; font-size: 15px; }
@@ -641,6 +651,43 @@ const COINS = ["pp","gp","ep","sp","cp"];
 // save.<ab> + save.all + d20.all; Initiative is a DEX check (init + check.dex + check.all + d20.all).
 // attack.all (and d20.all on attacks) is for a later phase: resolveSelection doesn't read it yet.
 const MOD_OPS = { add: "add", advantage: "Advantage", disadvantage: "Disadvantage", set: "set to" };
+// The 2024 conditions (PHB appendix C, "[Condition]" entries). mods use the modifier targets above,
+// plus op "fail" = automatically fail (saves). implies: conditions this one includes. Effects
+// that depend on the attacker/target ("attacks against you have Advantage") stay as notes.
+// Exhaustion is leveled and lives in state.exhaustion instead (see conditionModifiers).
+const CONDITIONS = {
+  Blinded:       { page: 361, mods: [{ target: "attack.all", op: "disadvantage" }],
+                   notes: "Can't see: auto-fail checks that need sight. Attacks against you have Advantage." },
+  Charmed:       { page: 363, mods: [],
+                   notes: "Can't attack or target the charmer with damaging effects; it has Advantage on social checks against you." },
+  Deafened:      { page: 365, mods: [], notes: "Can't hear: auto-fail checks that need hearing." },
+  Frightened:    { page: 367, mods: [{ target: "check.all", op: "disadvantage" }, { target: "attack.all", op: "disadvantage" }],
+                   notes: "Only while the source of fear is in line of sight. Can't willingly move closer to it." },
+  Grappled:      { page: 367, mods: [{ target: "speed", op: "set", value: 0 }],
+                   notes: "Speed 0. Disadvantage on attacks against anyone other than the grappler. The grappler can drag you." },
+  Incapacitated: { page: 369, mods: [{ target: "init", op: "disadvantage" }],
+                   notes: "No actions, Bonus Actions or Reactions. Concentration breaks. Can't speak. Disadvantage on Initiative." },
+  Invisible:     { page: 370, mods: [{ target: "init", op: "advantage" }, { target: "attack.all", op: "advantage" }],
+                   notes: "Attacks against you have Disadvantage (unless the attacker can see you). Advantage on Initiative." },
+  Paralyzed:     { page: 371, implies: ["Incapacitated"], mods: [{ target: "speed", op: "set", value: 0 },
+                   { target: "save.str", op: "fail" }, { target: "save.dex", op: "fail" }],
+                   notes: "Auto-fail STR/DEX saves. Attacks against you have Advantage; hits from within 5 ft are Critical Hits." },
+  Petrified:     { page: 372, implies: ["Incapacitated"], mods: [{ target: "speed", op: "set", value: 0 },
+                   { target: "save.str", op: "fail" }, { target: "save.dex", op: "fail" }],
+                   notes: "Turned to stone. Resistance to all damage, immune to Poisoned. Attacks against you have Advantage." },
+  Poisoned:      { page: 372, mods: [{ target: "attack.all", op: "disadvantage" }, { target: "check.all", op: "disadvantage" }],
+                   notes: "Disadvantage on attack rolls and ability checks." },
+  Prone:         { page: 372, mods: [{ target: "attack.all", op: "disadvantage" }],
+                   notes: "Crawl, or spend half your Speed to stand up. Attacks against you: Advantage within 5 ft, otherwise Disadvantage." },
+  Restrained:    { page: 373, mods: [{ target: "speed", op: "set", value: 0 }, { target: "attack.all", op: "disadvantage" },
+                   { target: "save.dex", op: "disadvantage" }],
+                   notes: "Speed 0, Disadvantage on DEX saves. Attacks against you have Advantage." },
+  Stunned:       { page: 376, implies: ["Incapacitated"], mods: [{ target: "save.str", op: "fail" }, { target: "save.dex", op: "fail" }],
+                   notes: "Auto-fail STR/DEX saves. Attacks against you have Advantage." },
+  Unconscious:   { page: 377, implies: ["Incapacitated", "Prone"], mods: [{ target: "speed", op: "set", value: 0 },
+                   { target: "save.str", op: "fail" }, { target: "save.dex", op: "fail" }],
+                   notes: "Drop what you hold. Auto-fail STR/DEX saves. Attacks against you have Advantage; hits within 5 ft are Critical Hits. You stay Prone when it ends." }
+};
 // PHB 2024 p. 37: everyone knows Common + two Standard languages; features can grant Rare ones.
 const LANGUAGES = {
   standard: ["Common", "Common Sign Language", "Draconic", "Dwarvish", "Elvish", "Giant", "Gnomish", "Goblin", "Halfling", "Orc"],
@@ -2520,7 +2567,8 @@ function freshState() {
     flags: [], perTurnUsed: {}, log: [], inspiration: false,
     death: { s: 0, f: 0 }, concCheck: null,  // death saves; pending Concentration save {damage}
     exhaustion: 0,                            // 2024 Exhaustion level 0-6 (a condition, see conditionModifiers)
-    freeUsed: {}                              // free casts spent per spell action id (action.freeCast)
+    freeUsed: {},                             // free casts spent per spell action id (action.freeCast)
+    conditions: []                            // toggled conditions (names from CONDITIONS)
   };
 }
 
@@ -2775,10 +2823,26 @@ function modValue(ch, v) {
 // Conditions (roadmap #3) produce modifiers from the character's state, like options do.
 // Exhaustion (PHB p. 366): each level −2 to every d20 Test and −5 ft Speed; level 6 = death.
 function exhaustionLevel(ch) { return clamp((ch.state && ch.state.exhaustion) || 0, 0, 6); }
+// Toggled conditions plus everything they include (Paralyzed → Incapacitated …):
+// [{ name, via }] — via = the condition that brought it in, or null if toggled directly.
+function activeConditions(ch) {
+  const out = [], seen = new Set();
+  const add = (name, via) => {
+    if (seen.has(name) || !CONDITIONS[name]) return;
+    seen.add(name); out.push({ name, via });
+    for (const sub of CONDITIONS[name].implies || []) add(sub, via || name);
+  };
+  for (const n of (ch.state && ch.state.conditions) || []) add(n, null);
+  return out;
+}
+function hasCondition(ch, name) { return activeConditions(ch).some(c => c.name === name); }
 function conditionModifiers(ch) {
+  const out = [];
+  for (const { name } of activeConditions(ch)) for (const m of CONDITIONS[name].mods) out.push({ label: name, m });
   const lv = exhaustionLevel(ch), label = `Exhaustion ${lv}`;
-  return lv ? [{ label, m: { target: "d20.all", op: "add", value: -2 * lv } },
-               { label, m: { target: "speed", op: "add", value: -5 * lv } }] : [];
+  if (lv) out.push({ label, m: { target: "d20.all", op: "add", value: -2 * lv } },
+                   { label, m: { target: "speed", op: "add", value: -5 * lv } });
+  return out;
 }
 // Every always-on modifier with the name it came from: options first, then conditions.
 function activeModifiers(ch) {
@@ -2793,17 +2857,20 @@ function computeStat(ch, target, { skipD20 = false } = {}) {
   const base = statBase(ch, target);
   const parts = [], from = [];
   let add = 0, adv = 0, dis = 0, set = null;
+  const advFrom = [], disFrom = [], failFrom = [];
   for (const { label, m } of activeModifiers(ch)) {
     if (!keys.includes(m.target)) continue;
     if (!from.includes(label)) from.push(label);
     if (m.op === "add") { const v = modValue(ch, m.value); add += v; parts.push({ label, value: v, target: m.target }); }
-    else if (m.op === "advantage") adv++;
-    else if (m.op === "disadvantage") dis++;
+    else if (m.op === "advantage") { adv++; advFrom.push(label); }
+    else if (m.op === "disadvantage") { dis++; disFrom.push(label); }
     else if (m.op === "set") set = modValue(ch, m.value);   // last one wins
+    else if (m.op === "fail") failFrom.push(label);          // automatically fails (conditions)
   }
   let total = set !== null ? set : base + add;
   if (target === "speed") total = Math.max(0, total);
-  return { base, total, parts, roll: adv && dis ? 0 : adv ? 1 : dis ? -1 : 0, from, set };
+  return { base, total, parts, roll: adv && dis ? 0 : adv ? 1 : dis ? -1 : 0, from, set,
+           advFrom, disFrom, fail: failFrom.length > 0, failFrom };
 }
 // 2024: Advantage on Perception adds 5 to Passive Perception, Disadvantage subtracts 5.
 // Passive scores aren't d20 Tests, so d20.all (Exhaustion) doesn't touch them.
@@ -3602,6 +3669,9 @@ function resolveSelection(ch, action, sel) {
     if (am.roll > 0) r.advCount++;
     if (am.roll < 0) r.disCount++;
     if (am.parts.length) r.notes.push(esc(`To hit includes ${am.parts.map(p => `${fmtMod(p.value)} ${p.label}`).join(", ")}.`));
+    if (am.advFrom.length) r.notes.push(esc(`Advantage from ${am.advFrom.join(", ")}.`));
+    if (am.disFrom.length) r.notes.push(esc(`Disadvantage from ${am.disFrom.join(", ")}.`));
+    if (hasCondition(ch, "Grappled")) r.notes.push(esc("Grappled: Disadvantage if the target isn't your grappler (not included above)."));
   } else if (action.attack === "save") {
     const dcAb = action.dcAbility && ABILITIES.includes(action.dcAbility) ? action.dcAbility : null;
     r.save = { ability: action.saveAbility, dc: dcAb ? 8 + ctx.pb + ctx.mods[dcAb] : ctx.dc, half: action.saveHalf };
@@ -3676,6 +3746,11 @@ function resolveSelection(ch, action, sel) {
     if (econNeeded[t] > 1) r.warnings.push(`This combination needs ${econNeeded[t]} × ${cap(t)} — not possible in one turn.`);
   }
   if (r.errors.length) r.warnings.push(`Unknown dice symbols: ${r.errors.join(", ")}`);
+
+  // Incapacitated (directly or via Paralyzed, Stunned …): no actions, Bonus Actions or Reactions.
+  const inc = activeConditions(ch).find(c => c.name === "Incapacitated");
+  if (inc && ["action", "bonus", "reaction"].includes(action.time || "action"))
+    r.warnings.push(`Incapacitated${inc.via ? ` (${inc.via})` : ""} — you can't take actions, Bonus Actions or Reactions.`);
 
   // --- advantage state ---
   r.advState = r.advCount > 0 && r.disCount > 0 ? 0 : (r.advCount > 0 ? 1 : (r.disCount > 0 ? -1 : 0));
@@ -3768,7 +3843,9 @@ function shortRest(ch) {
   saveDB();
 }
 function longRest(ch) {
+  const wasZero = ch.state.hp === 0;
   ch.state.hp = ch.maxHp; ch.state.tempHp = 0;
+  syncUnconscious(ch, wasZero);
   ch.state.slotsUsed = [0,0,0,0,0,0,0,0,0]; ch.state.pactUsed = 0;
   for (const res of ch.resources) ch.state.res[res.id] = 0;
   ch.state.hdUsed = {}; // 2024: a Long Rest restores ALL spent Hit Point Dice
@@ -3894,7 +3971,9 @@ function renderSheet() {
       <h3>Saving Throws</h3>
       <div class="saves">${ABILITIES.map(a => {
         const p = saveProfs(ch).includes(a);
-        return `<button class="save ${p ? "trained" : ""}" onclick="rollSave('${a}')" title="Roll a ${ABILITY_NAMES[a]} saving throw"><span class="dot l${p ? 1 : 0}">${p ? "●" : "○"}</span><span class="sn">${a.toUpperCase()}</span><b>${fmtMod(saveMod(ch, a))}</b></button>`;
+        const sv = computeStat(ch, "save." + a);
+        const tag = sv.roll > 0 ? `<span class="advtag">ADV</span>` : sv.roll < 0 ? `<span class="advtag dis">DIS</span>` : "";
+        return `<button class="save ${p ? "trained" : ""}" onclick="rollSave('${a}')" title="Roll a ${ABILITY_NAMES[a]} saving throw"><span class="dot l${p ? 1 : 0}">${p ? "●" : "○"}</span><span class="sn">${a.toUpperCase()}</span>${tag}<b>${sv.fail ? `<span class="failtag">fail</span>` : fmtMod(sv.total)}</b></button>`;
       }).join("")}</div>
       ${(() => { const parts = computeStat(ch, "save.all").parts;   // name each source (item, Exhaustion …)
         return parts.length ? `<div class="hint" style="margin-top:6px">Includes ${esc(parts.map(p => `${fmtMod(p.value)} ${p.label}`).join(", "))}.</div>` : ""; })()}
@@ -4007,6 +4086,7 @@ function combatBarHtml(ch) {
     conc.length ? `<span class="cb-tag conc" title="Concentrating">◎ ${esc(conc.join(", "))}</span>` : "",
     st.hp === 0 ? `<span class="cb-tag death">☠ ${ds.s}✓ ${ds.f}✗</span>` : "",
     lv ? `<span class="cb-tag exh">Exh ${lv}</span>` : "",
+    ...(ch.state.conditions || []).filter(n => CONDITIONS[n]).map(n => `<span class="cb-tag cond" title="${esc(CONDITIONS[n].notes)}">${n}</span>`),
     st.concCheck && conc.length ? `<span class="cb-tag warn">CON save DC ${concentrationDC(st.concCheck.damage)}</span>` : ""
   ].join("");
   return `<div class="combatbar">
@@ -4027,11 +4107,33 @@ function conditionsCardHtml(ch) {
   const effect = lv >= 6 ? `<b class="dead">Level 6 — the character dies.</b>`
     : lv ? `d20 Tests <b>${-2 * lv}</b> (checks, saves, attacks — already in the numbers above) · Speed <b>−${5 * lv} ft</b> · a Long Rest removes 1 level.`
     : `None. Tap a level when you gain Exhaustion.`;
+  const act = activeConditions(ch), toggled = (ch.state.conditions || []);
+  const chips = Object.keys(CONDITIONS).map(n => {
+    const a = act.find(c => c.name === n), direct = toggled.includes(n);
+    return `<button class="condbtn ${direct ? "on" : a ? "implied" : ""}" onclick="toggleCondition('${n}')"
+      title="${esc(CONDITIONS[n].notes)} (PHB p. ${CONDITIONS[n].page})">${n}${a && a.via ? ` <small>via ${esc(a.via)}</small>` : ""}</button>`;
+  }).join("");
+  const notes = act.map(c => `<div><b>${c.name}</b>${c.via ? ` <span class="muted">(via ${esc(c.via)})</span>` : ""} — ${esc(CONDITIONS[c.name].notes)} <span class="muted">p. ${CONDITIONS[c.name].page}</span></div>`).join("");
   return `<div class="card">
       <h3>Conditions</h3>
       <div class="xrow"><span class="xlabel">Exhaustion</span>${pips}</div>
       <div class="hint" style="margin-top:6px">${effect}</div>
+      <div class="condgrid">${chips}</div>
+      ${notes ? `<div class="condnotes">${notes}<div class="hint">ADV/DIS, Speed 0 and auto-fails are already in the numbers and the "what to roll" text.</div></div>` : ""}
     </div>`;
+}
+function toggleCondition(name) {
+  const ch = currentChar(); snapshot(name);
+  const list = ch.state.conditions = ch.state.conditions || [];
+  const on = !list.includes(name);
+  ch.state.conditions = on ? list.concat(name) : list.filter(c => c !== name);
+  logEvent(ch, `${name} ${on ? "on" : "off"}`);
+  if (on && hasCondition(ch, "Incapacitated")) {   // Incapacitated breaks Concentration
+    const conc = concentrationFlags(ch);
+    if (conc.length) { ch.state.flags = ch.state.flags.filter(f => !conc.includes(f)); ch.state.concCheck = null;
+      logEvent(ch, `Incapacitated — ${conc.map(f => f.label).join(", ")} ended`); }
+  }
+  saveDB(); renderSheet();
 }
 function setExhaustion(n) {
   const ch = currentChar(), lv = exhaustionLevel(ch);
@@ -4167,7 +4269,14 @@ function d20Check(label, modifier, itemRoll, quiet) {
   return { total, nat: r.pick, msg };
 }
 function rollSkill(name) { const ch = currentChar(); d20Check(name, skillMod(ch, name), skillEffects(ch, name).roll); }
-function rollStat(label, target) { const st = computeStat(currentChar(), target); d20Check(label, st.total, st.roll); }
+function rollStat(label, target) {
+  const ch = currentChar(), st = computeStat(ch, target);
+  if (st.fail) {   // Paralyzed, Stunned, Unconscious … : no roll, it just fails
+    const msg = `🎲 ${label}: automatically fails (${st.failFrom.join(", ")})`;
+    logEvent(ch, msg); saveDB(); renderSheet(); showToast(msg); return;
+  }
+  d20Check(label, st.total, st.roll);
+}
 function rollAbility(ab) { rollStat(`${ABILITY_NAMES[ab]} check`, "check." + ab); }
 function rollSave(ab) { rollStat(`${ABILITY_NAMES[ab]} save`, "save." + ab); }
 function rollInitiative() { rollStat("Initiative", "init"); }
@@ -4184,6 +4293,7 @@ function adjustHp(d) {
   }
   ch.state.hp = clamp(ch.state.hp + d, 0, ch.maxHp);
   if (ch.state.hp > 0) { ch.state.death = { s: 0, f: 0 }; }
+  syncUnconscious(ch, wasZero);
   if (dealt && wasZero) { // 2024: damage at 0 HP is a failed Death Saving Throw (a crit is two — tap a pip)
     const ds = deathState(ch); ds.f = Math.min(3, ds.f + 1);
     logEvent(ch, `Damage at 0 HP: Death Saving Throw failure (${ds.f}/3)${ds.f >= 3 ? " — dead" : ""}`);
@@ -4197,6 +4307,16 @@ function adjustHp(d) {
     cc.damage += dealt;
   }
   saveDB(); renderSheet();
+}
+// 0 HP makes you Unconscious (and so Incapacitated + Prone); regaining HP ends it, you stay Prone.
+function syncUnconscious(ch, wasZero) {
+  const list = ch.state.conditions = ch.state.conditions || [];
+  if (ch.state.hp === 0 && !wasZero && !list.includes("Unconscious")) { list.push("Unconscious"); logEvent(ch, "0 HP — Unconscious"); }
+  if (ch.state.hp > 0 && wasZero && list.includes("Unconscious")) {
+    ch.state.conditions = list.filter(c => c !== "Unconscious");
+    if (!ch.state.conditions.includes("Prone")) ch.state.conditions.push("Prone");
+    logEvent(ch, "Back above 0 HP — no longer Unconscious, still Prone");
+  }
 }
 // --- Concentration check (pending after damage) ---
 function rollConcentration() {
@@ -4236,7 +4356,7 @@ function rollDeathSave() {
   const st = adv && dis ? 0 : adv ? 1 : dis ? -1 : 0;
   const r = rollD20(st), total = r.pick + sv.total;
   let out;
-  if (r.pick === 20) { ch.state.hp = 1; ch.state.death = { s: 0, f: 0 }; out = "natural 20 — back up with 1 HP!"; }
+  if (r.pick === 20) { ch.state.hp = 1; ch.state.death = { s: 0, f: 0 }; syncUnconscious(ch, true); out = "natural 20 — back up with 1 HP!"; }
   else if (r.pick === 1) { ds.f = Math.min(3, ds.f + 2); out = "natural 1 — two failures"; }
   else if (total >= 10) { ds.s++; out = "success"; }
   else { ds.f++; out = "failure"; }

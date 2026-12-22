@@ -146,6 +146,34 @@ check("cloak: Stealth modifier unchanged", skillMod(itemRogue, "Stealth") === st
 check("Perception +1 bonus and adv => passive +6", passivePerception(itemRogue) === ppBefore + 6, passivePerception(itemRogue));
 check("ring: +1 AC", itemRogue.ac + acBonus(itemRogue) === acBefore + 1);
 check("sheet-only option never on an action", !optionApplies(cloak, ibow));
+// --- conditions (PHB appendix C) ---
+{
+  const ch = seedRogue();
+  const bow = ch.actions.find(a => a.name === "Shortbow");
+  const noSel = { opts: new Set(), slotLevel: null, optSlots: {} };
+  const base = { pp: passivePerception(ch), speed: computeStat(ch, "speed").total };
+  ch.state.conditions = ["Poisoned"];
+  let r = resolveSelection(ch, bow, noSel);
+  check("Poisoned: Disadvantage on attacks, with the source named", r.advState === -1 && r.notes.some(n => n.includes("Disadvantage from Poisoned")), r.notes);
+  check("Poisoned: Disadvantage on checks (Stealth DIS, passive −5)", skillEffects(ch, "Stealth").roll === -1 && passivePerception(ch) === base.pp - 5);
+  check("Poisoned: saves untouched", computeStat(ch, "save.dex").roll === 0);
+  ch.state.conditions = ["Poisoned", "Invisible"];
+  check("Invisible + Poisoned cancel on attacks", resolveSelection(ch, bow, noSel).advState === 0);
+  ch.state.conditions = ["Restrained"];
+  check("Restrained: Speed 0, DEX saves DIS", computeStat(ch, "speed").total === 0 && computeStat(ch, "save.dex").roll === -1);
+  ch.state.conditions = ["Paralyzed"];
+  check("Paralyzed implies Incapacitated", hasCondition(ch, "Incapacitated") && activeConditions(ch).find(c => c.name === "Incapacitated").via === "Paralyzed");
+  check("Paralyzed: STR/DEX saves auto-fail, CON doesn't", computeStat(ch, "save.str").fail && computeStat(ch, "save.dex").fail && !computeStat(ch, "save.con").fail);
+  check("Incapacitated: Initiative DIS + warning on actions", computeStat(ch, "init").roll === -1 &&
+    resolveSelection(ch, bow, noSel).warnings.some(w => /Incapacitated \(Paralyzed\)/.test(w)));
+  ch.state.conditions = ["Unconscious"];
+  check("Unconscious implies Incapacitated + Prone", hasCondition(ch, "Incapacitated") && hasCondition(ch, "Prone"));
+  ch.state.conditions = ["Grappled"];
+  check("Grappled: Speed 0 and a note on attacks", computeStat(ch, "speed").total === 0 && resolveSelection(ch, bow, noSel).notes.some(n => /Grappled/.test(n)));
+  ch.state.conditions = [];
+  check("no conditions: back to normal", computeStat(ch, "speed").total === base.speed && passivePerception(ch) === base.pp);
+}
+
 // --- free casts (Elven Lineage, Magic Initiate, Favored Enemy) ---
 {
   const ch = seedRogue();                                   // no spell slots at all

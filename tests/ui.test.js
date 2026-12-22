@@ -280,6 +280,27 @@ setTimeout(() => {
     check("exhaustion 6: death shown", d.querySelector("#view-sheet .condchip.dead") !== null && d.querySelector("#view-sheet .dead") !== null);
     w.setExhaustion(1); w.setExhaustion(1);
     check("exhaustion cleared", G("currentChar().state.exhaustion") === 0 && !d.querySelector("#view-sheet .condchip"));
+    // Conditions on the sheet
+    G(`doLongRest(); currentChar().state.conditions = []; UI.undo = null; renderSheet()`);
+    const condBtn = n => [...d.querySelectorAll("#view-sheet .condbtn")].find(b => b.textContent.startsWith(n));
+    check("conditions card lists the 14 toggles", d.querySelectorAll("#view-sheet .condbtn").length === 14);
+    G(`currentChar().state.flags.push({ id: "cc", label: "Concentration: Bless", clear: "manual" })`);
+    condBtn("Stunned").click();
+    check("Stunned: Incapacitated shown 'via Stunned', Concentration broken", condBtn("Incapacitated").classList.contains("implied") &&
+      condBtn("Incapacitated").textContent.includes("via Stunned") && G("concentrationFlags(currentChar()).length") === 0);
+    const dexTile = [...d.querySelectorAll("#view-sheet .save")].find(b => b.textContent.includes("DEX"));
+    check("Stunned: DEX save tile shows 'fail'", dexTile.querySelector(".failtag") !== null);
+    w.rollSave("dex");
+    check("rolling an auto-failed save logs it, no d20", /Dexterity save: automatically fails \(Stunned\)/.test(G("currentChar().state.log[0].msg")));
+    check("combat bar shows the condition", d.querySelector("#view-sheet .combatbar").textContent.includes("Stunned"));
+    w.undoLast(); w.undoLast();
+    check("undo removes it again (and the roll took no undo step)", !G("currentChar().state.conditions").includes("Stunned"));
+    G("currentChar().state.conditions = []; currentChar().state.flags = []; doLongRest()");
+    w.adjustHp(-500);
+    check("0 HP → Unconscious automatically", G("currentChar().state.conditions").includes("Unconscious"));
+    w.adjustHp(3);
+    check("healed → Unconscious ends, still Prone", !G("currentChar().state.conditions").includes("Unconscious") && G("currentChar().state.conditions").includes("Prone"));
+    G("currentChar().state.conditions = []; doLongRest()");
     w.Math.random = realRandom;
     G("doLongRest()");
 

@@ -1,6 +1,6 @@
 # Plan: generic modifiers (#32) and explicit sources (#33)
 
-Status: **phases 1–3 done** (2026-12-22, commits 00ba248, db1b907, d86129d); phase 4 started — Exhaustion done, other conditions and #22 open · Roadmap: #32, #33 (foundation for #3 Conditions & Exhaustion and
+Status: **phases 1–3 done** (2026-12-22, commits 00ba248, db1b907, d86129d); phase 4: all 15 conditions done (#3), #22 open · Roadmap: #32, #33 (foundation for #3 Conditions & Exhaustion and
 #22 "where does this number come from") · Schema: v6 → v7
 
 ## Why
@@ -167,3 +167,6 @@ modifiers.
   `resolveSelection`, with a note listing the parts. Death saves read `save.death`
   (= `save.all` + `d20.all`), so a Ring of Protection now helps them too.
 - Passive scores skip `d20.all` (`computeStat(…, { skipD20: true })`): not d20 Tests.
+- All 15 conditions are data in `CONDITIONS` (§1) with `mods`, `implies` and `notes`; toggled
+  names live in `state.conditions`, `activeConditions()` adds the implied ones. New op `fail`
+  (auto-fail) for saves. Attacker-side effects (attacks *against* you) are notes only.
