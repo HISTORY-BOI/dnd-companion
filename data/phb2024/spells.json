@@ -1,0 +1,3439 @@
+[
+  {
+    "name": "Acid Splash",
+    "page": 239,
+    "level": 0,
+    "school": "Evocation",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "60 ft",
+    "duration": "Instantaneous",
+    "attack": "save",
+    "saveAbility": "dex",
+    "saveHalf": false,
+    "damage": [
+      {
+        "expr": "1d6",
+        "type": "acid"
+      }
+    ],
+    "damageScale": "cantrip",
+    "description": "5-ft-radius Sphere. DEX save or 1d6 Acid.",
+    "procedure": "Everyone in the 5-ft-radius Sphere makes a DEX save vs. your spell DC. Fail = full damage, success = none."
+  },
+  {
+    "name": "Blade Ward",
+    "page": 247,
+    "level": 0,
+    "school": "Abjuration",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "Self",
+    "duration": "Concentration, 1 min",
+    "conc": true,
+    "attack": "none",
+    "description": "Attackers subtract 1d4 from attack rolls against you.",
+    "procedure": "No roll. Until the spell ends, every attack roll against you is made at −1d4."
+  },
+  {
+    "name": "Chill Touch",
+    "page": 249,
+    "level": 0,
+    "school": "Necromancy",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "Touch",
+    "duration": "Instantaneous",
+    "attack": "attack",
+    "damage": [
+      {
+        "expr": "1d10",
+        "type": "necrotic"
+      }
+    ],
+    "damageScale": "cantrip",
+    "description": "Melee spell attack, 1d10 Necrotic; the target can't heal until the end of your next turn.",
+    "procedure": "Make a melee spell attack. On a hit, apply the damage — the target can't regain Hit Points until the end of your next turn."
+  },
+  {
+    "name": "Dancing Lights",
+    "page": 259,
+    "level": 0,
+    "school": "Illusion",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "120 ft",
+    "duration": "Concentration, 1 min",
+    "conc": true,
+    "attack": "none",
+    "description": "Four hovering torch-lights (or one humanlike form), each Dim Light in a 10-ft radius.",
+    "procedure": "No roll. Bonus Action to move the lights up to 60 ft; each must stay within 20 ft of another."
+  },
+  {
+    "name": "Druidcraft",
+    "page": 266,
+    "level": 0,
+    "school": "Transmutation",
+    "classes": [
+      "druid"
+    ],
+    "time": "action",
+    "range": "30 ft",
+    "duration": "Instantaneous",
+    "attack": "none",
+    "description": "Whisper to nature spirits for one effect: Weather Sensor, Bloom, Sensory Effect or Fire Play.",
+    "procedure": "No roll. Weather Sensor: a Tiny harmless effect (sun, cloud, snowflakes…) predicts the weather here for the next 24 hours; it lasts 1 round. Bloom: a flower, seed pod or leaf bud opens instantly. Sensory Effect: a harmless effect (falling leaves, dancing fairies, breeze, animal sound, faint skunk odor) within a 5-ft Cube. Fire Play: light or snuff out a candle, torch or campfire."
+  },
+  {
+    "name": "Elementalism",
+    "page": 267,
+    "level": 0,
+    "school": "Transmutation",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "30 ft",
+    "duration": "Instantaneous",
+    "attack": "none",
+    "description": "Minor elemental effect: Beckon Air / Earth / Fire / Water, or Sculpt Element.",
+    "procedure": "No roll — pick one effect. Sculpt Element shapes a 1-ft Cube of dirt, sand, fire, smoke, mist or water for 1 hour."
+  },
+  {
+    "name": "Fire Bolt",
+    "page": 274,
+    "level": 0,
+    "school": "Evocation",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "120 ft",
+    "duration": "Instantaneous",
+    "attack": "attack",
+    "damage": [
+      {
+        "expr": "1d10",
+        "type": "fire"
+      }
+    ],
+    "damageScale": "cantrip",
+    "description": "Ranged spell attack, 1d10 Fire; unattended flammable objects ignite.",
+    "procedure": "Make a ranged spell attack. On a hit, apply the fire damage."
+  },
+  {
+    "name": "Friends",
+    "page": 277,
+    "level": 0,
+    "school": "Enchantment",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "10 ft",
+    "duration": "Concentration, 1 min",
+    "conc": true,
+    "attack": "save",
+    "saveAbility": "wis",
+    "saveHalf": false,
+    "description": "WIS save or Charmed. Fails automatically against non-Humanoids and anyone you're fighting.",
+    "procedure": "Target makes a WIS save vs. DC {DC} or is Charmed. It ends early if the target takes damage or you attack — and then it knows you charmed it."
+  },
+  {
+    "name": "Guidance",
+    "page": 282,
+    "level": 0,
+    "school": "Divination",
+    "classes": [
+      "cleric"
+    ],
+    "time": "action",
+    "range": "Touch",
+    "duration": "Concentration, 1 min",
+    "conc": true,
+    "attack": "none",
+    "description": "A willing creature adds 1d4 to ability checks with one chosen skill.",
+    "procedure": "No roll to cast. The target adds 1d4 to any check using the chosen skill until the spell ends."
+  },
+  {
+    "name": "Light",
+    "page": 247,
+    "level": 0,
+    "school": "Evocation",
+    "classes": [
+      "cleric",
+      "wizard"
+    ],
+    "time": "action",
+    "range": "Touch",
+    "duration": "1 hour",
+    "attack": "none",
+    "description": "An object sheds Bright Light in a 20-ft radius and Dim Light 20 ft beyond.",
+    "procedure": "No roll. Covering the object blocks the light; casting it again ends it."
+  },
+  {
+    "name": "Mage Hand",
+    "page": 293,
+    "level": 0,
+    "school": "Conjuration",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "30 ft",
+    "duration": "1 min",
+    "attack": "none",
+    "description": "A spectral hand that manipulates objects, up to 10 lb. It can't attack or use magic items.",
+    "procedure": "No roll. Magic action on later turns to control it again and move it up to 30 ft."
+  },
+  {
+    "name": "Mending",
+    "page": 297,
+    "level": 0,
+    "school": "Transmutation",
+    "classes": [
+      "cleric",
+      "wizard"
+    ],
+    "time": "none",
+    "range": "Touch",
+    "duration": "Instantaneous",
+    "attack": "none",
+    "description": "Repairs one break or tear no larger than 1 ft. Casting time 1 minute.",
+    "procedure": "Takes 1 minute, no roll. It can repair a magic item physically, but not restore its magic."
+  },
+  {
+    "name": "Message",
+    "page": 298,
+    "level": 0,
+    "school": "Transmutation",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "120 ft",
+    "duration": "1 round",
+    "attack": "none",
+    "description": "Whisper a message only one creature hears; it can whisper back.",
+    "procedure": "No roll. Blocked by magical silence, 1 ft of stone/metal/wood, or a thin sheet of lead."
+  },
+  {
+    "name": "Mind Sliver",
+    "page": 298,
+    "level": 0,
+    "school": "Enchantment",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "60 ft",
+    "duration": "1 round",
+    "attack": "save",
+    "saveAbility": "int",
+    "saveHalf": false,
+    "damage": [
+      {
+        "expr": "1d6",
+        "type": "psychic"
+      }
+    ],
+    "damageScale": "cantrip",
+    "description": "INT save or 1d6 Psychic and −1d4 on the target's next save.",
+    "procedure": "INT save vs. your spell DC. On a fail: damage, and the target subtracts 1d4 from its next saving throw before the end of your next turn."
+  },
+  {
+    "name": "Minor Illusion",
+    "page": 298,
+    "level": 0,
+    "school": "Illusion",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "30 ft",
+    "duration": "1 min",
+    "attack": "none",
+    "description": "Create a sound, or an image no larger than a 5-ft Cube.",
+    "procedure": "No roll to cast. A creature that Studies it makes an Investigation check vs. DC {DC} to see through it."
+  },
+  {
+    "name": "Poison Spray",
+    "page": 306,
+    "level": 0,
+    "school": "Necromancy",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "30 ft",
+    "duration": "Instantaneous",
+    "attack": "attack",
+    "damage": [
+      {
+        "expr": "1d12",
+        "type": "poison"
+      }
+    ],
+    "damageScale": "cantrip",
+    "description": "Ranged spell attack, 1d12 Poison.",
+    "procedure": "Make a ranged spell attack. On a hit, apply the poison damage."
+  },
+  {
+    "name": "Prestidigitation",
+    "page": 307,
+    "level": 0,
+    "school": "Transmutation",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "10 ft",
+    "duration": "Up to 1 hour",
+    "attack": "none",
+    "description": "Small magical trick: sensory effect, fire play, clean or soil, minor sensation, magic mark, or minor creation.",
+    "procedure": "No roll. Up to three non-instantaneous effects can be active at once."
+  },
+  {
+    "name": "Ray of Frost",
+    "page": 311,
+    "level": 0,
+    "school": "Evocation",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "60 ft",
+    "duration": "Instantaneous",
+    "attack": "attack",
+    "damage": [
+      {
+        "expr": "1d8",
+        "type": "cold"
+      }
+    ],
+    "damageScale": "cantrip",
+    "description": "Ranged spell attack, 1d8 Cold and −10 ft Speed until your next turn.",
+    "procedure": "Make a ranged spell attack. On a hit, apply the damage and reduce the target's Speed by 10 ft until the start of your next turn."
+  },
+  {
+    "name": "Resistance",
+    "page": 312,
+    "level": 0,
+    "school": "Abjuration",
+    "classes": [
+      "cleric"
+    ],
+    "time": "action",
+    "range": "Touch",
+    "duration": "Concentration, 1 min",
+    "conc": true,
+    "attack": "none",
+    "description": "A willing creature reduces damage of one chosen type by 1d4, once per turn.",
+    "procedure": "No roll to cast. Choose the damage type when you cast it."
+  },
+  {
+    "name": "Sacred Flame",
+    "page": 313,
+    "level": 0,
+    "school": "Evocation",
+    "classes": [
+      "cleric"
+    ],
+    "time": "action",
+    "range": "60 ft",
+    "duration": "Instantaneous",
+    "attack": "save",
+    "saveAbility": "dex",
+    "saveHalf": false,
+    "damage": [
+      {
+        "expr": "1d8",
+        "type": "radiant"
+      }
+    ],
+    "damageScale": "cantrip",
+    "description": "DEX save or 1d8 Radiant. Cover doesn't help the target.",
+    "procedure": "Target makes a DEX save vs. your spell DC — no benefit from Half or Three-Quarters Cover. Fail = full damage, success = none."
+  },
+  {
+    "name": "Shocking Grasp",
+    "page": 316,
+    "level": 0,
+    "school": "Evocation",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "Touch",
+    "duration": "Instantaneous",
+    "attack": "attack",
+    "damage": [
+      {
+        "expr": "1d8",
+        "type": "lightning"
+      }
+    ],
+    "damageScale": "cantrip",
+    "description": "Melee spell attack, 1d8 Lightning; the target can't make Opportunity Attacks until its next turn.",
+    "procedure": "Make a melee spell attack. On a hit, apply the damage — no Opportunity Attacks from the target until the start of its next turn."
+  },
+  {
+    "name": "Spare the Dying",
+    "page": 318,
+    "level": 0,
+    "school": "Necromancy",
+    "classes": [
+      "cleric"
+    ],
+    "time": "action",
+    "range": "15 ft",
+    "duration": "Instantaneous",
+    "attack": "none",
+    "description": "A creature at 0 Hit Points becomes Stable. Range doubles at levels 5/11/17.",
+    "procedure": "No roll. Range: 15 ft, 30 ft at level 5, 60 ft at 11, 120 ft at 17."
+  },
+  {
+    "name": "Thaumaturgy",
+    "page": 333,
+    "level": 0,
+    "school": "Transmutation",
+    "classes": [
+      "cleric"
+    ],
+    "time": "action",
+    "range": "30 ft",
+    "duration": "Up to 1 min",
+    "attack": "none",
+    "description": "Minor wonder: altered eyes, booming voice, fire play, invisible hand, phantom sound, or tremors.",
+    "procedure": "No roll. Booming Voice also gives Advantage on Intimidation checks for the minute."
+  },
+  {
+    "name": "Thunderclap",
+    "page": 333,
+    "level": 0,
+    "school": "Evocation",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "Self (5-ft Emanation)",
+    "duration": "Instantaneous",
+    "attack": "save",
+    "saveAbility": "con",
+    "saveHalf": false,
+    "damage": [
+      {
+        "expr": "1d6",
+        "type": "thunder"
+      }
+    ],
+    "damageScale": "cantrip",
+    "description": "Everyone in a 5-ft Emanation: CON save or 1d6 Thunder. Heard 100 ft away.",
+    "procedure": "Every creature in the 5-ft Emanation (allies included) makes a CON save vs. your spell DC."
+  },
+  {
+    "name": "Toll the Dead",
+    "page": 334,
+    "level": 0,
+    "school": "Necromancy",
+    "classes": [
+      "cleric",
+      "wizard"
+    ],
+    "time": "action",
+    "range": "60 ft",
+    "duration": "Instantaneous",
+    "attack": "save",
+    "saveAbility": "wis",
+    "saveHalf": false,
+    "damage": [
+      {
+        "expr": "1d8",
+        "type": "necrotic"
+      }
+    ],
+    "damageScale": "cantrip",
+    "description": "WIS save or 1d8 Necrotic — 1d12 instead if the target is already wounded.",
+    "procedure": "WIS save vs. your spell DC. Roll 1d8 per die shown, or swap to d12s if the target is missing any Hit Points."
+  },
+  {
+    "name": "True Strike",
+    "page": 336,
+    "level": 0,
+    "school": "Divination",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "Self",
+    "duration": "Instantaneous",
+    "attack": "attack",
+    "description": "One weapon attack that uses your spellcasting ability, dealing Radiant or the weapon's damage. Extra 1d6 Radiant at level 5.",
+    "procedure": "Attack with the weapon you cast this with, but use your spellcasting modifier for the attack and damage rolls. Extra Radiant damage: 1d6 at level 5, 2d6 at 11, 3d6 at 17."
+  },
+  {
+    "name": "Word of Radiance",
+    "page": 343,
+    "level": 0,
+    "school": "Evocation",
+    "classes": [
+      "cleric"
+    ],
+    "time": "action",
+    "range": "Self (5-ft Emanation)",
+    "duration": "Instantaneous",
+    "attack": "save",
+    "saveAbility": "con",
+    "saveHalf": false,
+    "damage": [
+      {
+        "expr": "1d6",
+        "type": "radiant"
+      }
+    ],
+    "damageScale": "cantrip",
+    "description": "Creatures of your choice in a 5-ft Emanation: CON save or 1d6 Radiant.",
+    "procedure": "You choose who in the Emanation is affected — each makes a CON save vs. your spell DC."
+  },
+  {
+    "name": "Alarm",
+    "page": 239,
+    "level": 1,
+    "school": "Abjuration",
+    "classes": [
+      "wizard",
+      "ranger"
+    ],
+    "time": "none",
+    "range": "30 ft",
+    "duration": "8 hours",
+    "ritual": true,
+    "attack": "none",
+    "description": "Ward a 20-ft Cube; an audible or mental alarm warns you of intruders. 1 minute or Ritual.",
+    "procedure": "No roll. Name the creatures that won't trigger it when you cast it."
+  },
+  {
+    "name": "Animal Friendship",
+    "page": 239,
+    "level": 1,
+    "school": "Enchantment",
+    "classes": [
+      "ranger"
+    ],
+    "time": "action",
+    "range": "30 ft",
+    "duration": "24 hours",
+    "attack": "save",
+    "saveAbility": "wis",
+    "saveHalf": false,
+    "count": 1,
+    "countLabel": "Beasts",
+    "upcast": {
+      "mode": "count"
+    },
+    "description": "A Beast you can see: WIS save or Charmed for 24 hours.",
+    "procedure": "WIS save vs. DC {DC}. The spell ends if you or one of your allies damages the target. Upcast: one more Beast per slot level above 1."
+  },
+  {
+    "name": "Bane",
+    "page": 245,
+    "level": 1,
+    "school": "Enchantment",
+    "classes": [
+      "cleric"
+    ],
+    "time": "action",
+    "range": "30 ft",
+    "duration": "Concentration, 1 min",
+    "conc": true,
+    "attack": "save",
+    "saveAbility": "cha",
+    "saveHalf": false,
+    "count": 3,
+    "countLabel": "creatures",
+    "upcast": {
+      "mode": "count"
+    },
+    "description": "Up to three creatures: CHA save or subtract 1d4 from their attack rolls and saves.",
+    "procedure": "Each target makes a CHA save vs. DC {DC}. Those that fail subtract 1d4 from every attack roll and save while the spell lasts."
+  },
+  {
+    "name": "Bless",
+    "page": 247,
+    "level": 1,
+    "school": "Enchantment",
+    "classes": [
+      "cleric",
+      "paladin"
+    ],
+    "time": "action",
+    "range": "30 ft",
+    "duration": "Concentration, 1 min",
+    "conc": true,
+    "attack": "none",
+    "count": 3,
+    "countLabel": "creatures",
+    "upcast": {
+      "mode": "count"
+    },
+    "description": "Up to three creatures add 1d4 to attack rolls and saving throws.",
+    "procedure": "No roll to cast. Each blessed creature adds 1d4 to every attack roll and saving throw until the spell ends."
+  },
+  {
+    "name": "Charm Person",
+    "page": 249,
+    "level": 1,
+    "school": "Enchantment",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "30 ft",
+    "duration": "1 hour",
+    "attack": "save",
+    "saveAbility": "wis",
+    "saveHalf": false,
+    "count": 1,
+    "countLabel": "creatures",
+    "upcast": {
+      "mode": "count"
+    },
+    "description": "One Humanoid: WIS save or Charmed and Friendly for 1 hour.",
+    "procedure": "WIS save vs. DC {DC} — with Advantage if you or your allies are fighting it. It ends if you damage the target, and then it knows."
+  },
+  {
+    "name": "Chromatic Orb",
+    "page": 249,
+    "level": 1,
+    "school": "Evocation",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "90 ft",
+    "duration": "Instantaneous",
+    "attack": "attack",
+    "damage": [
+      {
+        "expr": "3d8",
+        "type": "fire"
+      }
+    ],
+    "upcast": {
+      "mode": "dice",
+      "expr": "1d8",
+      "type": "fire"
+    },
+    "description": "Ranged spell attack, 3d8 of a type you choose (Acid, Cold, Fire, Lightning, Poison, Thunder). Doubles on the d8s make it leap.",
+    "procedure": "Choose the damage type (change it on the damage row). Ranged spell attack; on a hit, apply the damage. If two or more d8s match, the orb leaps to another target within 30 ft — new attack roll, new damage. It can leap only with a level 2+ slot, at most once per slot level."
+  },
+  {
+    "name": "Color Spray",
+    "page": 251,
+    "level": 1,
+    "school": "Illusion",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "Self (15-ft Cone)",
+    "duration": "Instantaneous",
+    "attack": "save",
+    "saveAbility": "con",
+    "saveHalf": false,
+    "description": "15-ft Cone: CON save or Blinded until the end of your next turn.",
+    "procedure": "Every creature in the Cone makes a CON save vs. DC {DC}. No damage — just the Blinded condition."
+  },
+  {
+    "name": "Command",
+    "page": 251,
+    "level": 1,
+    "school": "Enchantment",
+    "classes": [
+      "cleric",
+      "paladin"
+    ],
+    "time": "action",
+    "range": "60 ft",
+    "duration": "Instantaneous",
+    "attack": "save",
+    "saveAbility": "wis",
+    "saveHalf": false,
+    "count": 1,
+    "countLabel": "creatures",
+    "upcast": {
+      "mode": "count"
+    },
+    "description": "One-word command: WIS save or the target obeys on its next turn (Approach, Drop, Flee, Grovel, Halt).",
+    "procedure": "WIS save vs. DC {DC}. On a fail it follows the command on its next turn."
+  },
+  {
+    "name": "Compelled Duel",
+    "page": 252,
+    "level": 1,
+    "school": "Enchantment",
+    "classes": [
+      "paladin"
+    ],
+    "time": "bonus",
+    "range": "30 ft",
+    "duration": "Concentration, 1 min",
+    "conc": true,
+    "attack": "save",
+    "saveAbility": "wis",
+    "saveHalf": false,
+    "description": "WIS save or the target has Disadvantage attacking anyone but you and can't move more than 30 ft from you.",
+    "procedure": "WIS save vs. DC {DC}. The spell ends if you attack someone else, target another enemy with a spell, an ally damages the target, or you end your turn more than 30 ft away."
+  },
+  {
+    "name": "Comprehend Languages",
+    "page": 252,
+    "level": 1,
+    "school": "Divination",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "Self",
+    "duration": "1 hour",
+    "ritual": true,
+    "attack": "none",
+    "description": "Understand any spoken, signed or (by touch) written language.",
+    "procedure": "No roll. About 1 minute per page of text; it doesn't decode ciphers or secret messages."
+  },
+  {
+    "name": "Create or Destroy Water",
+    "page": 258,
+    "level": 1,
+    "school": "Transmutation",
+    "classes": [
+      "cleric"
+    ],
+    "time": "action",
+    "range": "30 ft",
+    "duration": "Instantaneous",
+    "attack": "none",
+    "upcast": {
+      "mode": "none"
+    },
+    "description": "Create or destroy up to 10 gallons of water, or rain/fog in a 30-ft Cube.",
+    "procedure": "No roll. Upcast: +10 gallons, or +5 ft of Cube, per slot level above 1."
+  },
+  {
+    "name": "Cure Wounds",
+    "page": 259,
+    "level": 1,
+    "school": "Abjuration",
+    "classes": [
+      "cleric",
+      "paladin",
+      "ranger"
+    ],
+    "time": "action",
+    "range": "Touch",
+    "duration": "Instantaneous",
+    "attack": "none",
+    "damage": [
+      {
+        "expr": "2d8+MOD",
+        "type": "healing"
+      }
+    ],
+    "upcast": {
+      "mode": "dice",
+      "expr": "2d8",
+      "type": "healing"
+    },
+    "description": "Touch: heal 2d8 + your spellcasting modifier. +2d8 per slot level above 1.",
+    "procedure": "No roll to hit — touch the creature and roll the healing."
+  },
+  {
+    "name": "Detect Evil and Good",
+    "page": 261,
+    "level": 1,
+    "school": "Divination",
+    "classes": [
+      "cleric",
+      "paladin"
+    ],
+    "time": "action",
+    "range": "Self",
+    "duration": "Concentration, 10 min",
+    "conc": true,
+    "attack": "none",
+    "description": "Sense Aberrations, Celestials, Elementals, Fey, Fiends and Undead within 30 ft.",
+    "procedure": "No roll. Blocked by 1 ft of stone/dirt/wood, 1 inch of metal, or a thin sheet of lead."
+  },
+  {
+    "name": "Detect Magic",
+    "page": 262,
+    "level": 1,
+    "school": "Divination",
+    "classes": [
+      "cleric",
+      "paladin",
+      "wizard",
+      "ranger"
+    ],
+    "time": "action",
+    "range": "Self",
+    "duration": "Concentration, 10 min",
+    "conc": true,
+    "ritual": true,
+    "attack": "none",
+    "description": "Sense magic within 30 ft; a Magic action reveals the aura and school.",
+    "procedure": "No roll. Blocked by 1 ft of stone/dirt/wood, 1 inch of metal, or a thin sheet of lead."
+  },
+  {
+    "name": "Detect Poison and Disease",
+    "page": 262,
+    "level": 1,
+    "school": "Divination",
+    "classes": [
+      "cleric",
+      "paladin",
+      "ranger"
+    ],
+    "time": "action",
+    "range": "Self",
+    "duration": "Concentration, 10 min",
+    "conc": true,
+    "ritual": true,
+    "attack": "none",
+    "description": "Sense poisons, venomous creatures and magical contagions within 30 ft.",
+    "procedure": "No roll. You learn the kind of poison, creature or contagion in each case."
+  },
+  {
+    "name": "Disguise Self",
+    "page": 262,
+    "level": 1,
+    "school": "Illusion",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "Self",
+    "duration": "1 hour",
+    "attack": "none",
+    "description": "Change your appearance and gear; 1 ft taller or shorter, same limb arrangement.",
+    "procedure": "No roll to cast. To see through it, a creature must Study you and beat DC {DC} on an Investigation check. Physical inspection gives it away."
+  },
+  {
+    "name": "Divine Favor",
+    "page": 265,
+    "level": 1,
+    "school": "Transmutation",
+    "classes": [
+      "paladin"
+    ],
+    "time": "bonus",
+    "range": "Self",
+    "duration": "1 min",
+    "attack": "none",
+    "description": "Your weapon attacks deal an extra 1d4 Radiant damage on a hit.",
+    "procedure": "Cast it, then add 1d4 Radiant to each weapon hit for the minute — add it as an Option if you want it on the attack rows."
+  },
+  {
+    "name": "Divine Smite",
+    "page": 265,
+    "level": 1,
+    "school": "Evocation",
+    "classes": [
+      "paladin"
+    ],
+    "time": "bonus",
+    "range": "Self",
+    "duration": "Instantaneous",
+    "attack": "none",
+    "damage": [
+      {
+        "expr": "2d8",
+        "type": "radiant"
+      }
+    ],
+    "upcast": {
+      "mode": "dice",
+      "expr": "1d8",
+      "type": "radiant"
+    },
+    "description": "Right after a melee hit: +2d8 Radiant (+1d8 vs. Fiends and Undead). +1d8 per slot level above 1.",
+    "procedure": "Bonus Action taken immediately after hitting with a Melee weapon or an Unarmed Strike. Add 1d8 more if the target is a Fiend or an Undead."
+  },
+  {
+    "name": "Ensnaring Strike",
+    "page": 268,
+    "level": 1,
+    "school": "Conjuration",
+    "classes": [
+      "ranger"
+    ],
+    "time": "bonus",
+    "range": "Self",
+    "duration": "Concentration, 1 min",
+    "conc": true,
+    "attack": "save",
+    "saveAbility": "str",
+    "saveHalf": false,
+    "damage": [
+      {
+        "expr": "1d6",
+        "type": "piercing"
+      }
+    ],
+    "upcast": {
+      "mode": "dice",
+      "expr": "1d6",
+      "type": "piercing"
+    },
+    "description": "Right after a weapon hit: STR save or Restrained by vines, taking 1d6 Piercing at the start of each of its turns.",
+    "procedure": "Bonus Action immediately after hitting a creature with a weapon. STR save vs. DC {DC} (Large or bigger: Advantage). Fail = Restrained until the spell ends, and the damage hits at the start of each of its turns; success = the spell ends. The target or a creature within reach can take an action for a STR (Athletics) check vs. DC {DC} to end it."
+  },
+  {
+    "name": "Entangle",
+    "page": 268,
+    "level": 1,
+    "school": "Conjuration",
+    "classes": [
+      "ranger"
+    ],
+    "time": "action",
+    "range": "90 ft",
+    "duration": "Concentration, 1 min",
+    "conc": true,
+    "attack": "save",
+    "saveAbility": "str",
+    "saveHalf": false,
+    "description": "20-ft square of grasping plants: Difficult Terrain, and creatures in it make a STR save or are Restrained.",
+    "procedure": "Every creature other than you in the square when you cast it: STR save vs. DC {DC} or Restrained until the spell ends. A Restrained creature can take an action for a STR (Athletics) check vs. DC {DC} to free itself."
+  },
+  {
+    "name": "Expeditious Retreat",
+    "page": 270,
+    "level": 1,
+    "school": "Transmutation",
+    "classes": [
+      "wizard"
+    ],
+    "time": "bonus",
+    "range": "Self",
+    "duration": "Concentration, 10 min",
+    "conc": true,
+    "attack": "none",
+    "description": "Dash now, and Dash as a Bonus Action every turn while it lasts.",
+    "procedure": "No roll. Casting it also gives you the Dash action right away."
+  },
+  {
+    "name": "False Life",
+    "page": 271,
+    "level": 1,
+    "school": "Necromancy",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "Self",
+    "duration": "Instantaneous",
+    "attack": "none",
+    "damage": [
+      {
+        "expr": "2d4+4",
+        "type": "healing"
+      }
+    ],
+    "description": "Gain 2d4 + 4 Temporary Hit Points. +5 per slot level above 1.",
+    "procedure": "Roll the dice — these are Temporary Hit Points, not healing, so they don't stack with other temp HP."
+  },
+  {
+    "name": "Feather Fall",
+    "page": 271,
+    "level": 1,
+    "school": "Transmutation",
+    "classes": [
+      "wizard"
+    ],
+    "time": "reaction",
+    "range": "60 ft",
+    "duration": "1 min",
+    "attack": "none",
+    "count": 5,
+    "countLabel": "falling creatures",
+    "description": "Reaction when someone falls: up to five creatures descend at 60 ft per round and take no fall damage.",
+    "procedure": "Reaction taken when you or a creature you can see within 60 ft falls."
+  },
+  {
+    "name": "Find Familiar",
+    "page": 272,
+    "level": 1,
+    "school": "Conjuration",
+    "classes": [
+      "wizard"
+    ],
+    "time": "none",
+    "range": "10 ft",
+    "duration": "Instantaneous",
+    "ritual": true,
+    "attack": "none",
+    "description": "A CR 0 Beast-shaped spirit serves you: telepathy within 100 ft, shared senses, and it can deliver touch spells. 1 hour or Ritual.",
+    "procedure": "The familiar rolls its own Initiative and can't attack. Bonus Action to see through its eyes. It can deliver your touch spells with its Reaction."
+  },
+  {
+    "name": "Goodberry",
+    "page": 280,
+    "level": 1,
+    "school": "Conjuration",
+    "classes": [
+      "ranger"
+    ],
+    "time": "action",
+    "range": "Self",
+    "duration": "24 hours",
+    "attack": "none",
+    "description": "Ten magic berries: eating one (Bonus Action) restores 1 HP and feeds a creature for a day.",
+    "procedure": "Any creature can take a Bonus Action to eat a berry. Uneaten berries disappear when the spell ends."
+  },
+  {
+    "name": "Guiding Bolt",
+    "page": 282,
+    "level": 1,
+    "school": "Evocation",
+    "classes": [
+      "cleric"
+    ],
+    "time": "action",
+    "range": "120 ft",
+    "duration": "1 round",
+    "attack": "attack",
+    "damage": [
+      {
+        "expr": "4d6",
+        "type": "radiant"
+      }
+    ],
+    "upcast": {
+      "mode": "dice",
+      "expr": "1d6",
+      "type": "radiant"
+    },
+    "description": "Ranged spell attack, 4d6 Radiant; the next attack against the target has Advantage.",
+    "procedure": "Make a ranged spell attack. On a hit, apply the damage — the next attack roll against that target before the end of your next turn has Advantage."
+  },
+  {
+    "name": "Hail of Thorns",
+    "page": 283,
+    "level": 1,
+    "school": "Conjuration",
+    "classes": [
+      "ranger"
+    ],
+    "time": "bonus",
+    "range": "Self",
+    "duration": "Instantaneous",
+    "attack": "save",
+    "saveAbility": "dex",
+    "saveHalf": true,
+    "damage": [
+      {
+        "expr": "1d10",
+        "type": "piercing"
+      }
+    ],
+    "upcast": {
+      "mode": "dice",
+      "expr": "1d10",
+      "type": "piercing"
+    },
+    "description": "Right after a Ranged weapon hit: the target and every creature within 5 ft of it make a DEX save — 1d10 Piercing, half on a success.",
+    "procedure": "Bonus Action immediately after hitting a creature with a Ranged weapon. The target and each creature within 5 ft of it: DEX save vs. DC {DC}. Fail = full damage, success = half. Comes on top of the weapon's damage."
+  },
+  {
+    "name": "Heroism",
+    "page": 285,
+    "level": 1,
+    "school": "Enchantment",
+    "classes": [
+      "paladin"
+    ],
+    "time": "action",
+    "range": "Touch",
+    "duration": "Concentration, 1 min",
+    "conc": true,
+    "attack": "none",
+    "count": 1,
+    "countLabel": "creatures",
+    "upcast": {
+      "mode": "count"
+    },
+    "description": "A willing creature is immune to Frightened and gains Temporary HP equal to your spellcasting modifier at the start of each of its turns.",
+    "procedure": "No roll. The temp HP arrive at the start of each of the target's turns, so they refresh every round."
+  },
+  {
+    "name": "Hunter's Mark",
+    "page": 287,
+    "level": 1,
+    "school": "Divination",
+    "classes": [
+      "ranger"
+    ],
+    "time": "bonus",
+    "range": "90 ft",
+    "duration": "Concentration, 1 hour",
+    "conc": true,
+    "attack": "none",
+    "description": "Mark a creature as your quarry: +1d6 Force whenever you hit it with an attack roll, and Advantage on WIS (Perception or Survival) checks to find it.",
+    "procedure": "Then toggle \"Hunter's Mark: marked target\" on attacks against it. If it drops to 0 HP, a Bonus Action moves the mark to a new creature. A higher slot only extends the Concentration: level 3–4 up to 8 hours, 5+ up to 24 hours."
+  },
+  {
+    "name": "Illusory Script",
+    "page": 288,
+    "level": 1,
+    "school": "Illusion",
+    "classes": [
+      "wizard"
+    ],
+    "time": "none",
+    "range": "Touch",
+    "duration": "10 days",
+    "ritual": true,
+    "attack": "none",
+    "description": "Writing only chosen readers can understand; others see gibberish. 1 minute or Ritual.",
+    "procedure": "No roll. Truesight sees through it."
+  },
+  {
+    "name": "Inflict Wounds",
+    "page": 288,
+    "level": 1,
+    "school": "Necromancy",
+    "classes": [
+      "cleric"
+    ],
+    "time": "action",
+    "range": "Touch",
+    "duration": "Instantaneous",
+    "attack": "save",
+    "saveAbility": "con",
+    "saveHalf": true,
+    "damage": [
+      {
+        "expr": "2d10",
+        "type": "necrotic"
+      }
+    ],
+    "upcast": {
+      "mode": "dice",
+      "expr": "1d10",
+      "type": "necrotic"
+    },
+    "description": "Touch: CON save, 2d10 Necrotic, half on a success. +1d10 per slot level above 1.",
+    "procedure": "Touch the creature — no attack roll in the 2024 rules. It makes a CON save vs. DC {DC}: fail = full damage, success = half."
+  },
+  {
+    "name": "Jump",
+    "page": 290,
+    "level": 1,
+    "school": "Transmutation",
+    "classes": [
+      "wizard",
+      "ranger"
+    ],
+    "time": "bonus",
+    "range": "Touch",
+    "duration": "1 min",
+    "attack": "none",
+    "count": 1,
+    "countLabel": "creatures",
+    "upcast": {
+      "mode": "count"
+    },
+    "description": "A willing creature's jump distance triples.",
+    "procedure": "No roll. Upcast targets one more creature per slot level above 1."
+  },
+  {
+    "name": "Longstrider",
+    "page": 293,
+    "level": 1,
+    "school": "Transmutation",
+    "classes": [
+      "wizard",
+      "ranger"
+    ],
+    "time": "action",
+    "range": "Touch",
+    "duration": "1 hour",
+    "attack": "none",
+    "count": 1,
+    "countLabel": "creatures",
+    "upcast": {
+      "mode": "count"
+    },
+    "description": "A creature's Speed increases by 10 ft for 1 hour.",
+    "procedure": "No roll. Upcast targets one more creature per slot level above 1."
+  },
+  {
+    "name": "Magic Missile",
+    "page": 295,
+    "level": 1,
+    "school": "Evocation",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "120 ft",
+    "duration": "Instantaneous",
+    "attack": "none",
+    "damage": [
+      {
+        "expr": "1d4+1",
+        "type": "force"
+      }
+    ],
+    "count": 3,
+    "countLabel": "darts",
+    "upcast": {
+      "mode": "count"
+    },
+    "description": "Three darts hit automatically, each 1d4+1 Force. Split them as you like. +1 dart per slot level above 1.",
+    "procedure": "No attack roll — the darts always hit. Roll damage per dart (or roll once and multiply, if your table plays it that way)."
+  },
+  {
+    "name": "Protection from Evil and Good",
+    "page": 309,
+    "level": 1,
+    "school": "Abjuration",
+    "classes": [
+      "cleric",
+      "paladin",
+      "wizard"
+    ],
+    "time": "action",
+    "range": "Touch",
+    "duration": "Concentration, 10 min",
+    "conc": true,
+    "attack": "none",
+    "description": "Aberrations, Celestials, Elementals, Fey, Fiends and Undead have Disadvantage attacking the target, which also can't be Charmed, Frightened or possessed by them.",
+    "procedure": "No roll. It protects only against those creature types."
+  },
+  {
+    "name": "Purify Food and Drink",
+    "page": 310,
+    "level": 1,
+    "school": "Transmutation",
+    "classes": [
+      "cleric",
+      "paladin"
+    ],
+    "time": "action",
+    "range": "10 ft",
+    "duration": "Instantaneous",
+    "ritual": true,
+    "attack": "none",
+    "description": "Food and drink in a 5-ft Sphere become free of poison and disease.",
+    "procedure": "No roll. Action or Ritual."
+  },
+  {
+    "name": "Ray of Sickness",
+    "page": 311,
+    "level": 1,
+    "school": "Necromancy",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "60 ft",
+    "duration": "Instantaneous",
+    "attack": "attack",
+    "damage": [
+      {
+        "expr": "2d8",
+        "type": "poison"
+      }
+    ],
+    "upcast": {
+      "mode": "dice",
+      "expr": "1d8",
+      "type": "poison"
+    },
+    "description": "Ranged spell attack, 2d8 Poison and Poisoned until the end of your next turn.",
+    "procedure": "Make a ranged spell attack. On a hit, apply the damage — the target also has the Poisoned condition until the end of your next turn, no save."
+  },
+  {
+    "name": "Sanctuary",
+    "page": 313,
+    "level": 1,
+    "school": "Abjuration",
+    "classes": [
+      "cleric"
+    ],
+    "time": "bonus",
+    "range": "30 ft",
+    "duration": "1 min",
+    "attack": "none",
+    "description": "Anyone targeting the warded creature must make a WIS save or pick a new target and lose the action.",
+    "procedure": "No roll to cast. The ward ends if the protected creature attacks, casts a spell on an enemy, or deals damage."
+  },
+  {
+    "name": "Searing Smite",
+    "page": 314,
+    "level": 1,
+    "school": "Evocation",
+    "classes": [
+      "paladin"
+    ],
+    "time": "bonus",
+    "range": "Self",
+    "duration": "1 min",
+    "attack": "none",
+    "damage": [
+      {
+        "expr": "1d6",
+        "type": "fire"
+      }
+    ],
+    "upcast": {
+      "mode": "dice",
+      "expr": "1d6",
+      "type": "fire"
+    },
+    "description": "Right after a melee hit: +1d6 Fire, and the target burns for 1d6 at the start of each of its turns until it saves.",
+    "procedure": "Bonus Action taken immediately after hitting with a Melee weapon or an Unarmed Strike. The target takes the extra Fire damage now, then 1d6 Fire at the start of each of its turns, after which it makes a CON save vs. DC {DC} to end the spell. Upcast raises all of that damage."
+  },
+  {
+    "name": "Shield",
+    "page": 316,
+    "level": 1,
+    "school": "Abjuration",
+    "classes": [
+      "wizard"
+    ],
+    "time": "reaction",
+    "range": "Self",
+    "duration": "1 round",
+    "attack": "none",
+    "description": "Reaction when hit or targeted by Magic Missile: +5 AC until your next turn; Magic Missile can't hit you.",
+    "procedure": "Announce it when an attack hits you — the +5 AC applies to that attack and may turn the hit into a miss."
+  },
+  {
+    "name": "Shield of Faith",
+    "page": 316,
+    "level": 1,
+    "school": "Abjuration",
+    "classes": [
+      "cleric",
+      "paladin"
+    ],
+    "time": "bonus",
+    "range": "60 ft",
+    "duration": "Concentration, 10 min",
+    "conc": true,
+    "attack": "none",
+    "description": "A creature gains +2 AC.",
+    "procedure": "No roll. Raise the target's AC by 2 while it lasts."
+  },
+  {
+    "name": "Silent Image",
+    "page": 317,
+    "level": 1,
+    "school": "Illusion",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "60 ft",
+    "duration": "Concentration, 10 min",
+    "conc": true,
+    "attack": "none",
+    "description": "A purely visual illusion up to a 15-ft Cube, which you can move as a Magic action.",
+    "procedure": "No roll to cast. A creature that Studies it makes an Investigation check vs. DC {DC} to see through it. No sound, smell or temperature."
+  },
+  {
+    "name": "Sleep",
+    "page": 317,
+    "level": 1,
+    "school": "Enchantment",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "60 ft",
+    "duration": "Concentration, 1 min",
+    "conc": true,
+    "attack": "save",
+    "saveAbility": "wis",
+    "saveHalf": false,
+    "description": "Creatures of your choice in a 5-ft-radius Sphere: WIS save or Incapacitated, then Unconscious if they fail a second save.",
+    "procedure": "Each chosen creature in the Sphere makes a WIS save vs. DC {DC}. On a fail it is Incapacitated until the end of its next turn, then repeats the save — a second failure means Unconscious for the duration. Damage, or an ally spending an action to shake it, ends it. Creatures that don't sleep or are immune to Exhaustion succeed automatically."
+  },
+  {
+    "name": "Speak with Animals",
+    "page": 318,
+    "level": 1,
+    "school": "Divination",
+    "classes": [
+      "ranger"
+    ],
+    "time": "action",
+    "range": "Self",
+    "duration": "10 min",
+    "ritual": true,
+    "attack": "none",
+    "description": "For 10 minutes you understand and talk with Beasts, and can use the Influence action's skills on them.",
+    "procedure": "Most Beasts only know about survival and companionship, but they can tell you about nearby places and monsters they've noticed in the past day."
+  },
+  {
+    "name": "Tasha's Hideous Laughter",
+    "page": 331,
+    "level": 1,
+    "school": "Enchantment",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "30 ft",
+    "duration": "Concentration, 1 min",
+    "conc": true,
+    "attack": "save",
+    "saveAbility": "wis",
+    "saveHalf": false,
+    "count": 1,
+    "countLabel": "creatures",
+    "upcast": {
+      "mode": "count"
+    },
+    "description": "WIS save or Prone and Incapacitated, laughing helplessly.",
+    "procedure": "WIS save vs. DC {DC}. It repeats the save at the end of each of its turns and whenever it takes damage — with Advantage when damage triggered it."
+  },
+  {
+    "name": "Thunderous Smite",
+    "page": 334,
+    "level": 1,
+    "school": "Evocation",
+    "classes": [
+      "paladin"
+    ],
+    "time": "bonus",
+    "range": "Self",
+    "duration": "Instantaneous",
+    "attack": "none",
+    "damage": [
+      {
+        "expr": "2d6",
+        "type": "thunder"
+      }
+    ],
+    "upcast": {
+      "mode": "dice",
+      "expr": "1d6",
+      "type": "thunder"
+    },
+    "description": "Right after a melee hit: +2d6 Thunder, and a STR save or the target is pushed 10 ft and knocked Prone.",
+    "procedure": "Bonus Action right after hitting. Apply the extra damage, then the target makes a STR save vs. DC {DC} or is pushed 10 ft away and falls Prone."
+  },
+  {
+    "name": "Thunderwave",
+    "page": 334,
+    "level": 1,
+    "school": "Evocation",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "Self (15-ft Cube)",
+    "duration": "Instantaneous",
+    "attack": "save",
+    "saveAbility": "con",
+    "saveHalf": true,
+    "damage": [
+      {
+        "expr": "2d8",
+        "type": "thunder"
+      }
+    ],
+    "upcast": {
+      "mode": "dice",
+      "expr": "1d8",
+      "type": "thunder"
+    },
+    "description": "15-ft Cube: CON save, 2d8 Thunder and pushed 10 ft, half damage and no push on a success.",
+    "procedure": "Everyone in the Cube makes a CON save vs. DC {DC}. Fail: full damage and pushed 10 ft away from you. Success: half damage, no push."
+  },
+  {
+    "name": "Unseen Servant",
+    "page": 336,
+    "level": 1,
+    "school": "Conjuration",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "60 ft",
+    "duration": "1 hour",
+    "ritual": true,
+    "attack": "none",
+    "description": "An invisible force (AC 10, 1 HP, Strength 2) does simple tasks on your command.",
+    "procedure": "No roll. Bonus Action to command it; it can't attack."
+  },
+  {
+    "name": "Witch Bolt",
+    "page": 343,
+    "level": 1,
+    "school": "Evocation",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "60 ft",
+    "duration": "Concentration, 1 min",
+    "conc": true,
+    "attack": "attack",
+    "damage": [
+      {
+        "expr": "2d12",
+        "type": "lightning"
+      }
+    ],
+    "upcast": {
+      "mode": "dice",
+      "expr": "1d12",
+      "type": "lightning"
+    },
+    "description": "Ranged spell attack, 2d12 Lightning, then 1d12 each later turn as a Bonus Action.",
+    "procedure": "Make a ranged spell attack. On a hit, apply the damage; on each later turn you can use a Bonus Action to deal 1d12 Lightning automatically, as long as the target stays within range and in sight."
+  },
+  {
+    "name": "Wrathful Smite",
+    "page": 343,
+    "level": 1,
+    "school": "Necromancy",
+    "classes": [
+      "paladin"
+    ],
+    "time": "bonus",
+    "range": "Self",
+    "duration": "1 min",
+    "attack": "none",
+    "damage": [
+      {
+        "expr": "1d6",
+        "type": "necrotic"
+      }
+    ],
+    "upcast": {
+      "mode": "dice",
+      "expr": "1d6",
+      "type": "necrotic"
+    },
+    "description": "Right after a melee hit: +1d6 Necrotic, and a WIS save or the target is Frightened of you.",
+    "procedure": "Bonus Action taken immediately after hitting with a Melee weapon or an Unarmed Strike. The target makes a WIS save vs. DC {DC} or is Frightened of you; it repeats the save at the end of each of its turns."
+  },
+  {
+    "name": "Fog Cloud",
+    "page": 276,
+    "level": 1,
+    "school": "Conjuration",
+    "classes": [
+      "wizard",
+      "ranger"
+    ],
+    "time": "action",
+    "range": "120 ft",
+    "duration": "Concentration, 1 hour",
+    "conc": true,
+    "attack": "none",
+    "description": "A 20-ft-radius Sphere of fog, Heavily Obscured. +20 ft radius per slot level above 1.",
+    "procedure": "No roll. Strong wind (such as Gust of Wind) disperses it."
+  },
+  {
+    "name": "Grease",
+    "page": 280,
+    "level": 1,
+    "school": "Conjuration",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "60 ft",
+    "duration": "1 min",
+    "attack": "save",
+    "saveAbility": "dex",
+    "saveHalf": false,
+    "description": "A 10-ft square of Difficult Terrain; DEX save or fall Prone, on entering and at the end of a turn there too.",
+    "procedure": "Creatures caught in the area when it appears make a DEX save vs. DC {DC} or fall Prone — and so does anything that enters it or ends its turn in it."
+  },
+  {
+    "name": "Healing Word",
+    "page": 284,
+    "level": 1,
+    "school": "Abjuration",
+    "classes": [
+      "cleric"
+    ],
+    "time": "bonus",
+    "range": "60 ft",
+    "duration": "Instantaneous",
+    "attack": "none",
+    "damage": [
+      {
+        "expr": "2d4+MOD",
+        "type": "healing"
+      }
+    ],
+    "upcast": {
+      "mode": "dice",
+      "expr": "2d4",
+      "type": "healing"
+    },
+    "description": "Bonus Action at 60 ft: heal 2d4 + your spellcasting modifier. +2d4 per slot level above 1.",
+    "procedure": "No roll to hit — pick a creature you can see and roll the healing."
+  },
+  {
+    "name": "Ice Knife",
+    "page": 287,
+    "level": 1,
+    "school": "Conjuration",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "60 ft",
+    "duration": "Instantaneous",
+    "attack": "attack",
+    "damage": [
+      {
+        "expr": "1d10",
+        "type": "piercing"
+      },
+      {
+        "expr": "2d6",
+        "type": "cold"
+      }
+    ],
+    "upcast": {
+      "mode": "dice",
+      "expr": "1d6",
+      "type": "cold"
+    },
+    "description": "Ranged spell attack for 1d10 Piercing, then it explodes: DEX save or 2d6 Cold to the target and everyone within 5 ft.",
+    "procedure": "Make a ranged spell attack — the 1d10 Piercing only lands on a hit. The shard explodes either way: the target and each creature within 5 ft make a DEX save vs. DC {DC} or take the Cold damage."
+  },
+  {
+    "name": "Identify",
+    "page": 287,
+    "level": 1,
+    "school": "Divination",
+    "classes": [
+      "wizard"
+    ],
+    "time": "none",
+    "range": "Touch",
+    "duration": "Instantaneous",
+    "ritual": true,
+    "attack": "none",
+    "description": "Learn a magic item's properties, Attunement and charges, or which spells affect a creature. 1 minute or Ritual.",
+    "procedure": "No roll. Needs a pearl worth 100+ GP, which isn't consumed."
+  },
+  {
+    "name": "Mage Armor",
+    "page": 293,
+    "level": 1,
+    "school": "Abjuration",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "Touch",
+    "duration": "8 hours",
+    "attack": "none",
+    "description": "An unarmored creature's base AC becomes 13 + its Dexterity modifier.",
+    "procedure": "No roll. Ends early if the target dons armor — set the new AC in Edit → Character while it lasts."
+  },
+  {
+    "name": "Tenser's Floating Disk",
+    "page": 332,
+    "level": 1,
+    "school": "Conjuration",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "30 ft",
+    "duration": "1 hour",
+    "ritual": true,
+    "attack": "none",
+    "description": "A 3-ft disk of force that carries 500 lb and follows you within 20 ft.",
+    "procedure": "No roll. It can't cross an elevation change of 10 ft or more; overloading it ends the spell."
+  },
+  {
+    "name": "Aid",
+    "page": 239,
+    "level": 2,
+    "school": "Abjuration",
+    "classes": [
+      "cleric",
+      "paladin"
+    ],
+    "time": "action",
+    "range": "30 ft",
+    "duration": "8 hours",
+    "attack": "none",
+    "count": 3,
+    "countLabel": "creatures",
+    "description": "Up to three creatures: +5 to Hit Point maximum and current Hit Points. +5 more per slot level above 2.",
+    "procedure": "No roll. This raises the maximum too, so it isn't lost to a full heal — set it back after 8 hours."
+  },
+  {
+    "name": "Alter Self",
+    "page": 239,
+    "level": 2,
+    "school": "Transmutation",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "Self",
+    "duration": "Concentration, 1 hour",
+    "conc": true,
+    "attack": "none",
+    "description": "Aquatic Adaptation, Change Appearance, or Natural Weapons (1d6 + spellcasting modifier, counts as magical).",
+    "procedure": "No roll to cast. Magic action on later turns to switch between the three options."
+  },
+  {
+    "name": "Arcane Lock",
+    "page": 242,
+    "level": 2,
+    "school": "Abjuration",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "Touch",
+    "duration": "Until dispelled",
+    "attack": "none",
+    "description": "Magically lock a door, window, gate, container or hatch. Costs 25+ GP of gold dust.",
+    "procedure": "No roll. You and creatures you name can still open it; a password you set unlocks it for 1 minute."
+  },
+  {
+    "name": "Arcane Vigor",
+    "page": 242,
+    "level": 2,
+    "school": "Abjuration",
+    "classes": [
+      "wizard"
+    ],
+    "time": "bonus",
+    "range": "Self",
+    "duration": "Instantaneous",
+    "attack": "none",
+    "description": "Bonus Action: spend one or two Hit Point Dice and heal their total + your spellcasting modifier.",
+    "procedure": "Roll one or two unexpended Hit Point Dice (they are spent) and regain the total + {MOD}. One extra die per slot level above 2."
+  },
+  {
+    "name": "Augury",
+    "page": 244,
+    "level": 2,
+    "school": "Divination",
+    "classes": [
+      "cleric",
+      "wizard"
+    ],
+    "time": "none",
+    "range": "Self",
+    "duration": "Instantaneous",
+    "ritual": true,
+    "attack": "none",
+    "description": "An omen — Weal, Woe, both, or Indifference — about a plan for the next 30 minutes. 1 minute or Ritual.",
+    "procedure": "No roll; the DM picks the omen. Needs divinatory tokens worth 25+ GP."
+  },
+  {
+    "name": "Blindness/Deafness",
+    "page": 248,
+    "level": 2,
+    "school": "Transmutation",
+    "classes": [
+      "cleric",
+      "wizard"
+    ],
+    "time": "action",
+    "range": "120 ft",
+    "duration": "1 min",
+    "attack": "save",
+    "saveAbility": "con",
+    "saveHalf": false,
+    "count": 1,
+    "countLabel": "creatures",
+    "upcast": {
+      "mode": "count"
+    },
+    "description": "CON save or Blinded or Deafened (your choice) for 1 minute.",
+    "procedure": "CON save vs. DC {DC}. The target repeats the save at the end of each of its turns."
+  },
+  {
+    "name": "Blur",
+    "page": 248,
+    "level": 2,
+    "school": "Illusion",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "Self",
+    "duration": "Concentration, 1 min",
+    "conc": true,
+    "attack": "none",
+    "description": "Attack rolls against you have Disadvantage.",
+    "procedure": "No roll. Attackers with Blindsight or Truesight ignore it."
+  },
+  {
+    "name": "Calm Emotions",
+    "page": 249,
+    "level": 2,
+    "school": "Enchantment",
+    "classes": [
+      "cleric"
+    ],
+    "time": "action",
+    "range": "60 ft",
+    "duration": "Concentration, 1 min",
+    "conc": true,
+    "attack": "save",
+    "saveAbility": "cha",
+    "saveHalf": false,
+    "description": "Humanoids in a 20-ft-radius Sphere: CHA save or become immune to Charmed/Frightened, or Indifferent toward chosen enemies.",
+    "procedure": "Each Humanoid in the Sphere makes a CHA save vs. DC {DC}; choose which of the two effects applies to each one that fails."
+  },
+  {
+    "name": "Cloud of Daggers",
+    "page": 251,
+    "level": 2,
+    "school": "Conjuration",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "60 ft",
+    "duration": "Concentration, 1 min",
+    "conc": true,
+    "attack": "none",
+    "damage": [
+      {
+        "expr": "4d4",
+        "type": "slashing"
+      }
+    ],
+    "upcast": {
+      "mode": "dice",
+      "expr": "2d4",
+      "type": "slashing"
+    },
+    "description": "A 5-ft Cube of spinning daggers: 4d4 Slashing, no save, once per turn per creature.",
+    "procedure": "No attack roll and no save — anything in the Cube, entering it, or ending its turn there takes the damage (once per turn). Magic action on later turns to teleport the Cube up to 30 ft."
+  },
+  {
+    "name": "Continual Flame",
+    "page": 256,
+    "level": 2,
+    "school": "Evocation",
+    "classes": [
+      "cleric",
+      "wizard"
+    ],
+    "time": "action",
+    "range": "Touch",
+    "duration": "Until dispelled",
+    "attack": "none",
+    "description": "A heatless, fuel-less flame: Bright Light 20 ft, Dim Light 20 ft beyond. Consumes 50+ GP of ruby dust.",
+    "procedure": "No roll. It can be covered but not smothered or quenched."
+  },
+  {
+    "name": "Crown of Madness",
+    "page": 259,
+    "level": 2,
+    "school": "Enchantment",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "120 ft",
+    "duration": "Concentration, 1 min",
+    "conc": true,
+    "attack": "save",
+    "saveAbility": "wis",
+    "saveHalf": false,
+    "description": "One Humanoid: WIS save or Charmed and forced to attack a creature you choose each turn.",
+    "procedure": "WIS save vs. DC {DC}; non-Humanoids succeed automatically. Each of its turns it must use its action to make a melee attack against the creature you pick. It repeats the save at the end of each of its turns."
+  },
+  {
+    "name": "Darkness",
+    "page": 260,
+    "level": 2,
+    "school": "Evocation",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "60 ft",
+    "duration": "Concentration, 10 min",
+    "conc": true,
+    "attack": "none",
+    "description": "A 15-ft-radius Sphere of magical Darkness that Darkvision can't see through.",
+    "procedure": "No roll. Cast on an object instead for a 15-ft Emanation you can cover up to block."
+  },
+  {
+    "name": "Detect Thoughts",
+    "page": 262,
+    "level": 2,
+    "school": "Divination",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "Self",
+    "duration": "Concentration, 1 min",
+    "conc": true,
+    "attack": "none",
+    "description": "Sense thinking creatures within 30 ft, or read a creature's surface thoughts (WIS save to resist deeper probing).",
+    "procedure": "Magic action on later turns to switch effects. Probing deeper lets the target make a WIS save vs. DC {DC}, ending the spell on a success."
+  },
+  {
+    "name": "Dragon's Breath",
+    "page": 266,
+    "level": 2,
+    "school": "Transmutation",
+    "classes": [
+      "wizard"
+    ],
+    "time": "bonus",
+    "range": "Touch",
+    "duration": "Concentration, 1 min",
+    "conc": true,
+    "attack": "save",
+    "saveAbility": "dex",
+    "saveHalf": true,
+    "damage": [
+      {
+        "expr": "3d6",
+        "type": "fire"
+      }
+    ],
+    "upcast": {
+      "mode": "dice",
+      "expr": "1d6",
+      "type": "fire"
+    },
+    "description": "A willing creature can exhale a 15-ft Cone as a Magic action: DEX save, 3d6 of a chosen type, half on a success.",
+    "procedure": "Choose Acid, Cold, Fire, Lightning or Poison (change it on the damage row). The target, not you, breathes — a Magic action each time, for the duration."
+  },
+  {
+    "name": "Enhance Ability",
+    "page": 268,
+    "level": 2,
+    "school": "Transmutation",
+    "classes": [
+      "cleric",
+      "wizard"
+    ],
+    "time": "action",
+    "range": "Touch",
+    "duration": "Concentration, 1 hour",
+    "conc": true,
+    "attack": "none",
+    "count": 1,
+    "countLabel": "creatures",
+    "upcast": {
+      "mode": "count"
+    },
+    "description": "Advantage on ability checks with one chosen ability.",
+    "procedure": "No roll. Upcast targets one more creature per slot level above 2, each with its own chosen ability."
+  },
+  {
+    "name": "Enlarge/Reduce",
+    "page": 268,
+    "level": 2,
+    "school": "Transmutation",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "30 ft",
+    "duration": "Concentration, 1 min",
+    "conc": true,
+    "attack": "save",
+    "saveAbility": "con",
+    "saveHalf": false,
+    "description": "Enlarge: size up, Advantage on STR checks and saves, +1d4 weapon damage. Reduce: the reverse.",
+    "procedure": "A willing target needs no save; an unwilling one makes a CON save vs. DC {DC} to avoid it entirely."
+  },
+  {
+    "name": "Find Steed",
+    "page": 272,
+    "level": 2,
+    "school": "Conjuration",
+    "classes": [
+      "paladin"
+    ],
+    "time": "action",
+    "range": "30 ft",
+    "duration": "Instantaneous",
+    "attack": "none",
+    "description": "Summon an Otherworldly Steed (Celestial, Fey or Fiend) that serves as a Large mount.",
+    "procedure": "No roll. See the Otherworldly Steed stat block; casting it again replaces the old steed."
+  },
+  {
+    "name": "Find Traps",
+    "page": 273,
+    "level": 2,
+    "school": "Divination",
+    "classes": [
+      "cleric"
+    ],
+    "time": "action",
+    "range": "120 ft",
+    "duration": "Instantaneous",
+    "attack": "none",
+    "description": "Sense whether any trap is within range and in line of sight — not where it is.",
+    "procedure": "No roll. You learn the general nature of the danger, not the location."
+  },
+  {
+    "name": "Flaming Sphere",
+    "page": 275,
+    "level": 2,
+    "school": "Conjuration",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "60 ft",
+    "duration": "Concentration, 1 min",
+    "conc": true,
+    "attack": "save",
+    "saveAbility": "dex",
+    "saveHalf": true,
+    "damage": [
+      {
+        "expr": "2d6",
+        "type": "fire"
+      }
+    ],
+    "upcast": {
+      "mode": "dice",
+      "expr": "1d6",
+      "type": "fire"
+    },
+    "description": "A rolling 5-ft sphere of fire: DEX save for 2d6 Fire, half on a success, to anyone ending their turn within 5 ft.",
+    "procedure": "Bonus Action to roll it up to 30 ft. Rolling it into a creature's space forces the save immediately and stops the sphere for the turn."
+  },
+  {
+    "name": "Gentle Repose",
+    "page": 278,
+    "level": 2,
+    "school": "Necromancy",
+    "classes": [
+      "cleric",
+      "paladin",
+      "wizard"
+    ],
+    "time": "action",
+    "range": "Touch",
+    "duration": "10 days",
+    "ritual": true,
+    "attack": "none",
+    "description": "A corpse is protected from decay and can't become Undead.",
+    "procedure": "No roll. Days under this spell don't count against the time limit of Raise Dead and similar spells."
+  },
+  {
+    "name": "Gust of Wind",
+    "page": 282,
+    "level": 2,
+    "school": "Evocation",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "Self (60-ft Line)",
+    "duration": "Concentration, 1 min",
+    "conc": true,
+    "attack": "save",
+    "saveAbility": "str",
+    "saveHalf": false,
+    "description": "A 60-ft × 10-ft Line of wind: STR save or pushed 15 ft; moving toward you costs double.",
+    "procedure": "Each creature in the Line makes a STR save vs. DC {DC}, and again if it ends its turn in the Line."
+  },
+  {
+    "name": "Hold Person",
+    "page": 286,
+    "level": 2,
+    "school": "Enchantment",
+    "classes": [
+      "cleric",
+      "wizard"
+    ],
+    "time": "action",
+    "range": "60 ft",
+    "duration": "Concentration, 1 min",
+    "conc": true,
+    "attack": "save",
+    "saveAbility": "wis",
+    "saveHalf": false,
+    "count": 1,
+    "countLabel": "Humanoids",
+    "upcast": {
+      "mode": "count"
+    },
+    "description": "One Humanoid: WIS save or Paralyzed.",
+    "procedure": "WIS save vs. DC {DC}, repeated at the end of each of its turns. Paralyzed means melee hits against it within 5 ft are automatic critical hits."
+  },
+  {
+    "name": "Invisibility",
+    "page": 289,
+    "level": 2,
+    "school": "Illusion",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "Touch",
+    "duration": "Concentration, 1 hour",
+    "conc": true,
+    "attack": "none",
+    "count": 1,
+    "countLabel": "creatures",
+    "upcast": {
+      "mode": "count"
+    },
+    "description": "A creature becomes Invisible until it attacks, deals damage or casts a spell.",
+    "procedure": "No roll. It ends immediately after the target makes an attack roll, deals damage, or casts a spell."
+  },
+  {
+    "name": "Knock",
+    "page": 290,
+    "level": 2,
+    "school": "Transmutation",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "60 ft",
+    "duration": "Instantaneous",
+    "attack": "none",
+    "description": "Unlock, unstick or unbar one object; suppresses Arcane Lock for 10 minutes. Loud.",
+    "procedure": "No roll. A knock audible up to 300 ft away announces it."
+  },
+  {
+    "name": "Lesser Restoration",
+    "page": 291,
+    "level": 2,
+    "school": "Abjuration",
+    "classes": [
+      "cleric",
+      "paladin"
+    ],
+    "time": "bonus",
+    "range": "Touch",
+    "duration": "Instantaneous",
+    "attack": "none",
+    "description": "End one condition: Blinded, Deafened, Paralyzed or Poisoned.",
+    "procedure": "Bonus Action, no roll."
+  },
+  {
+    "name": "Levitate",
+    "page": 291,
+    "level": 2,
+    "school": "Transmutation",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "60 ft",
+    "duration": "Concentration, 10 min",
+    "conc": true,
+    "attack": "save",
+    "saveAbility": "con",
+    "saveHalf": false,
+    "description": "A creature or loose object (up to 500 lb) rises 20 ft and hangs there.",
+    "procedure": "A willing target needs no save; an unwilling one makes a CON save vs. DC {DC} to be unaffected. You can change its altitude by 20 ft on your turns."
+  },
+  {
+    "name": "Locate Object",
+    "page": 293,
+    "level": 2,
+    "school": "Divination",
+    "classes": [
+      "cleric",
+      "paladin",
+      "wizard"
+    ],
+    "time": "action",
+    "range": "Self",
+    "duration": "Concentration, 10 min",
+    "conc": true,
+    "attack": "none",
+    "description": "Sense the direction to a familiar object within 1,000 ft.",
+    "procedure": "No roll. You must have seen the specific object within 30 ft at least once, or you can seek the nearest object of a kind. Any thickness of lead blocks it."
+  },
+  {
+    "name": "Magic Mouth",
+    "page": 295,
+    "level": 2,
+    "school": "Illusion",
+    "classes": [
+      "wizard"
+    ],
+    "time": "none",
+    "range": "30 ft",
+    "duration": "Until dispelled",
+    "ritual": true,
+    "attack": "none",
+    "description": "Implant a 25-word message in an object, spoken when a trigger you set occurs. 1 minute or Ritual.",
+    "procedure": "No roll. Consumes 10+ GP of jade dust."
+  },
+  {
+    "name": "Magic Weapon",
+    "page": 295,
+    "level": 2,
+    "school": "Transmutation",
+    "classes": [
+      "paladin",
+      "wizard"
+    ],
+    "time": "bonus",
+    "range": "Touch",
+    "duration": "1 hour",
+    "attack": "none",
+    "description": "A nonmagical weapon becomes magical with +1 to attack and damage. +2 with a level 3-5 slot, +3 with level 6+.",
+    "procedure": "No roll. Add the bonus to that weapon's action (To-hit extra and a flat damage row)."
+  },
+  {
+    "name": "Melf's Acid Arrow",
+    "page": 297,
+    "level": 2,
+    "school": "Evocation",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "90 ft",
+    "duration": "Instantaneous",
+    "attack": "attack",
+    "damage": [
+      {
+        "expr": "4d4",
+        "type": "acid"
+      }
+    ],
+    "upcast": {
+      "mode": "dice",
+      "expr": "1d4",
+      "type": "acid"
+    },
+    "description": "Ranged spell attack, 4d4 Acid plus 2d4 at the end of the target's next turn. Half the initial damage even on a miss.",
+    "procedure": "Make a ranged spell attack. On a hit: 4d4 now and 2d4 at the end of its next turn. On a miss: half the initial damage only, and no later damage."
+  },
+  {
+    "name": "Mind Spike",
+    "page": 298,
+    "level": 2,
+    "school": "Divination",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "120 ft",
+    "duration": "Concentration, 1 hour",
+    "conc": true,
+    "attack": "save",
+    "saveAbility": "wis",
+    "saveHalf": true,
+    "damage": [
+      {
+        "expr": "3d8",
+        "type": "psychic"
+      }
+    ],
+    "upcast": {
+      "mode": "dice",
+      "expr": "1d8",
+      "type": "psychic"
+    },
+    "description": "WIS save, 3d8 Psychic, half on a success; on a fail you always know where the target is.",
+    "procedure": "WIS save vs. DC {DC}. On a fail you track its location while the spell lasts — it can't hide from you and gains no benefit from being Invisible against you."
+  },
+  {
+    "name": "Mirror Image",
+    "page": 299,
+    "level": 2,
+    "school": "Illusion",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "Self",
+    "duration": "1 min",
+    "attack": "none",
+    "description": "Three duplicates. When you're hit, roll a d6 per remaining duplicate: a 3 or higher means a duplicate is destroyed instead of you being hit.",
+    "procedure": "No Concentration. Roll the d6s when an attack hits you. Attackers using Blindsight or Truesight ignore the images."
+  },
+  {
+    "name": "Misty Step",
+    "page": 299,
+    "level": 2,
+    "school": "Conjuration",
+    "classes": [
+      "wizard"
+    ],
+    "time": "bonus",
+    "range": "Self",
+    "duration": "Instantaneous",
+    "attack": "none",
+    "description": "Bonus Action: teleport up to 30 ft to an unoccupied space you can see.",
+    "procedure": "No roll."
+  },
+  {
+    "name": "Nystul's Magic Aura",
+    "page": 302,
+    "level": 2,
+    "school": "Illusion",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "Touch",
+    "duration": "24 hours",
+    "attack": "none",
+    "description": "Mask a creature's type, or give an object a false magical aura.",
+    "procedure": "No roll. Cast on the same target daily for 30 days and it lasts until dispelled."
+  },
+  {
+    "name": "Pass without Trace",
+    "page": 303,
+    "level": 2,
+    "school": "Abjuration",
+    "classes": [
+      "ranger"
+    ],
+    "time": "action",
+    "range": "Self",
+    "duration": "Concentration, 1 hour",
+    "conc": true,
+    "attack": "none",
+    "description": "A 30-ft Emanation: you and creatures you choose in it get +10 to Dexterity (Stealth) checks and leave no tracks.",
+    "procedure": "No roll. Add +10 to Stealth checks while inside the aura. The aura moves with you. Material component: ashes from burned mistletoe."
+  },
+  {
+    "name": "Phantasmal Force",
+    "page": 304,
+    "level": 2,
+    "school": "Illusion",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "60 ft",
+    "duration": "Concentration, 1 min",
+    "conc": true,
+    "attack": "save",
+    "saveAbility": "int",
+    "saveHalf": false,
+    "damage": [
+      {
+        "expr": "2d8",
+        "type": "psychic"
+      }
+    ],
+    "description": "INT save or a 10-ft-Cube illusion only the target perceives; it can deal 2d8 Psychic per turn.",
+    "procedure": "INT save vs. DC {DC}. The target can Study the phantasm and beat DC {DC} on an Investigation check to see through it. If the illusion could harm it, it takes 2d8 Psychic at the end of each of its turns."
+  },
+  {
+    "name": "Protection from Poison",
+    "page": 310,
+    "level": 2,
+    "school": "Abjuration",
+    "classes": [
+      "cleric",
+      "paladin"
+    ],
+    "time": "action",
+    "range": "Touch",
+    "duration": "1 hour",
+    "attack": "none",
+    "description": "End the Poisoned condition; Advantage against it and Resistance to Poison damage for 1 hour.",
+    "procedure": "No roll."
+  },
+  {
+    "name": "Ray of Enfeeblement",
+    "page": 311,
+    "level": 2,
+    "school": "Necromancy",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "60 ft",
+    "duration": "Concentration, 1 min",
+    "conc": true,
+    "attack": "save",
+    "saveAbility": "con",
+    "saveHalf": false,
+    "description": "CON save or the target subtracts 1d8 from its damage rolls and has Disadvantage on Strength tests.",
+    "procedure": "CON save vs. DC {DC}. Even on a success it has Disadvantage on its next attack roll. It repeats the save at the end of each of its turns."
+  },
+  {
+    "name": "Rope Trick",
+    "page": 312,
+    "level": 2,
+    "school": "Transmutation",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "Touch",
+    "duration": "1 hour",
+    "attack": "none",
+    "description": "A rope leads to an extradimensional space holding eight Medium creatures.",
+    "procedure": "No roll. Nothing can pass in or out except by climbing; everything inside falls out when the spell ends."
+  },
+  {
+    "name": "Scorching Ray",
+    "page": 313,
+    "level": 2,
+    "school": "Evocation",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "120 ft",
+    "duration": "Instantaneous",
+    "attack": "attack",
+    "damage": [
+      {
+        "expr": "2d6",
+        "type": "fire"
+      }
+    ],
+    "count": 3,
+    "countLabel": "rays",
+    "upcast": {
+      "mode": "count"
+    },
+    "description": "Three rays, 2d6 Fire each, split as you like. +1 ray per slot level above 2.",
+    "procedure": "Make a separate ranged spell attack for each ray. Apply 2d6 Fire per hit."
+  },
+  {
+    "name": "See Invisibility",
+    "page": 314,
+    "level": 2,
+    "school": "Divination",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "Self",
+    "duration": "1 hour",
+    "attack": "none",
+    "description": "See Invisible creatures and objects, and into the Ethereal Plane.",
+    "procedure": "No roll. Ethereal creatures appear ghostly."
+  },
+  {
+    "name": "Shatter",
+    "page": 316,
+    "level": 2,
+    "school": "Evocation",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "60 ft",
+    "duration": "Instantaneous",
+    "attack": "save",
+    "saveAbility": "con",
+    "saveHalf": true,
+    "damage": [
+      {
+        "expr": "3d8",
+        "type": "thunder"
+      }
+    ],
+    "upcast": {
+      "mode": "dice",
+      "expr": "1d8",
+      "type": "thunder"
+    },
+    "description": "10-ft-radius Sphere: CON save, 3d8 Thunder, half on a success. Constructs have Disadvantage.",
+    "procedure": "Everyone in the Sphere makes a CON save vs. DC {DC}. Unattended nonmagical objects in the area take the damage too."
+  },
+  {
+    "name": "Shining Smite",
+    "page": 316,
+    "level": 2,
+    "school": "Transmutation",
+    "classes": [
+      "paladin"
+    ],
+    "time": "bonus",
+    "range": "Self",
+    "duration": "Concentration, 1 min",
+    "conc": true,
+    "attack": "none",
+    "damage": [
+      {
+        "expr": "2d6",
+        "type": "radiant"
+      }
+    ],
+    "upcast": {
+      "mode": "dice",
+      "expr": "1d6",
+      "type": "radiant"
+    },
+    "description": "Right after a melee hit: +2d6 Radiant, and the target glows — attacks against it have Advantage.",
+    "procedure": "Bonus Action right after hitting. For the duration the target sheds Bright Light in a 5-ft radius, attack rolls against it have Advantage, and it gains no benefit from being Invisible."
+  },
+  {
+    "name": "Silence",
+    "page": 316,
+    "level": 2,
+    "school": "Illusion",
+    "classes": [
+      "cleric"
+    ],
+    "time": "action",
+    "range": "120 ft",
+    "duration": "Concentration, 10 min",
+    "conc": true,
+    "ritual": true,
+    "attack": "none",
+    "description": "A 20-ft-radius Sphere of silence: Deafened inside, Immunity to Thunder damage, no Verbal components.",
+    "procedure": "No roll. Action or Ritual."
+  },
+  {
+    "name": "Spider Climb",
+    "page": 319,
+    "level": 2,
+    "school": "Transmutation",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "Touch",
+    "duration": "Concentration, 1 hour",
+    "conc": true,
+    "attack": "none",
+    "count": 1,
+    "countLabel": "creatures",
+    "upcast": {
+      "mode": "count"
+    },
+    "description": "Walk on walls and ceilings hands-free, with a Climb Speed equal to your Speed.",
+    "procedure": "No roll."
+  },
+  {
+    "name": "Spiritual Weapon",
+    "page": 319,
+    "level": 2,
+    "school": "Evocation",
+    "classes": [
+      "cleric"
+    ],
+    "time": "bonus",
+    "range": "60 ft",
+    "duration": "Concentration, 1 min",
+    "conc": true,
+    "attack": "attack",
+    "damage": [
+      {
+        "expr": "1d8+MOD",
+        "type": "force"
+      }
+    ],
+    "upcast": {
+      "mode": "dice",
+      "expr": "1d8",
+      "type": "force"
+    },
+    "description": "A spectral weapon: melee spell attack for 1d8 + your spellcasting modifier Force, and a Bonus Action attack each later turn.",
+    "procedure": "Make a melee spell attack when you conjure it. On later turns, a Bonus Action moves it up to 20 ft and attacks again. Upcast: +1d8 per two slot levels above 2."
+  },
+  {
+    "name": "Suggestion",
+    "page": 321,
+    "level": 2,
+    "school": "Enchantment",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "30 ft",
+    "duration": "Concentration, 8 hours",
+    "conc": true,
+    "attack": "save",
+    "saveAbility": "wis",
+    "saveHalf": false,
+    "description": "WIS save or the target is Charmed and pursues a reasonable course of action you describe in 25 words or fewer.",
+    "procedure": "WIS save vs. DC {DC}. It ends if you or your allies damage the target, or when the suggested activity is done."
+  },
+  {
+    "name": "Warding Bond",
+    "page": 340,
+    "level": 2,
+    "school": "Abjuration",
+    "classes": [
+      "cleric",
+      "paladin"
+    ],
+    "time": "action",
+    "range": "Touch",
+    "duration": "1 hour",
+    "attack": "none",
+    "description": "A bonded ally gains +1 AC and saves and Resistance to all damage — but you take the same damage it takes.",
+    "procedure": "No roll. Needs two platinum rings worth 50+ GP each, worn by both of you. It ends if you drop to 0 HP or separate by more than 60 ft."
+  },
+  {
+    "name": "Web",
+    "page": 340,
+    "level": 2,
+    "school": "Conjuration",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "60 ft",
+    "duration": "Concentration, 1 hour",
+    "conc": true,
+    "attack": "save",
+    "saveAbility": "dex",
+    "saveHalf": false,
+    "description": "A 20-ft Cube of webs: Difficult Terrain and Lightly Obscured; DEX save or Restrained.",
+    "procedure": "A creature entering the webs or starting its turn there makes a DEX save vs. DC {DC} or is Restrained; a Restrained creature escapes with a STR (Athletics) check vs. DC {DC}. Fire burns a 5-ft cube of web away in 1 round, dealing 2d4 Fire to anything starting its turn there. The webs need anchoring, or they collapse."
+  },
+  {
+    "name": "Zone of Truth",
+    "page": 343,
+    "level": 2,
+    "school": "Enchantment",
+    "classes": [
+      "cleric",
+      "paladin"
+    ],
+    "time": "action",
+    "range": "60 ft",
+    "duration": "10 min",
+    "attack": "save",
+    "saveAbility": "cha",
+    "saveHalf": false,
+    "description": "A 15-ft-radius Sphere: CHA save or the creature can't speak a deliberate lie inside it.",
+    "procedure": "CHA save vs. DC {DC} on entering or starting a turn there — you know who passed and who failed. Affected creatures can still be evasive."
+  },
+  {
+    "name": "Animate Dead",
+    "page": 240,
+    "level": 3,
+    "school": "Necromancy",
+    "classes": [
+      "cleric",
+      "wizard"
+    ],
+    "time": "none",
+    "range": "10 ft",
+    "duration": "Instantaneous",
+    "attack": "none",
+    "description": "Raise a Skeleton or Zombie from bones or a corpse. Casting time 1 minute.",
+    "procedure": "No roll. Bonus Action to command your undead within 60 ft. Recast within 24 hours to keep control, or it turns on you."
+  },
+  {
+    "name": "Aura of Vitality",
+    "page": 244,
+    "level": 3,
+    "school": "Abjuration",
+    "classes": [
+      "cleric",
+      "paladin"
+    ],
+    "time": "action",
+    "range": "Self (30-ft Emanation)",
+    "duration": "Concentration, 1 min",
+    "conc": true,
+    "attack": "none",
+    "damage": [
+      {
+        "expr": "2d6",
+        "type": "healing"
+      }
+    ],
+    "description": "A 30-ft aura: heal one creature in it for 2d6 when you cast it and at the start of each of your turns.",
+    "procedure": "No roll. Pick one creature in the aura each time and roll the healing — that's up to ten castings' worth over a minute."
+  },
+  {
+    "name": "Beacon of Hope",
+    "page": 245,
+    "level": 3,
+    "school": "Abjuration",
+    "classes": [
+      "cleric"
+    ],
+    "time": "action",
+    "range": "30 ft",
+    "duration": "Concentration, 1 min",
+    "conc": true,
+    "attack": "none",
+    "description": "Any number of creatures gain Advantage on WIS saves and Death Saves, and receive maximum Hit Points from healing.",
+    "procedure": "No roll. Healing dice rolled on these targets are treated as maximum — combine it with Mass Healing Word or Cure Wounds."
+  },
+  {
+    "name": "Bestow Curse",
+    "page": 246,
+    "level": 3,
+    "school": "Necromancy",
+    "classes": [
+      "cleric",
+      "wizard"
+    ],
+    "time": "action",
+    "range": "Touch",
+    "duration": "Concentration, 1 min",
+    "conc": true,
+    "attack": "save",
+    "saveAbility": "wis",
+    "saveHalf": false,
+    "damage": [
+      {
+        "expr": "1d8",
+        "type": "necrotic"
+      }
+    ],
+    "description": "WIS save or cursed: Disadvantage on one ability, or against you, or wasted turns, or +1d8 Necrotic from your attacks and spells.",
+    "procedure": "WIS save vs. DC {DC}. Choose one curse: Disadvantage on checks and saves with one ability; Disadvantage on attacks against you; a WIS save each turn or it does nothing; or your attacks and spells deal an extra 1d8 Necrotic to it."
+  },
+  {
+    "name": "Blinding Smite",
+    "page": 247,
+    "level": 3,
+    "school": "Evocation",
+    "classes": [
+      "paladin"
+    ],
+    "time": "bonus",
+    "range": "Self",
+    "duration": "1 min",
+    "attack": "none",
+    "damage": [
+      {
+        "expr": "3d8",
+        "type": "radiant"
+      }
+    ],
+    "upcast": {
+      "mode": "dice",
+      "expr": "1d8",
+      "type": "radiant"
+    },
+    "description": "Right after a melee hit: +3d8 Radiant and the target is Blinded.",
+    "procedure": "Bonus Action right after hitting. The Blinded target makes a CON save vs. DC {DC} at the end of each of its turns to end the spell."
+  },
+  {
+    "name": "Blink",
+    "page": 248,
+    "level": 3,
+    "school": "Transmutation",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "Self",
+    "duration": "1 min",
+    "attack": "none",
+    "description": "Roll 1d6 at the end of each of your turns; on 4-6 you slip into the Ethereal Plane until your next turn.",
+    "procedure": "No Concentration. While Ethereal you can't be touched by anything on this plane — and can't affect it. You return to a space within 10 ft of where you left."
+  },
+  {
+    "name": "Clairvoyance",
+    "page": 250,
+    "level": 3,
+    "school": "Divination",
+    "classes": [
+      "cleric",
+      "wizard"
+    ],
+    "time": "none",
+    "range": "1 mile",
+    "duration": "Concentration, 10 min",
+    "conc": true,
+    "attack": "none",
+    "description": "An invisible sensor lets you see or hear a familiar or obvious location. Casting time 10 minutes.",
+    "procedure": "No roll. Bonus Action to switch between seeing and hearing. Needs a focus worth 100+ GP."
+  },
+  {
+    "name": "Counterspell",
+    "page": 258,
+    "level": 3,
+    "school": "Abjuration",
+    "classes": [
+      "wizard"
+    ],
+    "time": "reaction",
+    "range": "60 ft",
+    "duration": "Instantaneous",
+    "attack": "save",
+    "saveAbility": "con",
+    "saveHalf": false,
+    "description": "Reaction: the caster makes a CON save or the spell fails and its slot isn't spent.",
+    "procedure": "Reaction when you see a creature within 60 ft casting with V, S or M components. It makes a CON save vs. DC {DC}; on a fail the spell dissipates and its action is wasted — but the slot isn't expended."
+  },
+  {
+    "name": "Create Food and Water",
+    "page": 258,
+    "level": 3,
+    "school": "Conjuration",
+    "classes": [
+      "cleric",
+      "paladin"
+    ],
+    "time": "action",
+    "range": "30 ft",
+    "duration": "Instantaneous",
+    "attack": "none",
+    "description": "45 lb of food and 30 gallons of fresh water.",
+    "procedure": "No roll. The food spoils after 24 hours if uneaten."
+  },
+  {
+    "name": "Crusader's Mantle",
+    "page": 259,
+    "level": 3,
+    "school": "Evocation",
+    "classes": [
+      "paladin"
+    ],
+    "time": "action",
+    "range": "Self (30-ft Emanation)",
+    "duration": "Concentration, 1 min",
+    "conc": true,
+    "attack": "none",
+    "description": "You and your allies in a 30-ft aura deal an extra 1d4 Radiant on weapon and Unarmed Strike hits.",
+    "procedure": "No roll. Everyone in the aura adds 1d4 Radiant to each weapon hit — worth adding as an Option on the party's attacks."
+  },
+  {
+    "name": "Daylight",
+    "page": 260,
+    "level": 3,
+    "school": "Evocation",
+    "classes": [
+      "cleric",
+      "paladin"
+    ],
+    "time": "action",
+    "range": "60 ft",
+    "duration": "1 hour",
+    "attack": "none",
+    "description": "A 60-ft-radius Sphere of sunlight, Dim Light 60 ft beyond.",
+    "procedure": "No roll. Cast on an object instead for a 60-ft Emanation you can cover up to block."
+  },
+  {
+    "name": "Dispel Magic",
+    "page": 264,
+    "level": 3,
+    "school": "Abjuration",
+    "classes": [
+      "cleric",
+      "paladin",
+      "wizard"
+    ],
+    "time": "action",
+    "range": "120 ft",
+    "duration": "Instantaneous",
+    "attack": "none",
+    "description": "End spells of level 3 or lower automatically; higher ones need an ability check.",
+    "procedure": "For each ongoing spell of level 4+, make an ability check with your spellcasting ability ({MOD} + {PB} if proficient) vs. DC 10 + that spell's level. Upcasting ends spells up to the slot's level automatically."
+  },
+  {
+    "name": "Elemental Weapon",
+    "page": 268,
+    "level": 3,
+    "school": "Transmutation",
+    "classes": [
+      "paladin"
+    ],
+    "time": "action",
+    "range": "Touch",
+    "duration": "Concentration, 1 hour",
+    "conc": true,
+    "attack": "none",
+    "description": "A nonmagical weapon gains +1 to attack and an extra 1d4 of a chosen type. +2/2d4 with a level 5-6 slot, +3/3d4 with level 7+.",
+    "procedure": "Choose Acid, Cold, Fire, Lightning or Thunder. Add the bonus and the extra dice to that weapon's action."
+  },
+  {
+    "name": "Fear",
+    "page": 271,
+    "level": 3,
+    "school": "Illusion",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "Self (30-ft Cone)",
+    "duration": "Concentration, 1 min",
+    "conc": true,
+    "attack": "save",
+    "saveAbility": "wis",
+    "saveHalf": false,
+    "description": "30-ft Cone: WIS save or drop what you're holding and be Frightened.",
+    "procedure": "WIS save vs. DC {DC}. A Frightened creature must Dash away from you each turn; it repeats the save when it ends its turn without line of sight to you."
+  },
+  {
+    "name": "Feign Death",
+    "page": 271,
+    "level": 3,
+    "school": "Necromancy",
+    "classes": [
+      "cleric",
+      "wizard"
+    ],
+    "time": "action",
+    "range": "Touch",
+    "duration": "1 hour",
+    "ritual": true,
+    "attack": "none",
+    "description": "A willing creature appears dead: Blinded, Incapacitated, Speed 0, Resistance to all damage except Psychic.",
+    "procedure": "No roll. Action or Ritual."
+  },
+  {
+    "name": "Fireball",
+    "page": 274,
+    "level": 3,
+    "school": "Evocation",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "150 ft",
+    "duration": "Instantaneous",
+    "attack": "save",
+    "saveAbility": "dex",
+    "saveHalf": true,
+    "damage": [
+      {
+        "expr": "8d6",
+        "type": "fire"
+      }
+    ],
+    "upcast": {
+      "mode": "dice",
+      "expr": "1d6",
+      "type": "fire"
+    },
+    "description": "20-ft-radius Sphere: DEX save, 8d6 Fire, half on a success. +1d6 per slot level above 3.",
+    "procedure": "Everyone in the 20-ft Sphere makes a DEX save vs. DC {DC}. Fail = full damage, success = half. Unattended flammable objects catch fire."
+  },
+  {
+    "name": "Fly",
+    "page": 276,
+    "level": 3,
+    "school": "Transmutation",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "Touch",
+    "duration": "Concentration, 10 min",
+    "conc": true,
+    "attack": "none",
+    "count": 1,
+    "countLabel": "creatures",
+    "upcast": {
+      "mode": "count"
+    },
+    "description": "A willing creature gains a Fly Speed of 60 ft and can hover.",
+    "procedure": "No roll. When the spell ends the target falls, unless it can stop the fall."
+  },
+  {
+    "name": "Gaseous Form",
+    "page": 277,
+    "level": 3,
+    "school": "Transmutation",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "Touch",
+    "duration": "Concentration, 1 hour",
+    "conc": true,
+    "attack": "none",
+    "description": "A willing creature becomes a misty cloud: Fly Speed 10 ft, hovering, squeezes through gaps, Resistance to nonmagical B/P/S.",
+    "procedure": "No roll. It can't attack, cast spells, speak or manipulate objects while in this form."
+  },
+  {
+    "name": "Glyph of Warding",
+    "page": 279,
+    "level": 3,
+    "school": "Abjuration",
+    "classes": [
+      "cleric",
+      "wizard"
+    ],
+    "time": "none",
+    "range": "Touch",
+    "duration": "Until dispelled or triggered",
+    "attack": "save",
+    "saveAbility": "dex",
+    "saveHalf": true,
+    "damage": [
+      {
+        "expr": "5d8",
+        "type": "acid"
+      }
+    ],
+    "description": "A trap glyph: Explosive Runes (5d8 of a chosen type in a 20-ft Sphere) or a stored spell. Casting time 1 hour, 200+ GP of diamond dust.",
+    "procedure": "Explosive Runes: everyone in the 20-ft Sphere makes a DEX save vs. DC {DC} — choose Acid, Cold, Fire, Lightning or Thunder. +1d8 per slot level above 3. Spell Glyph instead stores a spell of the slot's level or lower."
+  },
+  {
+    "name": "Hypnotic Pattern",
+    "page": 287,
+    "level": 3,
+    "school": "Illusion",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "120 ft",
+    "duration": "Concentration, 1 min",
+    "conc": true,
+    "attack": "save",
+    "saveAbility": "wis",
+    "saveHalf": false,
+    "description": "30-ft Cube: WIS save or Charmed, Incapacitated and Speed 0.",
+    "procedure": "Every creature in the Cube that can see the pattern makes a WIS save vs. DC {DC}. Any damage, or an ally spending an action to shake it, ends it for that creature."
+  },
+  {
+    "name": "Leomund's Tiny Hut",
+    "page": 291,
+    "level": 3,
+    "school": "Evocation",
+    "classes": [
+      "wizard"
+    ],
+    "time": "none",
+    "range": "Self (10-ft Emanation)",
+    "duration": "8 hours",
+    "ritual": true,
+    "attack": "none",
+    "description": "A 10-ft dome only those inside at casting can pass; blocks spells of level 3 or lower. 1 minute or Ritual.",
+    "procedure": "No roll. It must fully enclose everyone in its area when cast, or the spell fails."
+  },
+  {
+    "name": "Lightning Bolt",
+    "page": 292,
+    "level": 3,
+    "school": "Evocation",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "Self (100-ft Line)",
+    "duration": "Instantaneous",
+    "attack": "save",
+    "saveAbility": "dex",
+    "saveHalf": true,
+    "damage": [
+      {
+        "expr": "8d6",
+        "type": "lightning"
+      }
+    ],
+    "upcast": {
+      "mode": "dice",
+      "expr": "1d6",
+      "type": "lightning"
+    },
+    "description": "100-ft × 5-ft Line: DEX save, 8d6 Lightning, half on a success. +1d6 per slot level above 3.",
+    "procedure": "Everyone in the Line makes a DEX save vs. DC {DC}. Fail = full damage, success = half."
+  },
+  {
+    "name": "Magic Circle",
+    "page": 293,
+    "level": 3,
+    "school": "Abjuration",
+    "classes": [
+      "cleric",
+      "paladin",
+      "wizard"
+    ],
+    "time": "none",
+    "range": "10 ft",
+    "duration": "1 hour",
+    "attack": "none",
+    "description": "A 10-ft-radius, 20-ft-tall Cylinder that Celestials, Elementals, Fey, Fiends or Undead can't cross. Casting time 1 minute, 100+ GP of silver.",
+    "procedure": "No roll. It can be inverted to trap such creatures inside instead. Upcast: +1 hour per slot level above 3."
+  },
+  {
+    "name": "Major Image",
+    "page": 295,
+    "level": 3,
+    "school": "Illusion",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "120 ft",
+    "duration": "Concentration, 10 min",
+    "conc": true,
+    "attack": "none",
+    "description": "A 20-ft-Cube illusion with sound, smell and temperature — but it can't deal damage.",
+    "procedure": "No roll to cast. A creature that Studies it makes an Investigation check vs. DC {DC} to see through it. Magic action to move it."
+  },
+  {
+    "name": "Mass Healing Word",
+    "page": 296,
+    "level": 3,
+    "school": "Abjuration",
+    "classes": [
+      "cleric"
+    ],
+    "time": "bonus",
+    "range": "60 ft",
+    "duration": "Instantaneous",
+    "attack": "none",
+    "damage": [
+      {
+        "expr": "2d4+MOD",
+        "type": "healing"
+      }
+    ],
+    "count": 6,
+    "countLabel": "creatures",
+    "upcast": {
+      "mode": "dice",
+      "expr": "1d4",
+      "type": "healing"
+    },
+    "description": "Bonus Action: up to six creatures each regain 2d4 + your spellcasting modifier. +1d4 per slot level above 3.",
+    "procedure": "No roll. Roll the healing once and apply it to each of the six targets."
+  },
+  {
+    "name": "Meld into Stone",
+    "page": 296,
+    "level": 3,
+    "school": "Transmutation",
+    "classes": [
+      "cleric"
+    ],
+    "time": "action",
+    "range": "Touch",
+    "duration": "8 hours",
+    "ritual": true,
+    "attack": "none",
+    "description": "Merge into stone with your equipment, undetectable by nonmagical senses.",
+    "procedure": "No roll. Action or Ritual. You can't see out, and Perception checks to hear have Disadvantage."
+  },
+  {
+    "name": "Nondetection",
+    "page": 302,
+    "level": 3,
+    "school": "Abjuration",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "Touch",
+    "duration": "8 hours",
+    "attack": "none",
+    "description": "Hide a creature, place or object (up to 10 ft) from Divination spells and scrying sensors.",
+    "procedure": "No roll. Consumes 25+ GP of diamond dust."
+  },
+  {
+    "name": "Phantom Steed",
+    "page": 304,
+    "level": 3,
+    "school": "Illusion",
+    "classes": [
+      "wizard"
+    ],
+    "time": "none",
+    "range": "30 ft",
+    "duration": "1 hour",
+    "ritual": true,
+    "attack": "none",
+    "description": "A quasi-real horse with Speed 100 ft, 13 miles per hour. 1 minute or Ritual.",
+    "procedure": "No roll. Uses the Riding Horse stat block with the higher Speed; its tack vanishes 10 ft away from it."
+  },
+  {
+    "name": "Protection from Energy",
+    "page": 309,
+    "level": 3,
+    "school": "Abjuration",
+    "classes": [
+      "cleric",
+      "wizard"
+    ],
+    "time": "action",
+    "range": "Touch",
+    "duration": "Concentration, 1 hour",
+    "conc": true,
+    "attack": "none",
+    "description": "Resistance to one of Acid, Cold, Fire, Lightning or Thunder.",
+    "procedure": "No roll — choose the damage type when you cast it."
+  },
+  {
+    "name": "Remove Curse",
+    "page": 312,
+    "level": 3,
+    "school": "Abjuration",
+    "classes": [
+      "cleric",
+      "paladin",
+      "wizard"
+    ],
+    "time": "action",
+    "range": "Touch",
+    "duration": "Instantaneous",
+    "attack": "none",
+    "description": "End all curses on one creature or object.",
+    "procedure": "No roll. A cursed magic item keeps its curse, but Attunement breaks so it can be discarded."
+  },
+  {
+    "name": "Revivify",
+    "page": 312,
+    "level": 3,
+    "school": "Necromancy",
+    "classes": [
+      "cleric",
+      "paladin"
+    ],
+    "time": "action",
+    "range": "Touch",
+    "duration": "Instantaneous",
+    "attack": "none",
+    "description": "A creature dead for less than a minute returns with 1 Hit Point. Consumes a 300+ GP diamond.",
+    "procedure": "No roll. It can't revive death from old age or restore missing body parts."
+  },
+  {
+    "name": "Sending",
+    "page": 314,
+    "level": 3,
+    "school": "Divination",
+    "classes": [
+      "cleric",
+      "wizard"
+    ],
+    "time": "action",
+    "range": "Unlimited",
+    "duration": "Instantaneous",
+    "attack": "none",
+    "description": "A 25-word message to a creature you've met, anywhere; it can reply at once.",
+    "procedure": "No roll. Across planes there's a 5 percent chance it doesn't arrive — you know either way."
+  },
+  {
+    "name": "Sleet Storm",
+    "page": 317,
+    "level": 3,
+    "school": "Conjuration",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "150 ft",
+    "duration": "Concentration, 1 min",
+    "conc": true,
+    "attack": "save",
+    "saveAbility": "dex",
+    "saveHalf": false,
+    "description": "A 20-ft-radius, 40-ft-tall Cylinder: Heavily Obscured, Difficult Terrain, DEX save or Prone and lose Concentration.",
+    "procedure": "A creature entering the Cylinder or starting its turn there makes a DEX save vs. DC {DC}. No damage."
+  },
+  {
+    "name": "Slow",
+    "page": 318,
+    "level": 3,
+    "school": "Transmutation",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "120 ft",
+    "duration": "Concentration, 1 min",
+    "conc": true,
+    "attack": "save",
+    "saveAbility": "wis",
+    "saveHalf": false,
+    "count": 6,
+    "countLabel": "creatures",
+    "description": "Up to six creatures in a 40-ft Cube: WIS save or halved Speed, −2 AC and DEX saves, no Reactions, one action or Bonus Action per turn.",
+    "procedure": "Each target makes a WIS save vs. DC {DC}, repeated at the end of each of its turns. An affected creature attacks only once with the Attack action, and a Somatic spell it casts fails 25 percent of the time."
+  },
+  {
+    "name": "Speak with Dead",
+    "page": 318,
+    "level": 3,
+    "school": "Necromancy",
+    "classes": [
+      "cleric",
+      "wizard"
+    ],
+    "time": "action",
+    "range": "10 ft",
+    "duration": "10 min",
+    "attack": "none",
+    "description": "Ask a corpse five questions; it answers with what it knew in life.",
+    "procedure": "No roll. The corpse needs a mouth, can't have been Undead, and can't have been targeted by this spell in the last 10 days."
+  },
+  {
+    "name": "Spirit Guardians",
+    "page": 319,
+    "level": 3,
+    "school": "Conjuration",
+    "classes": [
+      "cleric"
+    ],
+    "time": "action",
+    "range": "Self (15-ft Emanation)",
+    "duration": "Concentration, 10 min",
+    "conc": true,
+    "attack": "save",
+    "saveAbility": "wis",
+    "saveHalf": true,
+    "damage": [
+      {
+        "expr": "3d8",
+        "type": "radiant"
+      }
+    ],
+    "upcast": {
+      "mode": "dice",
+      "expr": "1d8",
+      "type": "radiant"
+    },
+    "description": "A 15-ft aura halves enemy Speed: WIS save, 3d8 Radiant (or Necrotic if you're evil), half on a success. +1d8 per slot level above 3.",
+    "procedure": "Name the creatures it won't affect when you cast it. Everyone else saves when the aura reaches them, when they enter it, or when they end a turn in it — once per turn each."
+  },
+  {
+    "name": "Stinking Cloud",
+    "page": 321,
+    "level": 3,
+    "school": "Conjuration",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "90 ft",
+    "duration": "Concentration, 1 min",
+    "conc": true,
+    "attack": "save",
+    "saveAbility": "con",
+    "saveHalf": false,
+    "description": "A 20-ft-radius Sphere, Heavily Obscured: CON save or Poisoned and unable to take an action or Bonus Action that turn.",
+    "procedure": "A creature that starts its turn in the Sphere makes a CON save vs. DC {DC}. Strong wind disperses the cloud."
+  },
+  {
+    "name": "Summon Fey",
+    "page": 326,
+    "level": 3,
+    "school": "Conjuration",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "90 ft",
+    "duration": "Concentration, 1 hour",
+    "conc": true,
+    "attack": "none",
+    "description": "A Fey Spirit ally (Fuming, Mirthful or Tricksy) that acts on your turn. Needs a 300+ GP gilded flower.",
+    "procedure": "No roll. It uses the Fey Spirit stat block and obeys your commands; it acts right after your turn."
+  },
+  {
+    "name": "Summon Undead",
+    "page": 328,
+    "level": 3,
+    "school": "Necromancy",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "90 ft",
+    "duration": "Concentration, 1 hour",
+    "conc": true,
+    "attack": "none",
+    "description": "An Undead Spirit ally (Ghostly, Putrid or Skeletal). Needs a 300+ GP gilded skull.",
+    "procedure": "No roll. It uses the Undead Spirit stat block and obeys your commands."
+  },
+  {
+    "name": "Tongues",
+    "page": 334,
+    "level": 3,
+    "school": "Divination",
+    "classes": [
+      "cleric",
+      "wizard"
+    ],
+    "time": "action",
+    "range": "Touch",
+    "duration": "1 hour",
+    "attack": "none",
+    "description": "Understand any spoken or signed language, and be understood by anyone who knows a language.",
+    "procedure": "No roll."
+  },
+  {
+    "name": "Vampiric Touch",
+    "page": 337,
+    "level": 3,
+    "school": "Necromancy",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "Self",
+    "duration": "Concentration, 1 min",
+    "conc": true,
+    "attack": "attack",
+    "damage": [
+      {
+        "expr": "3d6",
+        "type": "necrotic"
+      }
+    ],
+    "upcast": {
+      "mode": "dice",
+      "expr": "1d6",
+      "type": "necrotic"
+    },
+    "description": "Melee spell attack, 3d6 Necrotic, and you heal half the damage dealt. Repeatable each turn as a Magic action.",
+    "procedure": "Make a melee spell attack. On a hit, apply the damage and regain half of it (round down). On later turns, a Magic action attacks again."
+  },
+  {
+    "name": "Water Breathing",
+    "page": 340,
+    "level": 3,
+    "school": "Transmutation",
+    "classes": [
+      "wizard"
+    ],
+    "time": "action",
+    "range": "30 ft",
+    "duration": "24 hours",
+    "ritual": true,
+    "attack": "none",
+    "count": 10,
+    "countLabel": "creatures",
+    "description": "Up to ten creatures can breathe underwater for 24 hours.",
+    "procedure": "No roll. Action or Ritual. They keep their normal breathing too."
+  },
+  {
+    "name": "Water Walk",
+    "page": 340,
+    "level": 3,
+    "school": "Transmutation",
+    "classes": [
+      "cleric"
+    ],
+    "time": "action",
+    "range": "30 ft",
+    "duration": "1 hour",
+    "ritual": true,
+    "attack": "none",
+    "count": 10,
+    "countLabel": "creatures",
+    "description": "Up to ten creatures can walk on any liquid surface.",
+    "procedure": "No roll. Action or Ritual. A Bonus Action is needed to submerge or surface."
+  }
+]

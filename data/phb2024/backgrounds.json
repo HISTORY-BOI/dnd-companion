@@ -1,0 +1,621 @@
+[
+  {
+    "name": "Acolyte",
+    "page": 178,
+    "abilities": [
+      "int",
+      "wis",
+      "cha"
+    ],
+    "feat": "Magic Initiate",
+    "featNote": "Cleric list",
+    "skills": [
+      "Insight",
+      "Religion"
+    ],
+    "tool": "Calligrapher's Supplies",
+    "equipment": [
+      [
+        "Calligrapher's Supplies",
+        1
+      ],
+      [
+        "Book (prayers)",
+        1
+      ],
+      [
+        "Holy Symbol",
+        1
+      ],
+      [
+        "Parchment",
+        10
+      ],
+      [
+        "Robe",
+        1
+      ]
+    ],
+    "gp": 8
+  },
+  {
+    "name": "Artisan",
+    "page": 178,
+    "abilities": [
+      "str",
+      "dex",
+      "int"
+    ],
+    "feat": "Crafter",
+    "skills": [
+      "Investigation",
+      "Persuasion"
+    ],
+    "tool": "Artisan's Tools (choose one)",
+    "equipment": [
+      [
+        "Artisan's Tools",
+        1
+      ],
+      [
+        "Pouch",
+        2
+      ],
+      [
+        "Traveler's Clothes",
+        1
+      ]
+    ],
+    "gp": 32
+  },
+  {
+    "name": "Charlatan",
+    "page": 179,
+    "abilities": [
+      "dex",
+      "con",
+      "cha"
+    ],
+    "feat": "Skilled",
+    "skills": [
+      "Deception",
+      "Sleight of Hand"
+    ],
+    "tool": "Forgery Kit",
+    "equipment": [
+      [
+        "Forgery Kit",
+        1
+      ],
+      [
+        "Costume",
+        1
+      ],
+      [
+        "Fine Clothes",
+        1
+      ]
+    ],
+    "gp": 15
+  },
+  {
+    "name": "Criminal",
+    "page": 179,
+    "abilities": [
+      "dex",
+      "con",
+      "int"
+    ],
+    "feat": "Alert",
+    "skills": [
+      "Sleight of Hand",
+      "Stealth"
+    ],
+    "tool": "Thieves' Tools",
+    "equipment": [
+      [
+        "Dagger",
+        2
+      ],
+      [
+        "Thieves' Tools",
+        1
+      ],
+      [
+        "Crowbar",
+        1
+      ],
+      [
+        "Pouch",
+        2
+      ],
+      [
+        "Traveler's Clothes",
+        1
+      ]
+    ],
+    "gp": 16
+  },
+  {
+    "name": "Entertainer",
+    "page": 180,
+    "abilities": [
+      "str",
+      "dex",
+      "cha"
+    ],
+    "feat": "Musician",
+    "skills": [
+      "Acrobatics",
+      "Performance"
+    ],
+    "tool": "Musical Instrument (choose one)",
+    "equipment": [
+      [
+        "Musical Instrument",
+        1
+      ],
+      [
+        "Costume",
+        2
+      ],
+      [
+        "Mirror",
+        1
+      ],
+      [
+        "Perfume",
+        1
+      ],
+      [
+        "Traveler's Clothes",
+        1
+      ]
+    ],
+    "gp": 11
+  },
+  {
+    "name": "Farmer",
+    "page": 180,
+    "abilities": [
+      "str",
+      "con",
+      "wis"
+    ],
+    "feat": "Tough",
+    "skills": [
+      "Animal Handling",
+      "Nature"
+    ],
+    "tool": "Carpenter's Tools",
+    "equipment": [
+      [
+        "Sickle",
+        1
+      ],
+      [
+        "Carpenter's Tools",
+        1
+      ],
+      [
+        "Healer's Kit",
+        1
+      ],
+      [
+        "Iron Pot",
+        1
+      ],
+      [
+        "Shovel",
+        1
+      ],
+      [
+        "Traveler's Clothes",
+        1
+      ]
+    ],
+    "gp": 30
+  },
+  {
+    "name": "Guard",
+    "page": 181,
+    "abilities": [
+      "str",
+      "int",
+      "wis"
+    ],
+    "feat": "Alert",
+    "skills": [
+      "Athletics",
+      "Perception"
+    ],
+    "tool": "Gaming Set (choose one)",
+    "equipment": [
+      [
+        "Spear",
+        1
+      ],
+      [
+        "Light Crossbow",
+        1
+      ],
+      [
+        "Bolts",
+        20
+      ],
+      [
+        "Gaming Set",
+        1
+      ],
+      [
+        "Hooded Lantern",
+        1
+      ],
+      [
+        "Manacles",
+        1
+      ],
+      [
+        "Quiver",
+        1
+      ],
+      [
+        "Traveler's Clothes",
+        1
+      ]
+    ],
+    "gp": 12
+  },
+  {
+    "name": "Guide",
+    "page": 181,
+    "abilities": [
+      "dex",
+      "con",
+      "wis"
+    ],
+    "feat": "Magic Initiate",
+    "featNote": "Druid list",
+    "skills": [
+      "Stealth",
+      "Survival"
+    ],
+    "tool": "Cartographer's Tools",
+    "equipment": [
+      [
+        "Shortbow",
+        1
+      ],
+      [
+        "Arrows",
+        20
+      ],
+      [
+        "Cartographer's Tools",
+        1
+      ],
+      [
+        "Bedroll",
+        1
+      ],
+      [
+        "Quiver",
+        1
+      ],
+      [
+        "Tent",
+        1
+      ],
+      [
+        "Traveler's Clothes",
+        1
+      ]
+    ],
+    "gp": 3
+  },
+  {
+    "name": "Hermit",
+    "page": 182,
+    "abilities": [
+      "con",
+      "wis",
+      "cha"
+    ],
+    "feat": "Healer",
+    "skills": [
+      "Medicine",
+      "Religion"
+    ],
+    "tool": "Herbalism Kit",
+    "equipment": [
+      [
+        "Quarterstaff",
+        1
+      ],
+      [
+        "Herbalism Kit",
+        1
+      ],
+      [
+        "Bedroll",
+        1
+      ],
+      [
+        "Book (philosophy)",
+        1
+      ],
+      [
+        "Lamp",
+        1
+      ],
+      [
+        "Oil (flask)",
+        3
+      ],
+      [
+        "Traveler's Clothes",
+        1
+      ]
+    ],
+    "gp": 16
+  },
+  {
+    "name": "Merchant",
+    "page": 182,
+    "abilities": [
+      "con",
+      "int",
+      "cha"
+    ],
+    "feat": "Lucky",
+    "skills": [
+      "Animal Handling",
+      "Persuasion"
+    ],
+    "tool": "Navigator's Tools",
+    "equipment": [
+      [
+        "Navigator's Tools",
+        1
+      ],
+      [
+        "Pouch",
+        2
+      ],
+      [
+        "Traveler's Clothes",
+        1
+      ]
+    ],
+    "gp": 22
+  },
+  {
+    "name": "Noble",
+    "page": 183,
+    "abilities": [
+      "str",
+      "int",
+      "cha"
+    ],
+    "feat": "Skilled",
+    "skills": [
+      "History",
+      "Persuasion"
+    ],
+    "tool": "Gaming Set (choose one)",
+    "equipment": [
+      [
+        "Gaming Set",
+        1
+      ],
+      [
+        "Fine Clothes",
+        1
+      ],
+      [
+        "Perfume",
+        1
+      ]
+    ],
+    "gp": 29
+  },
+  {
+    "name": "Sage",
+    "page": 183,
+    "abilities": [
+      "con",
+      "int",
+      "wis"
+    ],
+    "feat": "Magic Initiate",
+    "featNote": "Wizard list",
+    "skills": [
+      "Arcana",
+      "History"
+    ],
+    "tool": "Calligrapher's Supplies",
+    "equipment": [
+      [
+        "Quarterstaff",
+        1
+      ],
+      [
+        "Calligrapher's Supplies",
+        1
+      ],
+      [
+        "Book (history)",
+        1
+      ],
+      [
+        "Parchment",
+        8
+      ],
+      [
+        "Robe",
+        1
+      ]
+    ],
+    "gp": 8
+  },
+  {
+    "name": "Sailor",
+    "page": 184,
+    "abilities": [
+      "str",
+      "dex",
+      "wis"
+    ],
+    "feat": "Tavern Brawler",
+    "skills": [
+      "Acrobatics",
+      "Perception"
+    ],
+    "tool": "Navigator's Tools",
+    "equipment": [
+      [
+        "Dagger",
+        1
+      ],
+      [
+        "Navigator's Tools",
+        1
+      ],
+      [
+        "Rope",
+        1
+      ],
+      [
+        "Traveler's Clothes",
+        1
+      ]
+    ],
+    "gp": 20
+  },
+  {
+    "name": "Scribe",
+    "page": 184,
+    "abilities": [
+      "dex",
+      "int",
+      "wis"
+    ],
+    "feat": "Skilled",
+    "skills": [
+      "Investigation",
+      "Perception"
+    ],
+    "tool": "Calligrapher's Supplies",
+    "equipment": [
+      [
+        "Calligrapher's Supplies",
+        1
+      ],
+      [
+        "Fine Clothes",
+        1
+      ],
+      [
+        "Lamp",
+        1
+      ],
+      [
+        "Oil (flask)",
+        3
+      ],
+      [
+        "Parchment",
+        12
+      ]
+    ],
+    "gp": 23
+  },
+  {
+    "name": "Soldier",
+    "page": 185,
+    "abilities": [
+      "str",
+      "dex",
+      "con"
+    ],
+    "feat": "Savage Attacker",
+    "skills": [
+      "Athletics",
+      "Intimidation"
+    ],
+    "tool": "Gaming Set (choose one)",
+    "equipment": [
+      [
+        "Spear",
+        1
+      ],
+      [
+        "Shortbow",
+        1
+      ],
+      [
+        "Arrows",
+        20
+      ],
+      [
+        "Gaming Set",
+        1
+      ],
+      [
+        "Healer's Kit",
+        1
+      ],
+      [
+        "Quiver",
+        1
+      ],
+      [
+        "Traveler's Clothes",
+        1
+      ]
+    ],
+    "gp": 14
+  },
+  {
+    "name": "Wayfarer",
+    "page": 185,
+    "abilities": [
+      "dex",
+      "wis",
+      "cha"
+    ],
+    "feat": "Lucky",
+    "skills": [
+      "Insight",
+      "Stealth"
+    ],
+    "tool": "Thieves' Tools",
+    "equipment": [
+      [
+        "Dagger",
+        2
+      ],
+      [
+        "Thieves' Tools",
+        1
+      ],
+      [
+        "Gaming Set",
+        1
+      ],
+      [
+        "Bedroll",
+        1
+      ],
+      [
+        "Pouch",
+        2
+      ],
+      [
+        "Traveler's Clothes",
+        1
+      ]
+    ],
+    "gp": 16
+  }
+]

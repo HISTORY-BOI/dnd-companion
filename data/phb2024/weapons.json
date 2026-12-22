@@ -1,0 +1,565 @@
+[
+  {
+    "name": "Club",
+    "page": 215,
+    "dmg": "1d4+MOD",
+    "type": "bludgeoning",
+    "props": "Light",
+    "mastery": "Slow",
+    "cat": "Simple Melee",
+    "tags": [
+      "weapon",
+      "melee",
+      "light"
+    ]
+  },
+  {
+    "name": "Dagger",
+    "page": 215,
+    "dmg": "1d4+MOD",
+    "type": "piercing",
+    "props": "Finesse, Light, Thrown (20/60)",
+    "mastery": "Nick",
+    "cat": "Simple Melee",
+    "tags": [
+      "weapon",
+      "melee",
+      "finesse",
+      "light",
+      "thrown"
+    ]
+  },
+  {
+    "name": "Greatclub",
+    "page": 215,
+    "dmg": "1d8+MOD",
+    "type": "bludgeoning",
+    "props": "Two-Handed",
+    "mastery": "Push",
+    "cat": "Simple Melee",
+    "tags": [
+      "weapon",
+      "melee",
+      "two-handed"
+    ]
+  },
+  {
+    "name": "Handaxe",
+    "page": 215,
+    "dmg": "1d6+MOD",
+    "type": "slashing",
+    "props": "Light, Thrown (20/60)",
+    "mastery": "Vex",
+    "cat": "Simple Melee",
+    "tags": [
+      "weapon",
+      "melee",
+      "light",
+      "thrown"
+    ]
+  },
+  {
+    "name": "Javelin",
+    "page": 215,
+    "dmg": "1d6+MOD",
+    "type": "piercing",
+    "props": "Thrown (30/120)",
+    "mastery": "Slow",
+    "cat": "Simple Melee",
+    "tags": [
+      "weapon",
+      "melee",
+      "thrown"
+    ]
+  },
+  {
+    "name": "Light Hammer",
+    "page": 215,
+    "dmg": "1d4+MOD",
+    "type": "bludgeoning",
+    "props": "Light, Thrown (20/60)",
+    "mastery": "Nick",
+    "cat": "Simple Melee",
+    "tags": [
+      "weapon",
+      "melee",
+      "light",
+      "thrown"
+    ]
+  },
+  {
+    "name": "Mace",
+    "page": 215,
+    "dmg": "1d6+MOD",
+    "type": "bludgeoning",
+    "props": "—",
+    "mastery": "Sap",
+    "cat": "Simple Melee",
+    "tags": [
+      "weapon",
+      "melee"
+    ]
+  },
+  {
+    "name": "Quarterstaff",
+    "page": 215,
+    "dmg": "1d6+MOD",
+    "type": "bludgeoning",
+    "props": "Versatile (1d8)",
+    "mastery": "Topple",
+    "cat": "Simple Melee",
+    "tags": [
+      "weapon",
+      "melee",
+      "versatile"
+    ]
+  },
+  {
+    "name": "Sickle",
+    "page": 215,
+    "dmg": "1d4+MOD",
+    "type": "slashing",
+    "props": "Light",
+    "mastery": "Nick",
+    "cat": "Simple Melee",
+    "tags": [
+      "weapon",
+      "melee",
+      "light"
+    ]
+  },
+  {
+    "name": "Spear",
+    "page": 215,
+    "dmg": "1d6+MOD",
+    "type": "piercing",
+    "props": "Thrown (20/60), Versatile (1d8)",
+    "mastery": "Sap",
+    "cat": "Simple Melee",
+    "tags": [
+      "weapon",
+      "melee",
+      "thrown",
+      "versatile"
+    ]
+  },
+  {
+    "name": "Dart",
+    "page": 215,
+    "dmg": "1d4+MOD",
+    "type": "piercing",
+    "props": "Finesse, Thrown (20/60)",
+    "mastery": "Vex",
+    "cat": "Simple Ranged",
+    "tags": [
+      "weapon",
+      "ranged",
+      "finesse",
+      "thrown"
+    ]
+  },
+  {
+    "name": "Light Crossbow",
+    "page": 215,
+    "dmg": "1d8+MOD",
+    "type": "piercing",
+    "props": "Ammunition (80/320), Loading, Two-Handed",
+    "mastery": "Slow",
+    "cat": "Simple Ranged",
+    "tags": [
+      "weapon",
+      "ranged",
+      "ammunition",
+      "loading",
+      "two-handed"
+    ]
+  },
+  {
+    "name": "Shortbow",
+    "page": 215,
+    "dmg": "1d6+MOD",
+    "type": "piercing",
+    "props": "Ammunition (80/320), Two-Handed",
+    "mastery": "Vex",
+    "cat": "Simple Ranged",
+    "tags": [
+      "weapon",
+      "ranged",
+      "ammunition",
+      "two-handed"
+    ]
+  },
+  {
+    "name": "Sling",
+    "page": 215,
+    "dmg": "1d4+MOD",
+    "type": "bludgeoning",
+    "props": "Ammunition (30/120)",
+    "mastery": "Slow",
+    "cat": "Simple Ranged",
+    "tags": [
+      "weapon",
+      "ranged",
+      "ammunition"
+    ]
+  },
+  {
+    "name": "Battleaxe",
+    "page": 215,
+    "dmg": "1d8+MOD",
+    "type": "slashing",
+    "props": "Versatile (1d10)",
+    "mastery": "Topple",
+    "cat": "Martial Melee",
+    "tags": [
+      "weapon",
+      "melee",
+      "versatile"
+    ]
+  },
+  {
+    "name": "Flail",
+    "page": 215,
+    "dmg": "1d8+MOD",
+    "type": "bludgeoning",
+    "props": "—",
+    "mastery": "Sap",
+    "cat": "Martial Melee",
+    "tags": [
+      "weapon",
+      "melee"
+    ]
+  },
+  {
+    "name": "Glaive",
+    "page": 215,
+    "dmg": "1d10+MOD",
+    "type": "slashing",
+    "props": "Heavy, Reach, Two-Handed",
+    "mastery": "Graze",
+    "cat": "Martial Melee",
+    "tags": [
+      "weapon",
+      "melee",
+      "heavy",
+      "reach",
+      "two-handed"
+    ]
+  },
+  {
+    "name": "Greataxe",
+    "page": 215,
+    "dmg": "1d12+MOD",
+    "type": "slashing",
+    "props": "Heavy, Two-Handed",
+    "mastery": "Cleave",
+    "cat": "Martial Melee",
+    "tags": [
+      "weapon",
+      "melee",
+      "heavy",
+      "two-handed"
+    ]
+  },
+  {
+    "name": "Greatsword",
+    "page": 215,
+    "dmg": "2d6+MOD",
+    "type": "slashing",
+    "props": "Heavy, Two-Handed",
+    "mastery": "Graze",
+    "cat": "Martial Melee",
+    "tags": [
+      "weapon",
+      "melee",
+      "heavy",
+      "two-handed"
+    ]
+  },
+  {
+    "name": "Halberd",
+    "page": 215,
+    "dmg": "1d10+MOD",
+    "type": "slashing",
+    "props": "Heavy, Reach, Two-Handed",
+    "mastery": "Cleave",
+    "cat": "Martial Melee",
+    "tags": [
+      "weapon",
+      "melee",
+      "heavy",
+      "reach",
+      "two-handed"
+    ]
+  },
+  {
+    "name": "Lance",
+    "page": 215,
+    "dmg": "1d10+MOD",
+    "type": "piercing",
+    "props": "Heavy, Reach, Two-Handed (unless mounted)",
+    "mastery": "Topple",
+    "cat": "Martial Melee",
+    "tags": [
+      "weapon",
+      "melee",
+      "heavy",
+      "reach"
+    ]
+  },
+  {
+    "name": "Longsword",
+    "page": 215,
+    "dmg": "1d8+MOD",
+    "type": "slashing",
+    "props": "Versatile (1d10)",
+    "mastery": "Sap",
+    "cat": "Martial Melee",
+    "tags": [
+      "weapon",
+      "melee",
+      "versatile"
+    ]
+  },
+  {
+    "name": "Maul",
+    "page": 215,
+    "dmg": "2d6+MOD",
+    "type": "bludgeoning",
+    "props": "Heavy, Two-Handed",
+    "mastery": "Topple",
+    "cat": "Martial Melee",
+    "tags": [
+      "weapon",
+      "melee",
+      "heavy",
+      "two-handed"
+    ]
+  },
+  {
+    "name": "Morningstar",
+    "page": 215,
+    "dmg": "1d8+MOD",
+    "type": "piercing",
+    "props": "—",
+    "mastery": "Sap",
+    "cat": "Martial Melee",
+    "tags": [
+      "weapon",
+      "melee"
+    ]
+  },
+  {
+    "name": "Pike",
+    "page": 215,
+    "dmg": "1d10+MOD",
+    "type": "piercing",
+    "props": "Heavy, Reach, Two-Handed",
+    "mastery": "Push",
+    "cat": "Martial Melee",
+    "tags": [
+      "weapon",
+      "melee",
+      "heavy",
+      "reach",
+      "two-handed"
+    ]
+  },
+  {
+    "name": "Rapier",
+    "page": 215,
+    "dmg": "1d8+MOD",
+    "type": "piercing",
+    "props": "Finesse",
+    "mastery": "Vex",
+    "cat": "Martial Melee",
+    "tags": [
+      "weapon",
+      "melee",
+      "finesse"
+    ]
+  },
+  {
+    "name": "Scimitar",
+    "page": 215,
+    "dmg": "1d6+MOD",
+    "type": "slashing",
+    "props": "Finesse, Light",
+    "mastery": "Nick",
+    "cat": "Martial Melee",
+    "tags": [
+      "weapon",
+      "melee",
+      "finesse",
+      "light"
+    ]
+  },
+  {
+    "name": "Shortsword",
+    "page": 215,
+    "dmg": "1d6+MOD",
+    "type": "piercing",
+    "props": "Finesse, Light",
+    "mastery": "Vex",
+    "cat": "Martial Melee",
+    "tags": [
+      "weapon",
+      "melee",
+      "finesse",
+      "light"
+    ]
+  },
+  {
+    "name": "Trident",
+    "page": 215,
+    "dmg": "1d8+MOD",
+    "type": "piercing",
+    "props": "Thrown (20/60), Versatile (1d10)",
+    "mastery": "Topple",
+    "cat": "Martial Melee",
+    "tags": [
+      "weapon",
+      "melee",
+      "thrown",
+      "versatile"
+    ]
+  },
+  {
+    "name": "Warhammer",
+    "page": 215,
+    "dmg": "1d8+MOD",
+    "type": "bludgeoning",
+    "props": "Versatile (1d10)",
+    "mastery": "Push",
+    "cat": "Martial Melee",
+    "tags": [
+      "weapon",
+      "melee",
+      "versatile"
+    ]
+  },
+  {
+    "name": "War Pick",
+    "page": 215,
+    "dmg": "1d8+MOD",
+    "type": "piercing",
+    "props": "Versatile (1d10)",
+    "mastery": "Sap",
+    "cat": "Martial Melee",
+    "tags": [
+      "weapon",
+      "melee",
+      "versatile"
+    ]
+  },
+  {
+    "name": "Whip",
+    "page": 215,
+    "dmg": "1d4+MOD",
+    "type": "slashing",
+    "props": "Finesse, Reach",
+    "mastery": "Slow",
+    "cat": "Martial Melee",
+    "tags": [
+      "weapon",
+      "melee",
+      "finesse",
+      "reach"
+    ]
+  },
+  {
+    "name": "Blowgun",
+    "page": 215,
+    "dmg": "1",
+    "type": "piercing",
+    "props": "Ammunition (25/100), Loading",
+    "mastery": "Vex",
+    "cat": "Martial Ranged",
+    "tags": [
+      "weapon",
+      "ranged",
+      "ammunition",
+      "loading"
+    ]
+  },
+  {
+    "name": "Hand Crossbow",
+    "page": 215,
+    "dmg": "1d6+MOD",
+    "type": "piercing",
+    "props": "Ammunition (30/120), Light, Loading",
+    "mastery": "Vex",
+    "cat": "Martial Ranged",
+    "tags": [
+      "weapon",
+      "ranged",
+      "ammunition",
+      "light",
+      "loading"
+    ]
+  },
+  {
+    "name": "Heavy Crossbow",
+    "page": 215,
+    "dmg": "1d10+MOD",
+    "type": "piercing",
+    "props": "Ammunition (100/400), Heavy, Loading, Two-Handed",
+    "mastery": "Push",
+    "cat": "Martial Ranged",
+    "tags": [
+      "weapon",
+      "ranged",
+      "ammunition",
+      "heavy",
+      "loading",
+      "two-handed"
+    ]
+  },
+  {
+    "name": "Longbow",
+    "page": 215,
+    "dmg": "1d8+MOD",
+    "type": "piercing",
+    "props": "Ammunition (150/600), Heavy, Two-Handed",
+    "mastery": "Slow",
+    "cat": "Martial Ranged",
+    "tags": [
+      "weapon",
+      "ranged",
+      "ammunition",
+      "heavy",
+      "two-handed"
+    ]
+  },
+  {
+    "name": "Musket",
+    "page": 215,
+    "dmg": "1d12+MOD",
+    "type": "piercing",
+    "props": "Ammunition (40/120), Loading, Two-Handed",
+    "mastery": "Slow",
+    "cat": "Martial Ranged",
+    "tags": [
+      "weapon",
+      "ranged",
+      "ammunition",
+      "loading",
+      "two-handed"
+    ]
+  },
+  {
+    "name": "Pistol",
+    "page": 215,
+    "dmg": "1d10+MOD",
+    "type": "piercing",
+    "props": "Ammunition (30/90), Loading",
+    "mastery": "Vex",
+    "cat": "Martial Ranged",
+    "tags": [
+      "weapon",
+      "ranged",
+      "ammunition",
+      "loading"
+    ]
+  }
+]
