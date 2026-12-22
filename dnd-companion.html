@@ -3065,7 +3065,8 @@ function addClassFeatures(clsName, subclass, level, ch, onlyLevel) {
   let added = 0;
   for (const f of picked) {
     const label = `${f.name} (${f.level})`;
-    const has = x => x.name === label || x.name === f.name;
+    // Same feature under another suffix counts too: "Assassinate (first round)", "Lay On Hands (1)".
+    const has = x => x.name === label || x.name === f.name || x.name.replace(/\s*\([^)]*\)\s*$/, "") === f.name;
     // Spells a feature always prepares (Favored Enemy → Hunter's Mark).
     for (const name of f.grantsSpells || []) {
       if (ch.actions.some(a => a.name === name)) continue;
@@ -3133,7 +3134,8 @@ function addSpecies(name) {
   const sp = SPECIES_LIBRARY.find(x => x.name === name);
   if (!sp) return;
   const ch = currentChar();
-  ch.speed = sp.speed;
+  // Never lower a Speed set by hand: e.g. a Wood Elf's Elven Lineage gives 35 ft, the base Elf 30.
+  ch.speed = Math.max(ch.speed || 0, sp.speed);
   for (const t of sp.traits) {
     const label = `${t.name} (${sp.name})`;
     if (ch.actions.some(a => a.name === label) || ch.options.some(o => o.name === label)) continue; // already there

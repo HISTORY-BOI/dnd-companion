@@ -274,6 +274,16 @@ setTimeout(() => {
     w.Math.random = realRandom;
     G("doLongRest()");
 
+    // ---- coherency fixes found on a real export (Finarfin) ----
+    w.menuAction("new");
+    G(`(() => { const ch = currentChar(); ch.classes = [{ cls: "Rogue", subclass: "Assassin", level: 5 }]; ch.speed = 35;
+      ch.options.push(makeOption({ name: "Assassinate (first round)" })); addClassFeatures("Rogue", "Assassin", 5, ch); addSpecies("Elf"); })()`);
+    check("add class features skips a feature already there under another suffix", G(`currentChar().options.filter(o => o.name.startsWith("Assassinate")).length`) === 1);
+    check("adding a species never lowers a hand-set Speed (Wood Elf 35)", G("currentChar().speed") === 35);
+    G(`addSpecies("Goliath")`);
+    check("…but raises a lower one (Goliath 35 stays 35, Human would not lower it)", G("currentChar().speed") === 35);
+    w.menuAction("delete");
+
     // ---- explicit sources (v7, roadmap #33) ----
     w.menuAction("new");
     G(`(() => { const ch = currentChar(); ch.classes = [{ cls: "Rogue", subclass: "Assassin", level: 5 }];
