@@ -101,7 +101,7 @@ Structural differences to the other tools rather than single features. Agreed or
   4. *Alignment* (p. 39) and 5. *Details* (p. 40) — HP at level 1 (max die + CON), AC from the
      chosen armor, Initiative, Passive Perception, spell slots / prepared spells, name, portrait.
   Builds on the libraries (`CLASS_LIBRARY`, `BACKGROUND_LIBRARY`, `SPECIES_LIBRARY`, `FEAT_LIBRARY`),
-  `levelUpPreview()` for levels above 1, and `docs/` for a plan before building.
+  `levelUpPreview()` for levels above 1. **Plan: `docs/plan-creation.md`** (draft, 5 phases).
 
 ## Sources
 

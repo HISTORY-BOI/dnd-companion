@@ -1,0 +1,113 @@
+# Plan: character creation dialog (#37)
+
+Status: draft for review · Roadmap: #37 · Rules: PHB 2024 chapter 2 (pp. 34–43), class "Core
+Traits" boxes in chapter 3, species and backgrounds in chapter 4.
+
+## Why
+
+Today a new character is a blank sheet plus four buttons (Add species traits, Apply background,
+Add class features, item quick-picks). Everything else — ability scores, skill choices,
+languages, HP, AC, starting equipment — is typed by hand, and nothing checks it against the
+rules. The Finarfin coherency check showed what slips through (missing proficiencies, a missing
+language, Alert's bonus off by one, no record of the background). A guided dialog that follows
+the book's five steps fills every field and checks each choice as it is made.
+
+## Goals / non-goals
+
+- **Goal:** create a rules-complete character in one flow, for level 1 and (phase 4) higher
+  starting levels; every number on the finished sheet traceable to a choice.
+- **Goal:** the builder is a pure function `buildCharacter(draft) → character`, so it is testable
+  without the UI — and Finarfin can be rebuilt from his choices as a coherency test.
+- **Goal:** nothing is stored until **Create**; Cancel leaves no trace. "Blank character" stays
+  available for homebrew.
+- **Non-goal:** class *features* for the seven classes that aren't in `CLASS_LIBRARY` yet
+  (Barbarian, Bard, Druid, Fighter, Monk, Sorcerer, Warlock). Their core traits work; the
+  dialog says the features must be added by hand (roadmap #24).
+- **Non-goal:** DM-side tools (XP tracking, magic-item rolls). The "Starting Equipment at Higher
+  Levels" table (p. 43) is shown as guidance, not rolled.
+
+## The flow (one sheet, steps with Back / Next, progress at the top)
+
+| # | Step | Choices | Checked against |
+|---|---|---|---|
+| 0 | **Start** | name, starting level (1–20) | — |
+| 1 | **Class** (p. 34) | class; subclass if level ≥ 3; *N* skills from the class list; starting equipment A or B (gold) | exact skill count; skills from the list |
+| 2 | **Background** (p. 36) | background; equipment A or 50 GP; the Origin feat's own choice (e.g. Magic Initiate's spell list) | — |
+| 3 | **Species** (p. 37) | species; size where offered; lineage/ancestry (Elf, Gnome, Tiefling, Dragonborn, Goliath); Human: Skillful skill + Versatile Origin feat | one lineage |
+| 4 | **Languages** (p. 37) | Common + 2 Standard; class extras (Rogue: Thieves' Cant + 1 more) | count, no duplicates |
+| 5 | **Ability scores** (p. 38) | method: Standard Array (with the book's per-class suggestion), Point Cost (27 points), or 4d6 drop lowest (app dice, logged); then the background's +2/+1 or +1/+1/+1 | array used once; points ≤ 27, scores 8–15; bonus only on the background's three abilities; max 20 |
+| 6 | **Higher levels** (phase 4) | per level from 2: HP average or rolled, subclass at 3, ASI (+2 / +1+1) or a feat at 4/8/12/16/19, class choices (e.g. Rogue Expertise at 6) | via `levelUpPreview()`; feat prerequisites |
+| 7 | **Alignment & details** (pp. 39–40) | alignment (9 + unaligned), portrait, backstory prompts into Notes | — |
+| 8 | **Review** | read-only preview of the finished sheet: HP (max die + CON at level 1), AC from the chosen armor, Initiative, saves, skills, attacks from the starting weapons, spell slots, languages, coins; warnings | everything above, once more |
+
+The draft lives in `UI.creation` while the dialog is open; Back keeps all choices. Changing an
+earlier step that invalidates a later one (another class → different skill list) clears only
+the affected choices and marks that step again.
+
+## Data to add (phase 1)
+
+Nothing below exists yet in machine-readable form; each gets a `page` and goes through
+`tools/find-pages.py` / `tests/dump-data.js` like the other libraries.
+
+- **`CLASS_CORE`** — all 12 classes' Core Traits boxes: skill count + list, weapon and armor
+  training, tool proficiencies, starting equipment A / B (items + GP, mapped to
+  `WEAPON_LIBRARY` / `ARMOR_LIBRARY` names where possible), Level 1 Hit Points, plus the
+  level-1 spellcasting numbers (cantrips, prepared spells). `CLASS_INFO` (hit die, saves,
+  primary) is reused, not duplicated.
+- **`STANDARD_ARRAY_BY_CLASS`** (p. 38) and **`POINT_COSTS`** (8→0 … 13→5, 14→7, 15→9).
+- **Lineage choices** for species — structured versions of what the trait text says today
+  (e.g. Wood Elf: Speed 35, Druidcraft; Longstrider at 3, Pass without Trace at 5, each a
+  free cast 1/Long Rest — exactly Finarfin's setup). Missing lineage spells get added to
+  `SPELL_LIBRARY`.
+- **`ALIGNMENTS`**.
+
+Transcription follows CLAUDE.md: `pdftotext` per page, then every table checked against the
+page image.
+
+## Code structure
+
+- **Pure helpers first (phase 2):** `addSpecies`, `addBackground`, `addClassFeatures` currently
+  use `currentChar()`, `renderEdit()` and `alert()`. Split each into a pure
+  `applyX(ch, …, choices)` used by both the Edit buttons and the builder.
+- **`buildCharacter(draft)`** → a complete v7 character (`source` on everything, `saveProfs`
+  from the class, `equipment` with `prof` on trained tools, `languages`, `coins`, `armorName`
+  + `ac` via `computeAC`, starting weapons via `weaponAction`, `maxHp`, `state.hp`).
+- **`validateDraft(draft)`** → per-step `{ ok, problems[] }`; drives the step badges and the
+  Next button.
+- **UI (phase 3):** one `renderCreation()` in the existing sheet modal (`showModal`), steps as
+  sections; **＋ New character** opens it, with "Blank character" as the second option.
+
+## Tests
+
+- Unit: standard array / point cost / 4d6 validation; background bonus rules; skill count and
+  list; language count; AC/HP at level 1 for every class with option A equipment.
+- **Finarfin rebuild:** feed his choices (Rogue 5 Assassin, his background, Wood Elf, his
+  languages and scores) into `buildCharacter` and compare against his export — every
+  difference is either a choice he changed by hand or a bug.
+- UI smoke: walk all steps for one class, Back keeps choices, Cancel leaves `DB` unchanged.
+- The sheet fixture stays green (no existing number may change).
+
+## Phases (each its own commit)
+
+1. **Data** — `CLASS_CORE` (12 classes), array / point tables, lineage choices, alignments;
+   page refs; dump.
+2. **Pure builder** — `applyX` refactor, `buildCharacter`, `validateDraft`, unit tests, the
+   Finarfin rebuild.
+3. **Dialog for level 1** — steps 0–5, 7, 8; "New character" opens it.
+4. **Higher starting levels** — step 6 on top of `levelUpPreview()`; ASI/feat choice.
+5. **Polish** — roll animation for 4d6, prepared-spell count (roadmap #6) on the review.
+
+## Open questions
+
+1. **Classes:** core traits for all 12 classes now (features only for 5), or only the party's
+   classes first? *Proposal: all 12 — the Core Traits boxes are small and uniform.*
+2. **Ability-score method:** offer all three, or does your DM fix one? *Proposal: all three,
+   Standard Array preselected.*
+3. **Starting level:** does your group need higher starting levels soon (a new player joining
+   at level 5)? Decides whether phase 4 comes right after phase 3.
+4. **Skill overlap:** if the background grants a skill the player also picked from the class
+   list, what happens? The chapter 2 text I searched has no rule for it; *proposal: the class
+   step simply greys out skills the background already gives once the background is chosen,
+   and the dialog lets you go back.* (Check with your DM.)
+5. **Existing characters:** should the dialog also be able to *audit* an existing character
+   (run `validateDraft` against a sheet) — the coherency check as a button?
