@@ -53,6 +53,31 @@ refer back to them; add new ideas at the end of their section with the next free
 - [ ] **25. DM party overview** — read-only HP / AC / passive Perception / conditions from imported JSON.
 - [ ] **26. Wild Shape / transformed stat blocks** — only once a Druid joins.
 
+## F. Structure (layout & logic)
+
+Structural differences to the other tools rather than single features. Agreed order:
+**32 + 33 first** (the foundation for #3 and #22), then **27 + 28**, then **30**.
+
+- [ ] **27. Sticky combat header** — HP ±, Temp, AC, Concentration / death-save status and the
+  Action / Bonus / Reaction chips stay visible while scrolling (D&D Beyond, Roll20).
+- [ ] **28. Group actions by action economy** — Action / Bonus Action / Reaction / Other as an
+  alternative to weapons / cantrips / spell levels / features (D&D Beyond Actions tab).
+- [ ] **29. Slot pips in the spell-level headings** of the Actions list ("Level 1 ●●○○").
+- [ ] **30. Two-column layout on wide screens** — abilities / saves / skills left, the rest right
+  (Tidy 5e, D&D Beyond desktop). CSS only.
+- [ ] **31. Edit-in-place lock** — unlock the sheet to edit ability scores, AC, max HP, coins where
+  they are; the Edit tab stays for building (Tidy 5e).
+- [ ] **32. Generic effects model** — replace `acBonus` / `saveBonus` / `skills[]` with one list of
+  `{target, op, value}` (add / advantage / disadvantage / set / min), read by one function
+  (Foundry Active Effects, DiceCloud). Conditions, Exhaustion, Aura of Protection and
+  "where does this number come from" build on it. Needs a v7 migration.
+- [ ] **33. Explicit `source` on every action / option** — `{type: class|species|background|feat|item,
+  name}` instead of inferring from tags and name suffixes (DiceCloud's tree).
+- [ ] **34. Weapons as inventory items** — an inventory weapon carries its attack action; "equipped"
+  turns it on (Foundry, D&D Beyond). Pairs with #16.
+- [ ] **35. Rest dialog** — Short Rest: choose Hit Dice to spend and see what resets; Long Rest:
+  summary. Merges #10 and #13.
+
 ## Sources
 
 - Roll20 2024 sheet: https://help.roll20.net/hc/en-us/articles/30748164251287-Dungeons-Dragons-2024-Character-Sheet
