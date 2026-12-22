@@ -57,11 +57,18 @@ function buildFixtureCharacters(w) {
       ch.ac = 18; ch.saveProfs = ["wis", "cha", "con"];                       // Resilient (CON)
       addClassFeatures("Paladin", "Oath of Devotion", 6, ch);
       addSpecies("Human");
-      const ring = tpl("Protection item"); ring.name = "Ring of Protection +2"; ring.effects.acBonus = 2; ring.effects.saveBonus = 2;
+      // v6-style item, independent of today's template (the template changes shape over time)
+      const ring = makeOption({ name: "Ring of Protection +2", applies: { mode: "none", tags: [], actionIds: [] },
+        effects: { acBonus: 2, saveBonus: 2 } });
       ch.options.push(ring);
       ch.options.push(featOption("Great Weapon Master"));
     });
   })()`);
+  // The builder writes v6-style fields (effects.acBonus / saveBonus / skills); later schema
+  // versions convert them exactly like stored data, so the expected numbers stay the same.
+  G(`DB.characters.filter(c => c.name.startsWith("Fixture")).forEach(c => {
+    if (typeof migrateCharacterV7 === "function") migrateCharacterV7(c);
+  })`);
   return G(`DB.characters.filter(c => c.name.startsWith("Fixture"))`);
 }
 

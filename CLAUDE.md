@@ -108,9 +108,13 @@ Decisions already made with the user (don't relitigate):
 - Option: `applies` (all | tags | actionIds) + `effects` (dice[], advantage,
   autoCrit, attackBonus, slotCost+upcast, resourceCosts, time, speedZero,
   oncePerTurn, setFlags, note with `{DC}`-style tokens — `noteTokens()` knows
-  `{DC}`, `{DC-XXX}`, `{PB}`, `{MOD}`, `{L}`, `{STR}`…`{CHA}` and `{ROGUE}`/`{RANGER}`/… class levels, nothing else), plus sheet
-  modifiers `skills[{skill,roll:""|adv|dis,bonus}]` and `acBonus` that are always active (read via
-  `skillEffects()`/`acBonus()`; `ch.ac` stays the base). `applies.mode:"none"` = sheet-only option
+  `{DC}`, `{DC-XXX}`, `{PB}`, `{MOD}`, `{L}`, `{STR}`…`{CHA}` and `{ROGUE}`/`{RANGER}`/… class levels, nothing else), plus always-on
+  sheet modifiers `option.modifiers[{target, op, value}]` (v7; targets `ac`, `speed`, `init`,
+  `save.all|<ab>`, `check.all|<ab>`, `skill.<Name>`, `d20.all`, `attack.all`; ops add / advantage /
+  disadvantage / set; value = number or flat dice expr like `max(1,CHA)`). **Every sheet number
+  goes through `computeStat(ch, target)`** (base + parts + ADV/DIS); `skillMod`, `saveMod`,
+  `acBonus`, `skillEffects` are thin wrappers. `ch.ac`/`ch.speed` stay the base values.
+  `tests/sheet-fixture.js` guards that refactors don't change any number. `applies.mode:"none"` = sheet-only option
   (magic cloak/ring); `ITEM_TEMPLATES` are generic starting points (+N weapon, extra damage, skill
   item, +1 AC) — no DMG item library, the PDFs only cover the PHB. Options ARE the combo system (Sneak Attack,
   Steady Aim, Divine Smite are seed options). **Feats are also Options**:
@@ -120,7 +124,8 @@ Decisions already made with the user (don't relitigate):
   `defaultOn` rules reminders; GWM adds `PB` damage on `heavy`-tagged attacks.
   Schema migrations live in `migrateDB()` gated by `DB.version` (v2 = feats,
   v3 = skills/equipment/coins, v4 = armor, v5 = multiclass via
-  `migrateCharacterV5()`, v6 = languages/notes via `migrateCharacterV6()`; JSON import runs both).
+  `migrateCharacterV5()`, v6 = languages/notes via `migrateCharacterV6()`, v7 = generic modifiers via
+  `migrateCharacterV7()`; JSON import runs all of them).
 - Every library entry carries `page` (printed PHB page; class/subclass features too).
 - Library coverage: all 38 weapons (incl. Musket and Pistol), all 12 armors (Shield is a
   checkbox), all 75 feats,

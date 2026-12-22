@@ -215,7 +215,7 @@ setTimeout(() => {
     G("updChar('saveProfs', undefined)");
     check("edit: reset save proficiencies to class default", JSON.stringify(G("saveProfs(currentChar())")) === JSON.stringify(["dex", "int"]));
     G(`UI.tab="sheet"; render()`);
-    check("protection template adds +1 to saves", G(`(() => { const t = ITEM_TEMPLATES.find(t => t.label.startsWith("Protection")); return t.o.effects.saveBonus; })()`) === 1);
+    check("protection template adds +1 to saves", G(`(() => { const t = ITEM_TEMPLATES.find(t => t.label.startsWith("Protection")); return t.o.modifiers.some(m => m.target === "save.all" && m.op === "add" && m.value === 1); })()`) === true);
 
     // undo
     G("doLongRest(); UI.undo = null");

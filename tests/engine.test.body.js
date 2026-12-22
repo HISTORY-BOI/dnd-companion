@@ -138,7 +138,7 @@ const stealthBefore = skillMod(itemRogue, "Stealth");
 const ppBefore = passivePerception(itemRogue);
 const acBefore = itemRogue.ac + acBonus(itemRogue);
 const cloak = makeOption(JSON.parse(JSON.stringify(ITEM_TEMPLATES.find(t => /Stealth/.test(t.label)).o)));
-cloak.effects.skills.push({ skill: "Perception", roll: "adv", bonus: 1 });
+cloak.modifiers.push({ target: "skill.Perception", op: "advantage" }, { target: "skill.Perception", op: "add", value: 1 });
 const ring = makeOption(JSON.parse(JSON.stringify(ITEM_TEMPLATES.find(t => /AC/.test(t.label)).o)));
 itemRogue.options.push(cloak, ring);
 check("cloak: Stealth advantage", skillEffects(itemRogue, "Stealth").roll === 1);
@@ -146,6 +146,36 @@ check("cloak: Stealth modifier unchanged", skillMod(itemRogue, "Stealth") === st
 check("Perception +1 bonus and adv => passive +6", passivePerception(itemRogue) === ppBefore + 6, passivePerception(itemRogue));
 check("ring: +1 AC", itemRogue.ac + acBonus(itemRogue) === acBefore + 1);
 check("sheet-only option never on an action", !optionApplies(cloak, ibow));
+// --- generic modifiers (v7, docs/plan-effects.md) ---
+{
+  const ch = seedRogue();          // DEX 18, CHA 8, WIS 13, Stealth expertise
+  const opt = (name, ...modifiers) => makeOption({ name, applies: { mode: "none", tags: [], actionIds: [] }, modifiers });
+  const base = { stealth: skillMod(ch, "Stealth"), init: computeStat(ch, "init").total, wisSave: saveMod(ch, "wis"), speed: computeStat(ch, "speed").total };
+  ch.options.push(opt("Two adds", { target: "skill.Stealth", op: "add", value: 1 }, { target: "skill.Stealth", op: "add", value: 2 }));
+  check("mods: adds stack", skillMod(ch, "Stealth") === base.stealth + 3);
+  ch.options.push(opt("DEX checks", { target: "check.dex", op: "add", value: 1 }, { target: "check.dex", op: "advantage" }));
+  check("mods: check.dex reaches Stealth (+1, ADV)", skillMod(ch, "Stealth") === base.stealth + 4 && skillEffects(ch, "Stealth").roll === 1);
+  check("mods: check.dex reaches Initiative (a DEX check)", computeStat(ch, "init").total === base.init + 1 && computeStat(ch, "init").roll === 1);
+  ch.options.push(opt("Clumsy", { target: "d20.all", op: "disadvantage" }));
+  check("mods: ADV + DIS cancel", skillEffects(ch, "Stealth").roll === 0);
+  ch.options.push(opt("Aura", { target: "save.all", op: "add", value: "max(1,CHA)" }));
+  check("mods: flat expression max(1,CHA) with CHA −1 → +1", saveMod(ch, "wis") === base.wisSave + 1, saveMod(ch, "wis"));
+  check("mods: save total keeps its parts", computeStat(ch, "save.wis").parts.some(p => p.label === "Aura" && p.value === 1));
+  ch.options.push(opt("Exhaustion-ish", { target: "speed", op: "add", value: -5 }));
+  check("mods: speed add", computeStat(ch, "speed").total === base.speed - 5);
+  ch.options.push(opt("Grappled", { target: "speed", op: "set", value: 0 }));
+  check("mods: set beats add", computeStat(ch, "speed").total === 0);
+  check("mods: PB symbol", modValue(ch, "PB") === 3 && modValue(ch, "1d6") === 0);
+
+  const legacy = { name: "Old", options: [ { name: "Old cloak", effects: { acBonus: 1, saveBonus: 2,
+    skills: [{ skill: "Stealth", roll: "adv", bonus: 1 }, { skill: "Athletics", roll: "dis", bonus: 0 }] } } ] };
+  migrateCharacterV7(legacy);
+  const once = JSON.stringify(legacy);
+  migrateCharacterV7(legacy);
+  check("v7 migration: converts all three old fields", legacy.options[0].modifiers.length === 5 && !("acBonus" in legacy.options[0].effects) && !("skills" in legacy.options[0].effects), JSON.stringify(legacy.options[0]));
+  check("v7 migration: idempotent", JSON.stringify(legacy) === once);
+}
+
 const plus1 = makeOption(JSON.parse(JSON.stringify(ITEM_TEMPLATES[0].o)));
 plus1.applies.actionIds.push(ibow.id);
 itemRogue.options.push(plus1);

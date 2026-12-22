@@ -591,6 +591,13 @@ const SKILLS = {
   "Sleight of Hand":"dex", "Stealth":"dex", "Survival":"wis"
 };
 const COINS = ["pp","gp","ep","sp","cp"];
+// Generic always-on sheet modifiers (docs/plan-effects.md, roadmap #32). An option's
+// modifiers[] = [{target, op, value}] apply while the option exists. Targets:
+//   ac · speed · init · save.all|save.<ab> · check.all|check.<ab> · skill.<Name> · d20.all · attack.all
+// A skill collects skill.<Name> + check.<its ability> + check.all + d20.all; a save
+// save.<ab> + save.all + d20.all; Initiative is a DEX check (init + check.dex + check.all + d20.all).
+// attack.all (and d20.all on attacks) is for a later phase: resolveSelection doesn't read it yet.
+const MOD_OPS = { add: "add", advantage: "Advantage", disadvantage: "Disadvantage", set: "set to" };
 // PHB 2024 p. 37: everyone knows Common + two Standard languages; features can grant Rare ones.
 const LANGUAGES = {
   standard: ["Common", "Common Sign Language", "Draconic", "Dwarvish", "Elvish", "Giant", "Gnomish", "Goblin", "Halfling", "Orc"],
@@ -2365,6 +2372,11 @@ function resolveSymbol(sym, ctx) {
     const v = inner / parseInt(m[3], 10);
     return m[1].toLowerCase() === "ceil" ? Math.ceil(v) : Math.floor(v);
   }
+  if ((m = sym.match(/^(max|min)\(\s*([^,]+?)\s*,\s*([^,]+?)\s*\)$/i))) { // max(1,CHA): Aura of Protection
+    const a = resolveSymbol(m[2], ctx), b = resolveSymbol(m[3], ctx);
+    if (a === null || b === null) return null;
+    return m[1].toLowerCase() === "max" ? Math.max(a, b) : Math.min(a, b);
+  }
   if (/^\d+$/.test(sym)) return parseInt(sym, 10);
   const u = sym.toUpperCase();
   if (u === "L") return ctx.level;
@@ -2661,40 +2673,73 @@ function spellAbilityFor(ch, action) {
 }
 
 function skillLevel(ch, name) { return (ch.skills && ch.skills[name]) || 0; }
-function skillMod(ch, name) {
-  return mod(ch.abilities[SKILLS[name]]) + skillLevel(ch, name) * profBonus(totalLevel(ch)) + skillEffects(ch, name).bonus;
-}
-// Sheet modifiers from Options (magic items like a cloak): always active while the option exists.
-// roll: 1 = Advantage, -1 = Disadvantage, 0 = neither (both cancel out, as on attacks).
+function skillMod(ch, name) { return computeStat(ch, "skill." + name).total; }
+// Bonus / ADV-DIS on a skill from modifiers (cloak, boots …). roll: 1 = Advantage, -1 =
+// Disadvantage, 0 = neither (both cancel out, as on attacks). Thin wrapper over computeStat.
 function skillEffects(ch, name) {
-  let bonus = 0, adv = 0, dis = 0;
-  const from = [];
-  for (const o of ch.options || []) for (const s of (o.effects.skills || [])) {
-    if (s.skill !== name) continue;
-    bonus += s.bonus || 0;
-    if (s.roll === "adv") adv++;
-    if (s.roll === "dis") dis++;
-    from.push(o.name);
-  }
-  return { bonus, roll: adv && dis ? 0 : adv ? 1 : dis ? -1 : 0, from };
+  const st = computeStat(ch, "skill." + name);
+  return { bonus: st.total - st.base, roll: st.roll, from: st.from };
 }
 // Saving throws: proficiencies come from the first class unless set by hand (ch.saveProfs,
-// e.g. for Resilient). Options add a flat bonus to all saves (Ring/Cloak of Protection).
+// e.g. for Resilient).
 function saveProfs(ch) {
   if (Array.isArray(ch.saveProfs)) return ch.saveProfs;
   const first = (ch.classes || [])[0], info = first && CLASS_INFO[first.cls];
   return info && info.saves ? info.saves : [];
 }
-function saveBonusFx(ch) { return (ch.options || []).reduce((n, o) => n + (o.effects.saveBonus || 0), 0); }
-function saveMod(ch, ab) {
-  return mod(ch.abilities[ab]) + (saveProfs(ch).includes(ab) ? profBonus(totalLevel(ch)) : 0) + saveBonusFx(ch);
-}
+// What modifiers add to every save (for the "includes +N" hint on the Saving Throws card).
+function saveBonusFx(ch) { const st = computeStat(ch, "save.all"); return st.total - st.base; }
+function saveMod(ch, ab) { return computeStat(ch, "save." + ab).total; }
 // Concentration save DC after taking `damage`: 10 or half the damage, whichever is higher (max 30).
 function concentrationDC(damage) { return Math.min(30, Math.max(10, Math.floor(damage / 2))); }
 function concentrationFlags(ch) { return ch.state.flags.filter(f => /^Concentration/i.test(f.label)); }
 function deathState(ch) { return ch.state.death || (ch.state.death = { s: 0, f: 0 }); }
 
-function acBonus(ch) { return (ch.options || []).reduce((n, o) => n + (o.effects.acBonus || 0), 0); }
+function acBonus(ch) { return computeStat(ch, "ac").total - ch.ac; }
+
+// Which modifier targets feed a number (see MOD_OPS in §1).
+function statKeys(target) {
+  const kind = target.split(".")[0], which = target.slice(target.indexOf(".") + 1);
+  if (kind === "skill") return [target, "check." + SKILLS[which], "check.all", "d20.all"];
+  if (kind === "save") return which === "all" ? ["save.all", "d20.all"] : [target, "save.all", "d20.all"];
+  if (kind === "check") return which === "all" ? ["check.all", "d20.all"] : [target, "check.all", "d20.all"];
+  if (target === "init") return ["init", "check.dex", "check.all", "d20.all"];
+  return [target];
+}
+function statBase(ch, target) {
+  const kind = target.split(".")[0], which = target.slice(target.indexOf(".") + 1);
+  const pb = profBonus(totalLevel(ch));
+  if (target === "ac") return ch.ac;
+  if (target === "speed") return ch.speed;
+  if (target === "init") return mod(ch.abilities.dex) + (ch.initExtra || 0);
+  if (kind === "skill") return mod(ch.abilities[SKILLS[which]]) + skillLevel(ch, which) * pb;
+  if (kind === "save") return which === "all" ? 0 : mod(ch.abilities[which]) + (saveProfs(ch).includes(which) ? pb : 0);
+  if (kind === "check") return which === "all" ? 0 : mod(ch.abilities[which]);
+  return 0;
+}
+// Flat value of a modifier: a number or a flat dice-language expression ("CHA", "PB", "max(1,CHA)").
+function modValue(ch, v) {
+  if (typeof v === "number") return v;
+  const parsed = parseDice(String(v ?? "0"), contextOf(ch, null));
+  if (parsed.errors.length || parsed.terms.some(t => t.size)) return 0;
+  return parsed.terms.reduce((n, t) => n + t.sign * t.count, 0);
+}
+// Every sheet number in one place: base + all matching modifiers, keeping its parts (#22).
+function computeStat(ch, target) {
+  const keys = statKeys(target);
+  const base = statBase(ch, target);
+  const parts = [], from = [];
+  let add = 0, adv = 0, dis = 0, set = null;
+  for (const o of ch.options || []) for (const m of (o.modifiers || [])) {
+    if (!keys.includes(m.target)) continue;
+    if (!from.includes(o.name)) from.push(o.name);
+    if (m.op === "add") { const v = modValue(ch, m.value); add += v; parts.push({ label: o.name, value: v, target: m.target }); }
+    else if (m.op === "advantage") adv++;
+    else if (m.op === "disadvantage") dis++;
+    else if (m.op === "set") set = modValue(ch, m.value);   // last one wins
+  }
+  return { base, total: set !== null ? set : base + add, parts, roll: adv && dis ? 0 : adv ? 1 : dis ? -1 : 0, from, set };
+}
 // 2024: Advantage on Perception adds 5 to Passive Perception, Disadvantage subtracts 5.
 function passivePerception(ch) { return 10 + skillMod(ch, "Perception") + 5 * skillEffects(ch, "Perception").roll; }
 
@@ -2708,7 +2753,7 @@ function loadDB() {
       if (DB && Array.isArray(DB.characters) && DB.characters.length) { migrateDB(); return; }
     }
   } catch (e) { console.warn("load failed", e); }
-  DB = { version: 6, characters: seedCharacters(), currentId: null, settings: { useResources: false } };
+  DB = { version: 7, characters: seedCharacters(), currentId: null, settings: { useResources: false } };
   DB.currentId = DB.characters[0].id;
   saveDB();
 }
@@ -2759,6 +2804,10 @@ function migrateDB() {
     for (const ch of DB.characters) migrateCharacterV6(ch);
     DB.version = 6;
   }
+  if ((DB.version || 1) < 7) { // v7: generic sheet modifiers (docs/plan-effects.md)
+    for (const ch of DB.characters) migrateCharacterV7(ch);
+    DB.version = 7;
+  }
   saveDB();
 }
 
@@ -2791,6 +2840,22 @@ function migrateCharacterV6(ch) {
   if (!Array.isArray(ch.languages)) {
     ch.languages = ["Common"];
     if ((ch.classes || []).some(c => c.cls === "Rogue")) ch.languages.push("Thieves' Cant"); // Rogue level 1 feature
+  }
+}
+// v7, per character (JSON import runs it too). Idempotent: the old fields are removed.
+// effects.acBonus / effects.saveBonus / effects.skills[] → option.modifiers[].
+function migrateCharacterV7(ch) {
+  for (const o of ch.options || []) {
+    const fx = o.effects || {}, mods = Array.isArray(o.modifiers) ? o.modifiers : [];
+    if (fx.acBonus) mods.push({ target: "ac", op: "add", value: fx.acBonus });
+    if (fx.saveBonus) mods.push({ target: "save.all", op: "add", value: fx.saveBonus });
+    for (const sk of fx.skills || []) {
+      if (sk.bonus) mods.push({ target: "skill." + sk.skill, op: "add", value: sk.bonus });
+      if (sk.roll === "adv") mods.push({ target: "skill." + sk.skill, op: "advantage" });
+      if (sk.roll === "dis") mods.push({ target: "skill." + sk.skill, op: "disadvantage" });
+    }
+    delete fx.acBonus; delete fx.saveBonus; delete fx.skills;
+    o.modifiers = mods;
   }
 }
 // Which of the character's classes a feature belongs to, by its library name
@@ -2877,14 +2942,13 @@ function makeOption(o) {
     effects: {
       dice: [], advantage: false, disadvantage: false, autoCrit: false, attackBonus: 0,
       slotCost: 0, upcast: null, resourceCosts: [],
-      time: null, speedZero: false, oncePerTurn: false, setFlags: [], note: "",
-      skills: [], acBonus: 0
-    }
+      time: null, speedZero: false, oncePerTurn: false, setFlags: [], note: ""
+    },
+    modifiers: []
   }, o, { effects: Object.assign({
       dice: [], advantage: false, disadvantage: false, autoCrit: false, attackBonus: 0,
       slotCost: 0, upcast: null, resourceCosts: [],
-      time: null, speedZero: false, oncePerTurn: false, setFlags: [], note: "",
-      skills: [], acBonus: 0
+      time: null, speedZero: false, oncePerTurn: false, setFlags: [], note: ""
     }, o.effects || {}) });
 }
 
@@ -3663,8 +3727,8 @@ function renderSheet() {
 
     <div class="statrow">
       <div class="stat" ${acBonus(ch) ? `title="${esc(ch.ac)} ${fmtMod(acBonus(ch))} from items/options"` : ""}><div class="v">${ch.ac + acBonus(ch)}</div><div class="l">AC</div></div>
-      <button class="stat tap" onclick="rollInitiative()" title="Roll Initiative"><div class="v">${fmtMod(ctx.mods.dex + (ch.initExtra || 0))}</div><div class="l">Initiative</div></button>
-      <div class="stat"><div class="v ${speedZero ? "zeroed" : ""}">${speedZero ? 0 : ch.speed}</div><div class="l">Speed</div></div>
+      <button class="stat tap" onclick="rollInitiative()" title="Roll Initiative"><div class="v">${fmtMod(computeStat(ch, "init").total)}</div><div class="l">Initiative</div></button>
+      <div class="stat"><div class="v ${speedZero ? "zeroed" : ""}">${speedZero ? 0 : computeStat(ch, "speed").total}</div><div class="l">Speed</div></div>
       <div class="stat"><div class="v">${fmtMod(ctx.pb)}</div><div class="l">Prof.</div></div>
       <div class="stat"><div class="v">${passivePerception(ch)}</div><div class="l">Pass. Perc.</div></div>
     </div>
@@ -3910,9 +3974,10 @@ function d20Check(label, modifier, itemRoll, quiet) {
   return { total, nat: r.pick, msg };
 }
 function rollSkill(name) { const ch = currentChar(); d20Check(name, skillMod(ch, name), skillEffects(ch, name).roll); }
-function rollAbility(ab) { d20Check(`${ABILITY_NAMES[ab]} check`, mod(currentChar().abilities[ab]), 0); }
-function rollSave(ab) { d20Check(`${ABILITY_NAMES[ab]} save`, saveMod(currentChar(), ab), 0); }
-function rollInitiative() { const ch = currentChar(); d20Check("Initiative", mod(ch.abilities.dex) + (ch.initExtra || 0), 0); }
+function rollStat(label, target) { const st = computeStat(currentChar(), target); d20Check(label, st.total, st.roll); }
+function rollAbility(ab) { rollStat(`${ABILITY_NAMES[ab]} check`, "check." + ab); }
+function rollSave(ab) { rollStat(`${ABILITY_NAMES[ab]} save`, "save." + ab); }
+function rollInitiative() { rollStat("Initiative", "init"); }
 function setNextRoll(v) { UI.nextRoll = UI.nextRoll === v ? 0 : v; renderSheet(); }
 
 // sheet interactions
@@ -3945,7 +4010,8 @@ function rollConcentration() {
   const ch = currentChar(), cc = ch.state.concCheck; if (!cc) return;
   const dc = concentrationDC(cc.damage);
   snapshot("Concentration check");
-  const res = d20Check(`CON save (Concentration, DC ${dc})`, saveMod(ch, "con"), 0, true);
+  const st = computeStat(ch, "save.con");
+  const res = d20Check(`CON save (Concentration, DC ${dc})`, st.total, st.roll, true);
   resolveConcentration(res.total >= dc, res.msg);
 }
 // rollMsg: set when called from rollConcentration (snapshot already taken, toast shows the roll).
@@ -4906,9 +4972,9 @@ const ITEM_TEMPLATES = [
   { label: "Weapon with extra damage (e.g. +1d6 fire)", o: { name: "Extra damage weapon", description: "Tick the weapon(s) below; set the dice and type.", requires: "attack", defaultOn: true,
       applies: { mode: "actions", tags: [], actionIds: [] }, effects: { dice: [{ expr: "1d6", type: "fire" }] } } },
   { label: "Skill item (e.g. cloak: Advantage on Stealth)", o: { name: "Cloak", description: "Advantage on Dexterity (Stealth) checks.",
-      applies: { mode: "none", tags: [], actionIds: [] }, effects: { skills: [{ skill: "Stealth", roll: "adv", bonus: 0 }] } } },
+      applies: { mode: "none", tags: [], actionIds: [] }, modifiers: [{ target: "skill.Stealth", op: "advantage" }] } },
   { label: "Protection item (+1 AC & saves)", o: { name: "Protection item", description: "+1 bonus to AC and saving throws (Ring / Cloak of Protection). Set the save bonus to 0 if yours only gives AC.",
-      applies: { mode: "none", tags: [], actionIds: [] }, effects: { acBonus: 1, saveBonus: 1 } } }
+      applies: { mode: "none", tags: [], actionIds: [] }, modifiers: [{ target: "ac", op: "add", value: 1 }, { target: "save.all", op: "add", value: 1 }] } }
 ];
 
 function addItemTemplate() {
@@ -4954,13 +5020,12 @@ function optionFormHtml(ch, o) {
     <button class="btn small danger" style="align-self:flex-end" onclick="removeOptRes('${o.id}',${i})">remove</button>
   </div>`).join("");
 
-  const skillRows = (fx.skills || []).map((s, i) => `<div class="formrow">
-    <label>Skill <select onchange="updOptSkill('${o.id}',${i},'skill',this.value)">
-      ${Object.keys(SKILLS).map(n => `<option ${s.skill === n ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></label>
-    <label>Roll <select onchange="updOptSkill('${o.id}',${i},'roll',this.value)">
-      ${[["", "normal"], ["adv", "Advantage"], ["dis", "Disadvantage"]].map(([v, t]) => `<option value="${v}" ${(s.roll || "") === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
-    <label>Bonus <input type="number" style="width:64px" value="${s.bonus || 0}" onchange="updOptSkill('${o.id}',${i},'bonus',parseInt(this.value)||0)"></label>
-    <button class="btn small danger" style="align-self:flex-end" onclick="removeOptSkill('${o.id}',${i})">remove</button>
+  const modRows = (o.modifiers || []).map((m, i) => `<div class="formrow">
+    <label>Target <select onchange="updOptMod('${o.id}',${i},'target',this.value)">${modTargetOptions(m.target)}</select></label>
+    <label>Effect <select onchange="updOptMod('${o.id}',${i},'op',this.value)">
+      ${Object.entries(MOD_OPS).map(([v, t]) => `<option value="${v}" ${m.op === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+    ${m.op === "add" || m.op === "set" ? `<label>Value <input type="text" style="width:90px" value="${esc(String(m.value ?? 0))}" onchange="updOptMod('${o.id}',${i},'value',modInput(this.value))"></label>` : ""}
+    <button class="btn small danger" style="align-self:flex-end" onclick="removeOptMod('${o.id}',${i})">remove</button>
   </div>`).join("");
 
   return `<div class="card" style="border-color:var(--gold)">
@@ -5011,11 +5076,9 @@ function optionFormHtml(ch, o) {
         <textarea onchange="updEffect('${o.id}','note',this.value)">${esc(fx.note || "")}</textarea></label></div>
     </fieldset>
     <fieldset><legend>Sheet modifiers (always active — items like a cloak or ring)</legend>
-      ${skillRows}<button class="btn small" onclick="addOptSkill('${o.id}')">＋ Skill modifier</button>
-      <div class="formrow" style="margin-top:8px">
-        <label>AC bonus <input type="number" style="width:64px" value="${fx.acBonus || 0}" onchange="updEffect('${o.id}','acBonus',parseInt(this.value)||0)"></label>
-        <label>Saving throw bonus (all) <input type="number" style="width:64px" value="${fx.saveBonus || 0}" onchange="updEffect('${o.id}','saveBonus',parseInt(this.value)||0)"></label>
-      </div>
+      ${modRows}<button class="btn small" onclick="addOptMod('${o.id}')">＋ Modifier</button>
+      <div class="hint">e.g. Armor Class add 1 · All saving throws add <code>max(1,CHA)</code> · Stealth Advantage · Speed add -5.
+        Values take numbers or <code>PB</code>, <code>STR</code>…<code>CHA</code>, <code>L</code>, <code>ceil(L/2)</code>, <code>max(1,CHA)</code>.</div>
     </fieldset>
     <div class="editrowbtns">
       <button class="btn small" onclick="duplicateOption('${o.id}')">⧉ Duplicate</button>
@@ -5043,9 +5106,24 @@ function addOptFlag(id) { const fx = findOption(id).effects; (fx.setFlags = fx.s
 function removeOptFlag(id, i) { findOption(id).effects.setFlags.splice(i, 1); saveDB(); renderEdit(); }
 function updOptRes(id, i, f, v) { findOption(id).effects.resourceCosts[i][f] = v; saveDB(); renderEdit(); }
 function addOptRes(id) { const ch = currentChar(); findOption(id).effects.resourceCosts.push({ id: ch.resources[0].id, amount: 1 }); saveDB(); renderEdit(); }
-function updOptSkill(id, i, f, v) { findOption(id).effects.skills[i][f] = v; saveDB(); renderEdit(); }
-function addOptSkill(id) { const fx = findOption(id).effects; (fx.skills = fx.skills || []).push({ skill: "Stealth", roll: "adv", bonus: 0 }); saveDB(); renderEdit(); }
-function removeOptSkill(id, i) { findOption(id).effects.skills.splice(i, 1); saveDB(); renderEdit(); }
+function modTargetList() {
+  return [["ac", "Armor Class"], ["speed", "Speed"], ["init", "Initiative"], ["save.all", "All saving throws"],
+    ...ABILITIES.map(a => ["save." + a, `${ABILITY_NAMES[a]} saves`]), ["check.all", "All ability checks"],
+    ...ABILITIES.map(a => ["check." + a, `${ABILITY_NAMES[a]} checks (incl. its skills)`]),
+    ...Object.keys(SKILLS).map(n => ["skill." + n, n]), ["d20.all", "Every d20 test"], ["attack.all", "Attack rolls (not applied yet)"]];
+}
+function modTargetOptions(sel) {
+  return modTargetList().map(([v, t]) => `<option value="${esc(v)}" ${v === sel ? "selected" : ""}>${esc(t)}</option>`).join("");
+}
+function modInput(v) { const t = String(v).trim(); return /^-?\d+$/.test(t) ? parseInt(t, 10) : t; }
+function updOptMod(id, i, f, v) {
+  const m = findOption(id).modifiers[i]; m[f] = v;
+  if (f === "op" && (v === "advantage" || v === "disadvantage")) delete m.value;
+  if (f === "op" && (v === "add" || v === "set") && m.value === undefined) m.value = v === "set" ? 0 : 1;
+  saveDB(); renderEdit();
+}
+function addOptMod(id) { const o = findOption(id); (o.modifiers = o.modifiers || []).push({ target: "ac", op: "add", value: 1 }); saveDB(); renderEdit(); }
+function removeOptMod(id, i) { findOption(id).modifiers.splice(i, 1); saveDB(); renderEdit(); }
 function removeOptRes(id, i) { findOption(id).effects.resourceCosts.splice(i, 1); saveDB(); renderEdit(); }
 function updOptUpcast(id, f, v) {
   const fx = findOption(id).effects;
@@ -5105,6 +5183,7 @@ function importJson(text) {
     if (DB.characters.some(x => x.id === c.id)) c.id = uid();
     migrateCharacterV5(c);
     migrateCharacterV6(c);
+    migrateCharacterV7(c);
     DB.characters.push(c); DB.currentId = c.id; count++;
   }
   saveDB(); render();
