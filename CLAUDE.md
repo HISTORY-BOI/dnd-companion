@@ -161,6 +161,9 @@ Decisions already made with the user (don't relitigate):
 - All mutations call `saveDB()` and re-render the affected view.
 - `resolveSelection(ch, action, sel)` is pure (no state writes) — costs/warnings are
   computed there, applied only in `commitSelection`.
+- Sheet layout: `combatBarHtml()` (sticky HP/AC/economy/status strip) and the namecard + stat row
+  span the top; the rest sits in `.sheetcols > .col` ×2 (abilities/saves/skills | play state),
+  two columns only from 1000 px via `main.wide` (set in `render()` for the Sheet tab).
 - Escape all user strings with `esc()` when building HTML.
 - Modals go through `showModal(html)` / `closeModal()` — never write `#modalRoot` directly.
   The sheet shell persists and only `.modal-body` is swapped, so re-renders don't restart its

@@ -262,6 +262,9 @@ setTimeout(() => {
     check("natural 20: back up with 1 HP, death saves reset", G("currentChar().state.hp") === 1 && G("currentChar().state.death.f") === 0 && !d.querySelector("#view-sheet .alertbox.death"));
     // Exhaustion on the sheet
     G("doLongRest(); UI.undo = null");
+    w.setExhaustion(1);
+    check("saves hint names Exhaustion as the source (not 'items')", /Includes −2 Exhaustion 1|Includes -2 Exhaustion 1/.test(d.querySelector("#view-sheet").textContent));
+    w.setExhaustion(1);
     w.setExhaustion(3);
     const xOn = () => d.querySelectorAll("#view-sheet .xpip.on").length;
     check("exhaustion: 3 pips, chip in the name card, speed tile reduced", xOn() === 3 &&
@@ -289,6 +292,22 @@ setTimeout(() => {
     G(`addSpecies("Goliath")`);
     check("…but raises a lower one (Goliath 35 stays 35, Human would not lower it)", G("currentChar().speed") === 35);
     w.menuAction("delete");
+
+    // ---- combat bar (#27), action-economy grouping (#28), slot pips (#29), two columns (#30) ----
+    G(`DB.currentId = DB.characters.find(c => c.name.startsWith("Sylas")).id; UI.tab = "sheet"; doLongRest(); doNewTurn(); render()`);
+    const bar = () => d.querySelector("#view-sheet .combatbar");
+    check("combat bar shows HP and AC", bar() && bar().textContent.includes(String(G("currentChar().state.hp"))) && bar().textContent.includes(String(G("currentChar().ac + acBonus(currentChar())"))));
+    bar().querySelectorAll(".cb-econ button")[1].click();
+    check("combat bar B toggles the bonus action", G("currentChar().state.econ.bonus") === true && bar().querySelectorAll(".cb-econ button")[1].classList.contains("used"));
+    G("doNewTurn()");
+    check("sheet sits in two columns' wrappers (CSS decides the layout)", d.querySelectorAll("#view-sheet .sheetcols > .col").length === 2 && d.querySelector("main").classList.contains("wide"));
+    G(`UI.tab = "actions"; DB.settings.actionsGroupBy = "economy"; toggleEcon("bonus"); render()`);
+    const heads = () => [...d.querySelectorAll("#view-actions .grouphead")].map(h => h.textContent.trim());
+    check("actions grouped by economy, used bonus action flagged", heads()[0].startsWith("Action") && heads().some(h => h.startsWith("Bonus Action") && h.includes("used this turn")), heads());
+    G(`DB.settings.actionsGroupBy = "type"; DB.currentId = DB.characters.find(c => c.name.startsWith("Eldrin")).id; render()`);
+    check("spell-level headings carry slot pips", [...d.querySelectorAll("#view-actions .grouphead")].some(h => /Level 1 Spells/.test(h.textContent) && h.querySelector(".headpips")), heads());
+    check("main drops the wide class outside the sheet", !d.querySelector("main").classList.contains("wide"));
+    G(`DB.currentId = DB.characters.find(c => c.name.startsWith("Sylas")).id; doNewTurn(); UI.tab = "sheet"; render()`);
 
     // ---- grouped, searchable Edit lists ----
     G(`DB.currentId = DB.characters.find(c => c.name.startsWith("Sylas")).id; UI.tab = "edit"; UI.editTab = "actions"; UI.editActionId = null; UI.editQuery = {}; render()`);

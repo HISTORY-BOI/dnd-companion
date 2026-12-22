@@ -392,6 +392,36 @@ details.editgroup > summary .chev { display: inline-block; transition: transform
 details.editgroup[open] > summary .chev { transform: rotate(90deg); }
 details.editgroup > summary .count { font-weight: 500; opacity: .7; }
 .editsearch { width: 100%; margin-bottom: 4px; }
+.seg.groupby { margin-left: auto; }
+.headpips { margin-left: 8px; letter-spacing: 2px; font-size: 12px; color: var(--accent); }
+.usedtag { margin-left: 6px; font-size: 11px; text-transform: none; letter-spacing: 0; color: var(--warn); }
+/* sticky combat strip (#27) */
+.combatbar {
+  position: sticky; top: calc(var(--hdr-h) + 6px); z-index: 10;
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  margin: 0 0 12px; padding: 6px 10px; border-radius: 14px;
+  background: var(--chrome); -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%);
+  box-shadow: var(--shadow), 0 0 0 .5px var(--line); font-size: 15px;
+}
+.cb-hp { display: inline-flex; align-items: center; gap: 4px; }
+.cb-hp b { font-size: 18px; }
+.cb-hp.low b { color: var(--warn); } .cb-hp.down b { color: var(--accent); }
+.cb-hp button, .cb-econ button { min-width: 30px; height: 30px; border-radius: 8px; background: var(--bg2); font-weight: 700; }
+.cb-temp { margin-left: 3px; font-size: 13px; font-weight: 600; color: var(--good); }
+.cb-ac { font-weight: 600; }
+.cb-econ { display: inline-flex; gap: 4px; }
+.cb-econ button.used { opacity: .35; text-decoration: line-through; }
+.cb-tag { font-size: 13px; font-weight: 600; padding: 4px 9px; border-radius: 999px; background: var(--bg2); }
+.cb-tag.conc { color: #0a6bd6; } .cb-tag.death, .cb-tag.warn { color: var(--accent); background: var(--accent-soft); }
+.cb-tag.exh { color: var(--warn); background: rgba(255,149,0,.15); }
+@media (min-width: 700px) { .combatbar { top: calc(var(--hdr-h) + 58px); } }
+/* two-column sheet (#30): abilities / saves / skills left, play state right. Phones: one column, same order. */
+@media (min-width: 1000px) {
+  main.wide { max-width: 1180px; }
+  main.wide .sheetcols { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 0 16px; align-items: start; }
+  main.wide .sheetcols .col > .card:first-child { margin-top: 0; }
+  main.wide .saves { grid-template-columns: repeat(3, 1fr); }
+}
 
 /* ============================================================
    SHEET (resolution panel + editors)
@@ -3774,6 +3804,7 @@ function render() {
   if (UI.tab === "sheet") renderSheet();
   if (UI.tab === "actions") renderActions();
   if (UI.tab === "edit") renderEdit();
+  $("main").classList.toggle("wide", UI.tab === "sheet");   // two-column sheet on big screens (#30)
   updateUndoBtn();
 }
 
@@ -3828,6 +3859,7 @@ function renderSheet() {
   const logHtml = ch.state.log.map(l => `<div>${esc(l.msg)}</div>`).join("") || `<span class="muted">Nothing yet — use an action!</span>`;
 
   $("#view-sheet").innerHTML = `
+    ${combatBarHtml(ch)}
     <div class="card namecard">
       ${ch.portrait ? `<img class="portrait" src="${ch.portrait}" alt="Portrait of ${esc(ch.name)}">` : `<div class="portrait placeholder">⚔️</div>`}
       <div style="flex:1;min-width:140px">
@@ -3848,6 +3880,7 @@ function renderSheet() {
       <div class="stat"><div class="v">${passivePerception(ch)}</div><div class="l">Pass. Perc.</div></div>
     </div>
 
+    <div class="sheetcols"><div class="col">
     <div class="abilities">${ABILITIES.map(a => `
       <button class="ab tap" onclick="rollAbility('${a}')" title="Roll a ${ABILITY_NAMES[a]} check"><div class="name">${a.toUpperCase()}</div><div class="mod">${fmtMod(ctx.mods[a])}</div><div class="score">${ch.abilities[a]}</div></button>`).join("")}
     </div>
@@ -3863,7 +3896,8 @@ function renderSheet() {
         const p = saveProfs(ch).includes(a);
         return `<button class="save ${p ? "trained" : ""}" onclick="rollSave('${a}')" title="Roll a ${ABILITY_NAMES[a]} saving throw"><span class="dot l${p ? 1 : 0}">${p ? "●" : "○"}</span><span class="sn">${a.toUpperCase()}</span><b>${fmtMod(saveMod(ch, a))}</b></button>`;
       }).join("")}</div>
-      ${saveBonusFx(ch) ? `<div class="hint" style="margin-top:6px">Includes ${fmtMod(saveBonusFx(ch))} from items/options.</div>` : ""}
+      ${(() => { const parts = computeStat(ch, "save.all").parts;   // name each source (item, Exhaustion …)
+        return parts.length ? `<div class="hint" style="margin-top:6px">Includes ${esc(parts.map(p => `${fmtMod(p.value)} ${p.label}`).join(", "))}.</div>` : ""; })()}
     </div>
 
     <div class="card">
@@ -3878,6 +3912,7 @@ function renderSheet() {
       <div class="langline"><b>Languages</b> ${ch.languages.length ? esc(ch.languages.join(", ")) : `<span class="muted">none — add in Edit → Character</span>`}</div>
     </div>
 
+    </div><div class="col">
     ${featuresCardHtml(ch)}
 
     <div class="card">
@@ -3949,7 +3984,8 @@ function renderSheet() {
         <button class="btn small" onclick="clearLog()">✕ Clear</button>
       </div>
       <div id="log">${logHtml}</div>
-    </div>`;
+    </div>
+    </div></div>`;
 }
 
 // Which sub-list of the Features card an action/option belongs to: its class, its species,
@@ -3960,6 +3996,30 @@ function featureGroup(ch, x) {
   if (s.type === "species") return { key: "species", label: s.name || "Species", order: 1 };
   if (s.type === "feat") return { key: "feat", label: "Feats", order: 2 };
   return { key: "other", label: "Items & other", order: 3 };
+}
+// Sticky strip at the top of the sheet (roadmap #27): HP ± , Temp, AC, the turn's action economy
+// and what's going on (Concentration, death saves, Exhaustion) stay visible while scrolling.
+function combatBarHtml(ch) {
+  const st = ch.state, econ = st.econ || {};
+  const conc = concentrationFlags(ch).map(f => f.label.replace(/^Concentration:\s*/i, ""));
+  const ds = deathState(ch), lv = exhaustionLevel(ch);
+  const status = [
+    conc.length ? `<span class="cb-tag conc" title="Concentrating">◎ ${esc(conc.join(", "))}</span>` : "",
+    st.hp === 0 ? `<span class="cb-tag death">☠ ${ds.s}✓ ${ds.f}✗</span>` : "",
+    lv ? `<span class="cb-tag exh">Exh ${lv}</span>` : "",
+    st.concCheck && conc.length ? `<span class="cb-tag warn">CON save DC ${concentrationDC(st.concCheck.damage)}</span>` : ""
+  ].join("");
+  return `<div class="combatbar">
+      <span class="cb-hp ${st.hp === 0 ? "down" : st.hp <= ch.maxHp / 4 ? "low" : ""}">
+        <button onclick="adjustHp(-1)" aria-label="1 damage">−</button>
+        <b>${st.hp}</b><span class="muted">/${ch.maxHp}</span>${st.tempHp ? `<span class="cb-temp">+${st.tempHp}</span>` : ""}
+        <button onclick="adjustHp(1)" aria-label="heal 1">+</button>
+      </span>
+      <span class="cb-ac" title="Armor Class">🛡 ${ch.ac + acBonus(ch)}</span>
+      <span class="cb-econ">${[["action", "A"], ["bonus", "B"], ["reaction", "R"]].map(([t, l]) =>
+        `<button class="${econ[t] ? "used" : ""}" onclick="toggleEcon('${t}')" title="${cap(t)}${econ[t] ? " (used)" : ""}">${l}</button>`).join("")}</span>
+      ${status}
+    </div>`;
 }
 function conditionsCardHtml(ch) {
   const lv = exhaustionLevel(ch);
@@ -4234,40 +4294,64 @@ function actionDamageSummary(ch, action) {
   return { main: `${r.stats.min}–${r.stats.max}`, sub: `⌀ ${r.stats.avg} ${r.damage.map(g => g.type).join("/")}` };
 }
 
+// Actions view groups: by type (weapons / cantrips / spell levels with slot pips / features) or
+// by action economy (Action / Bonus Action / Reaction / Other) — DB.settings.actionsGroupBy.
+function actionGroups(ch, items) {
+  if ((DB.settings.actionsGroupBy || "type") === "economy") {
+    const econ = ch.state.econ || {};
+    return [["action", "Action"], ["bonus", "Bonus Action"], ["reaction", "Reaction"]].map(([t, label]) =>
+      ({ label, used: !!econ[t], items: items.filter(a => (a.time || "action") === t) }))
+      .concat([{ label: "Other (no action)", items: items.filter(a => !["action", "bonus", "reaction"].includes(a.time || "action")) }]);
+  }
+  const slots = slotLevels(ch);
+  const groups = [
+    { label: "Weapons & Attacks", items: items.filter(a => a.kind === "weapon") },
+    { label: "Cantrips", items: items.filter(a => a.kind === "spell" && a.spellLevel === 0) },
+  ];
+  for (let l = 1; l <= 9; l++) {
+    const lvl = items.filter(a => a.kind === "spell" && a.spellLevel === l);
+    if (lvl.length) groups.push({ label: `Level ${l} Spells`, items: lvl, slot: slots.find(s => s.lvl === l && !s.pact) || slots.find(s => s.pact && s.lvl >= l) });
+  }
+  groups.push({ label: "Features", items: items.filter(a => a.kind === "feature") });
+  return groups;
+}
 function renderActions() {
   const ch = currentChar();
   const q = UI.search.toLowerCase();
   const match = a => (UI.filter === "all" || a.kind === UI.filter) &&
     (!q || a.name.toLowerCase().includes(q) || (a.description || "").toLowerCase().includes(q));
-  const groups = [
-    { label: "Weapons & Attacks", items: ch.actions.filter(a => a.kind === "weapon" && match(a)) },
-    { label: "Cantrips", items: ch.actions.filter(a => a.kind === "spell" && a.spellLevel === 0 && match(a)) },
-  ];
-  for (let l = 1; l <= 9; l++) {
-    const items = ch.actions.filter(a => a.kind === "spell" && a.spellLevel === l && match(a));
-    if (items.length) groups.push({ label: `Level ${l} Spells`, items });
-  }
-  groups.push({ label: "Features", items: ch.actions.filter(a => a.kind === "feature" && match(a)) });
+  const groups = actionGroups(ch, ch.actions.filter(match));
+  const by = DB.settings.actionsGroupBy || "type";
 
   const itemHtml = a => {
     const d = actionDamageSummary(ch, a);
+    const lvlPill = by === "economy" && a.kind === "spell" ? ` <span class="pill">${a.spellLevel ? "L" + a.spellLevel : "cantrip"}</span>` : "";
     return `<div class="actionitem" onclick="openAction('${a.id}')">
       <div class="info">
-        <div class="nm">${esc(a.name)} <span class="pill ${esc(a.time)}">${cap(a.time || "")}</span>${a.concentration ? ` <span class="pill">Conc.</span>` : ""}</div>
+        <div class="nm">${esc(a.name)} <span class="pill ${esc(a.time)}">${cap(a.time || "")}</span>${lvlPill}${a.concentration ? ` <span class="pill">Conc.</span>` : ""}</div>
         <div class="desc">${esc(a.description || "")}</div>
       </div>
       <div class="dmg">${d.main}<span class="sub">${esc(d.sub)}</span></div>
     </div>`;
   };
+  const head = g => {
+    const pips = g.slot ? ` <span class="headpips" title="${g.slot.free}/${g.slot.max} slots left${g.slot.pact ? " (Pact)" : ""}">${
+      Array.from({ length: g.slot.max }, (_, k) => k < g.slot.free ? "●" : "○").join("")}</span>` : "";
+    return `<div class="grouphead">${esc(g.label)}${g.used ? ` <span class="usedtag">used this turn</span>` : ""}${pips}</div>`;
+  };
 
+  const active = document.activeElement && document.activeElement.id === "actionSearch" ? document.activeElement.selectionStart : null;
   $("#view-actions").innerHTML = `
     <div class="filterbar">
-      <input type="search" placeholder="Search…" value="${esc(UI.search)}" oninput="UI.search=this.value;renderActions()">
+      <input type="search" id="actionSearch" placeholder="Search…" value="${esc(UI.search)}" oninput="UI.search=this.value;renderActions()">
       ${["all","weapon","spell","feature"].map(f =>
         `<button class="chip ${UI.filter === f ? "active" : ""}" onclick="UI.filter='${f}';renderActions()">${cap(f === "all" ? "all" : f + "s")}</button>`).join("")}
+      <span class="seg groupby" title="Group the list">${[["type", "By type"], ["economy", "By action"]].map(([v, t]) =>
+        `<button class="${by === v ? "on" : ""}" onclick="DB.settings.actionsGroupBy='${v}';saveDB();renderActions()">${t}</button>`).join("")}</span>
     </div>
-    ${groups.filter(g => g.items.length).map(g => `<div class="grouphead">${esc(g.label)}</div><div class="group">${g.items.map(itemHtml).join("")}</div>`).join("")
+    ${groups.filter(g => g.items.length).map(g => `${head(g)}<div class="group">${g.items.map(itemHtml).join("")}</div>`).join("")
       || `<div class="card muted">No actions found. Add some in the Edit tab.</div>`}`;
+  if (active !== null) { const inp = $("#actionSearch"); inp.focus(); inp.setSelectionRange(active, active); }   // keep typing
 }
 
 /* ---------------- RESOLUTION MODAL ---------------- */

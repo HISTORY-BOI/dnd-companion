@@ -66,12 +66,12 @@ refer back to them; add new ideas at the end of their section with the next free
 Structural differences to the other tools rather than single features. Agreed order:
 **32 + 33 first** (the foundation for #3 and #22), then **27 + 28**, then **30**.
 
-- [ ] **27. Sticky combat header** — HP ±, Temp, AC, Concentration / death-save status and the
+- [x] **27. Sticky combat header** *(2026-12-22)* — HP ±, Temp, AC, Concentration / death-save status and the
   Action / Bonus / Reaction chips stay visible while scrolling (D&D Beyond, Roll20).
-- [ ] **28. Group actions by action economy** — Action / Bonus Action / Reaction / Other as an
+- [x] **28. Group actions by action economy** *(2026-12-22)* — Action / Bonus Action / Reaction / Other as an
   alternative to weapons / cantrips / spell levels / features (D&D Beyond Actions tab).
-- [ ] **29. Slot pips in the spell-level headings** of the Actions list ("Level 1 ●●○○").
-- [ ] **30. Two-column layout on wide screens** — abilities / saves / skills left, the rest right
+- [x] **29. Slot pips in the spell-level headings** *(2026-12-22)* of the Actions list ("Level 1 ●●○○").
+- [x] **30. Two-column layout on wide screens** *(2026-12-22)* — abilities / saves / skills left, the rest right
   (Tidy 5e, D&D Beyond desktop). CSS only.
 - [ ] **31. Edit-in-place lock** — unlock the sheet to edit ability scores, AC, max HP, coins where
   they are; the Edit tab stays for building (Tidy 5e).
