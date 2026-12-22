@@ -32,6 +32,9 @@ refer back to them; add new ideas at the end of their section with the next free
 - [ ] **11. Grey out ineligible actions** — no slot left, bonus action already used, once-per-turn spent.
 - [ ] **12. Collapsible / reorderable sheet cards** (like the Features groups).
 - [ ] **13. Rest summary** — "Long rest: +12 HP, 3 slots, 2 HD, Inspiration".
+- [x] **36. Free casts without a slot** — species spells (Elven Lineage), Magic Initiate,
+  Favored Enemy's Hunter's Mark: N × per Long/Short Rest, chosen in the Use dialog, pips on
+  the sheet. *(2026-12-22 — found in the Finarfin coherency check)*
 - [ ] **20. Favorites** — pin the 3–5 most-used actions to the top of the sheet (Tidy 5e "Favorites").
 - [ ] **21. Free-form dice roller** — "4d6kh3", "2d20+5" from a small input, into the Log.
 - [ ] **22. "Where does this number come from?"** — tap a total (AC, skill, to-hit) to see its parts (DiceCloud).

@@ -1048,9 +1048,9 @@ const CLASS_LIBRARY = {
     features: [
       { level: 1, name: "Spellcasting (Ranger)", page: 119, description: "Half caster: Wisdom-based Ranger spells. Two prepared at level 1 (Cure Wounds and Ensnaring Strike recommended); swap one on a Long Rest.",
         procedure: "Spell ability Wisdom — your spell save DC is {DC}. Prepared spells by Ranger level: 2, 3, 4, 5, 6, 6, 7, 7, 9, 9, 10, 10, 11, 11, 12, 12, 14, 14, 15, 15. A Druidic Focus works as your spellcasting focus." },
-      { level: 1, name: "Favored Enemy", page: 119, grantsSpells: ["Hunter's Mark"],
+      { level: 1, name: "Favored Enemy", page: 119, grantsSpells: ["Hunter's Mark"], freeCast: { uses: "ceil(RANGER/4)+1", reset: "long" },
         description: "Hunter's Mark is always prepared, and you can cast it without a slot: twice per Long Rest (3 at Ranger 5, 4 at 9, 5 at 13, 6 at 17).",
-        procedure: "A free cast spends no slot — after pressing Use on Hunter's Mark, click the slot pip back on. Then toggle \"Hunter's Mark: marked target\" on attacks against that creature." },
+        procedure: "Hunter's Mark comes with its free casts: Use offers \"Free cast\" first (a slot is the fallback). Then toggle \"Hunter's Mark: marked target\" on attacks against that creature." },
       { level: 1, name: "Hunter's Mark: marked target", page: 119, as: "option",
         description: "Your attack hits the creature marked by your Hunter's Mark: +1d6 Force.",
         applies: { mode: "all", tags: [], actionIds: [] }, requires: "attack",
@@ -2483,7 +2483,8 @@ function freshState() {
     res: {}, econ: { action:false, bonus:false, reaction:false },
     flags: [], perTurnUsed: {}, log: [], inspiration: false,
     death: { s: 0, f: 0 }, concCheck: null,  // death saves; pending Concentration save {damage}
-    exhaustion: 0                             // 2024 Exhaustion level 0-6 (a condition, see conditionModifiers)
+    exhaustion: 0,                            // 2024 Exhaustion level 0-6 (a condition, see conditionModifiers)
+    freeUsed: {}                              // free casts spent per spell action id (action.freeCast)
   };
 }
 
@@ -3071,11 +3072,15 @@ function addClassFeatures(clsName, subclass, level, ch, onlyLevel) {
     for (const name of f.grantsSpells || []) {
       if (ch.actions.some(a => a.name === name)) continue;
       const sp = spellFromLibrary(name, ch);
-      if (sp) { sp.spellClass = clsName; sp.source = { type: "class", name: clsName }; ch.actions.push(sp); added++; }
+      if (sp) {
+        sp.spellClass = clsName; sp.source = { type: "class", name: clsName };
+        if (f.freeCast) sp.freeCast = Object.assign({}, f.freeCast);
+        ch.actions.push(sp); added++;
+      }
     }
     if (ch.options.some(has) || ch.actions.some(has)) continue;
     const copy = JSON.parse(JSON.stringify(f));
-    delete copy.as; delete copy.level; delete copy.grantsSpells;
+    delete copy.as; delete copy.level; delete copy.grantsSpells; delete copy.freeCast;
     const source = subFeats.includes(f) ? { type: "class", name: clsName, sub: subclass } : { type: "class", name: clsName };
     if (f.as === "option") {
       ch.options.push(makeOption(Object.assign(copy, { name: label, source })));
@@ -3440,6 +3445,18 @@ function scaleTerms(terms, mult) {
 }
 
 // Which slot levels can the character still consider (for pickers)? Returns [{lvl, free, max}]
+// Free casts (roadmap gap found on Finarfin): a spell action with freeCast = { uses, reset }
+// can be cast without a slot `uses` times per rest — species spells (Elven Lineage),
+// Magic Initiate, Favored Enemy's Hunter's Mark. uses = number or flat expression
+// ("ceil(RANGER/4)+1"); reset = "long" | "short". Cast at the spell's own level, no upcast.
+function freeCastMax(ch, a) { return a && a.freeCast ? Math.max(0, modValue(ch, a.freeCast.uses ?? 1)) : 0; }
+function freeCastLeft(ch, a) { return Math.max(0, freeCastMax(ch, a) - ((ch.state.freeUsed || {})[a.id] || 0)); }
+function resetFreeCasts(ch, kind) {   // kind "long" resets every free cast, "short" only short-rest ones
+  const used = ch.state.freeUsed || {};
+  for (const a of ch.actions) if (a.freeCast && (kind === "long" || a.freeCast.reset === "short")) delete used[a.id];
+  ch.state.freeUsed = used;
+}
+
 function slotLevels(ch) {
   const out = [];
   const pact = pactFor(ch);
@@ -3509,7 +3526,12 @@ function resolveSelection(ch, action, sel) {
   if (action.time && action.time !== "none") r.costs.push({ kind: "econ", time: action.time, label: cap(action.time) });
 
   // --- spell slot + upcast for leveled spells ---
-  if (action.kind === "spell" && action.spellLevel >= 1) {
+  const free = action.kind === "spell" && action.spellLevel >= 1 && action.freeCast && sel.useFree;
+  if (free) {
+    const left = freeCastLeft(ch, action), max = freeCastMax(ch, action);
+    r.costs.push({ kind: "free", id: action.id, label: `Free cast (${left}/${max} left, ${action.freeCast.reset === "short" ? "Short" : "Long"} Rest)` });
+    if (left <= 0) r.warnings.push(`No free cast of ${action.name} left — cast it with a spell slot instead.`);
+  } else if (action.kind === "spell" && action.spellLevel >= 1) {
     const lvl = sel.slotLevel || action.spellLevel;
     r.costs.push({ kind: isPact ? "pact" : "slot", level: lvl, label: `Level ${lvl} spell slot${isPact ? " (Pact)" : ""}` });
     const above = lvl - action.spellLevel;
@@ -3679,6 +3701,7 @@ function commitSelection(ch, action, sel, r) {
       if (!ch.state.flags.some(f => f.label === c.flag.label)) ch.state.flags.push({ id: uid(), label: c.flag.label, clear: c.flag.clear || "manual" });
     }
     else if (c.kind === "perTurn") { ch.state.perTurnUsed[c.id] = true; }
+    else if (c.kind === "free") { ch.state.freeUsed = ch.state.freeUsed || {}; ch.state.freeUsed[c.id] = (ch.state.freeUsed[c.id] || 0) + 1; parts.push("free cast"); }
   }
   const optNames = ch.options.filter(o => sel.opts.has(o.id)).map(o => o.name);
   logEvent(ch, `${action.name}${optNames.length ? " + " + optNames.join(", ") : ""}${parts.length ? ` (spent: ${parts.join(", ")})` : ""}`);
@@ -3700,6 +3723,7 @@ function newEncounter(ch) {
 }
 function shortRest(ch) {
   ch.state.pactUsed = 0;
+  resetFreeCasts(ch, "short");
   for (const res of ch.resources) if (res.reset === "short") ch.state.res[res.id] = 0;
   ch.state.flags = ch.state.flags.filter(f => f.clear !== "rest" && f.clear !== "turn" && f.clear !== "encounter");
   ch.state.econ = { action:false, bonus:false, reaction:false };
@@ -3713,6 +3737,7 @@ function longRest(ch) {
   for (const res of ch.resources) ch.state.res[res.id] = 0;
   ch.state.hdUsed = {}; // 2024: a Long Rest restores ALL spent Hit Point Dice
   ch.state.death = { s: 0, f: 0 }; ch.state.concCheck = null;
+  resetFreeCasts(ch, "long");
   if (exhaustionLevel(ch) > 0 && exhaustionLevel(ch) < 6) {   // a Long Rest removes 1 Exhaustion level
     ch.state.exhaustion = exhaustionLevel(ch) - 1;
     logEvent(ch, `Long rest: Exhaustion ${ch.state.exhaustion + 1} → ${ch.state.exhaustion}`);
@@ -3772,6 +3797,12 @@ function renderSheet() {
   } else if (pact) {
     slotHtml = `<div class="slotrow"><span class="lvl">L${pact.lvl}</span>${pipsHtml(pact.n, ch.state.pactUsed, "togglePact.bind(null)")} <span class="muted">Pact Magic (short rest)</span></div>`;
   }
+
+  const freeSpells = ch.actions.filter(a => a.freeCast && a.kind === "spell");
+  const freeHtml = freeSpells.length ? `${slotHtml ? `<div class="hint" style="margin-top:10px">Free casts (no slot)</div>` : ""}` +
+    freeSpells.map(a => { const max = freeCastMax(ch, a), used = Math.min(max, (ch.state.freeUsed || {})[a.id] || 0);
+      return `<div class="slotrow"><span style="min-width:150px;font-weight:600">${esc(a.name)}</span>${pipsHtml(max, used, `toggleFreeCast.bind(null,'${a.id}')`)}
+        <span class="muted">(${a.freeCast.reset === "short" ? "short" : "long"} rest)</span></div>`; }).join("") : "";
 
   const resHtml = ch.resources.map(res => {
     const used = ch.state.res[res.id] || 0;
@@ -3888,7 +3919,7 @@ function renderSheet() {
       </div>
     </div>
 
-    ${slotHtml ? `<div class="card"><h3>Spell Slots</h3>${slotHtml}</div>` : ""}
+    ${slotHtml || freeHtml ? `<div class="card"><h3>${slotHtml ? "Spell Slots" : "Free Casts"}</h3>${slotHtml}${freeHtml}</div>` : ""}
 
     ${useResources() ? `<div class="card"><h3>Resources</h3>${resHtml}</div>` : ""}
 
@@ -4161,6 +4192,12 @@ function toggleSlot(lvlIdx, pipIdx) {
   ch.state.slotsUsed[lvlIdx] = pipIdx < max - used ? used + 1 : used - 1;
   saveDB(); renderSheet();
 }
+function toggleFreeCast(id, pipIdx) {
+  snapshot("free cast"); const ch = currentChar(); const a = ch.actions.find(x => x.id === id);
+  const max = freeCastMax(ch, a), used = (ch.state.freeUsed = ch.state.freeUsed || {})[id] || 0;
+  ch.state.freeUsed[id] = pipIdx < max - used ? used + 1 : used - 1;
+  saveDB(); renderSheet();
+}
 function togglePact(pipIdx) {
   snapshot("pact slot"); const ch = currentChar(); const pact = pactFor(ch);
   ch.state.pactUsed = pipIdx < pact.n - ch.state.pactUsed ? ch.state.pactUsed + 1 : ch.state.pactUsed - 1;
@@ -4231,7 +4268,8 @@ function renderActions() {
 function openAction(id) {
   const ch = currentChar();
   const action = ch.actions.find(a => a.id === id);
-  const sel = { opts: new Set(), slotLevel: action.spellLevel || null, optSlots: {} };
+  const sel = { opts: new Set(), slotLevel: action.spellLevel || null, optSlots: {},
+                useFree: !!action.freeCast && freeCastLeft(ch, action) > 0 };
   // pre-check default-on options
   for (const o of ch.options) if (o.defaultOn && optionApplies(o, action)) sel.opts.add(o.id);
   UI.modal = { actionId: id, sel, attackRoll: null, damageRoll: null, healRoll: null, forceCrit: false };
@@ -4477,7 +4515,12 @@ function renderActionModal() {
 
   // slot picker for leveled spells
   let slotPick = "";
-  if (action.kind === "spell" && action.spellLevel >= 1) {
+  const freeLeft = action.freeCast ? freeCastLeft(ch, action) : 0;
+  const freePick = action.kind === "spell" && action.spellLevel >= 1 && action.freeCast
+    ? `<div class="seg" style="margin:8px 0">
+        <button class="${m.sel.useFree ? "on" : ""}" onclick="UI.modal.sel.useFree=true;renderActionModal()">Free cast (${freeLeft}/${freeCastMax(ch, action)})</button>
+        <button class="${m.sel.useFree ? "" : "on"}" onclick="UI.modal.sel.useFree=false;renderActionModal()">Spell slot</button></div>` : "";
+  if (action.kind === "spell" && action.spellLevel >= 1 && !(action.freeCast && m.sel.useFree)) {
     const choices = levels.filter(s => s.lvl >= action.spellLevel);
     slotPick = `<div style="margin:8px 0"><b>Cast with slot:</b>
       <select onchange="UI.modal.sel.slotLevel=parseInt(this.value);UI.modal.damageRoll=null;renderActionModal()">
@@ -4537,7 +4580,7 @@ function renderActionModal() {
         <button onclick="closeModal()">✕</button>
       </div>
       <p class="muted" style="margin-bottom:8px">${esc(action.description || "")}</p>
-      ${slotPick}
+      ${freePick}${slotPick}
       ${opts.length ? `<h3 style="margin:16px 16px 7px">Options</h3><div class="group">${optHtml}</div>` : ""}
       ${warn}
       <div class="instructions"><ol>${r.steps.map(s => `<li>${s}</li>`).join("")}</ol>
@@ -4943,6 +4986,15 @@ function actionFormHtml(ch, a) {
         <label style="flex-direction:row;align-items:center;gap:6px">Concentration <input type="checkbox" ${a.concentration ? "checked" : ""} onchange="updAction('${a.id}','concentration',this.checked)"></label>
         <label style="flex-direction:row;align-items:center;gap:6px">Once per turn <input type="checkbox" ${a.oncePerTurn ? "checked" : ""} onchange="updAction('${a.id}','oncePerTurn',this.checked)"></label>
       </div>
+      ${a.spellLevel >= 1 ? `<div class="formrow">
+        <label style="flex-direction:row;align-items:center;gap:6px" title="Species spells (Elven Lineage), Magic Initiate, Favored Enemy …">Free cast without a slot
+          <input type="checkbox" ${a.freeCast ? "checked" : ""} onchange="updAction('${a.id}','freeCast',this.checked ? { uses: 1, reset: 'long' } : undefined)"></label>
+        ${a.freeCast ? `<label>Times <input type="text" style="width:120px" value="${esc(String(a.freeCast.uses ?? 1))}" onchange="updFreeCast('${a.id}','uses',modInput(this.value))"></label>
+        <label>Per <select onchange="updFreeCast('${a.id}','reset',this.value)">
+          <option value="long" ${a.freeCast.reset !== "short" ? "selected" : ""}>Long Rest</option>
+          <option value="short" ${a.freeCast.reset === "short" ? "selected" : ""}>Short Rest</option></select></label>
+        <span class="hint" style="align-self:flex-end">now ${freeCastMax(ch, a)} × · e.g. <code>1</code>, <code>PB</code>, <code>ceil(RANGER/4)+1</code></span>` : ""}
+      </div>` : ""}
     </fieldset>
     <fieldset><legend>Costs & markers</legend>
       ${useResources() ? `${costRows}<button class="btn small" onclick="addActionCost('${a.id}')" ${ch.resources.length ? "" : "disabled title='no resources defined'"}>＋ Resource cost</button>` : ""}
@@ -4983,6 +5035,7 @@ function updAction(id, f, v) { findAction(id)[f] = v; saveDB(); renderEdit(); }
 function updDamage(id, i, f, v) { findAction(id).damage[i][f] = v; saveDB(); renderEdit(); }
 function addDamage(id) { findAction(id).damage.push({ expr: "1d6", type: "slashing" }); saveDB(); renderEdit(); }
 function removeDamage(id, i) { findAction(id).damage.splice(i, 1); saveDB(); renderEdit(); }
+function updFreeCast(id, f, v) { const a = findAction(id); a.freeCast = Object.assign({ uses: 1, reset: "long" }, a.freeCast, { [f]: v }); saveDB(); renderEdit(); }
 function updUpcastMode(id, mode) {
   const a = findAction(id);
   a.upcast = mode === "none" ? null : (mode === "count" ? { mode: "count" } : { mode: "dice", expr: "1d6", type: (a.damage[0] && a.damage[0].type) || "fire" });

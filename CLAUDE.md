@@ -105,7 +105,8 @@ Decisions already made with the user (don't relitigate):
   (`1d8+MOD`, `ceil(ROGUE/2)d6`; symbols L/PB/MOD/STR…CHA and ROGUE/RANGER/… = levels in
   that class — **class features scale with their class symbol, never `L`**, which is total
   character level for feats and cantrips). `spellLevel` + `upcast`
-  (`{mode:"dice",expr,type}` or `{mode:"count"}`), `count`/`countLabel` for
+  (`{mode:"dice",expr,type}` or `{mode:"count"}`), `freeCast: {uses, reset}` (cast without a slot
+  N × per rest; `uses` may be an expression; spent in `state.freeUsed`), `count`/`countLabel` for
   multi-projectile spells, `damageScale:"cantrip"` for 5/11/17 scaling.
 - Option: `applies` (all | tags | actionIds) + `effects` (dice[], advantage,
   autoCrit, attackBonus, slotCost+upcast, resourceCosts, time, speedZero,

@@ -146,6 +146,30 @@ check("cloak: Stealth modifier unchanged", skillMod(itemRogue, "Stealth") === st
 check("Perception +1 bonus and adv => passive +6", passivePerception(itemRogue) === ppBefore + 6, passivePerception(itemRogue));
 check("ring: +1 AC", itemRogue.ac + acBonus(itemRogue) === acBefore + 1);
 check("sheet-only option never on an action", !optionApplies(cloak, ibow));
+// --- free casts (Elven Lineage, Magic Initiate, Favored Enemy) ---
+{
+  const ch = seedRogue();                                   // no spell slots at all
+  const ls = spellFromLibrary("Longstrider", ch); ls.freeCast = { uses: 1, reset: "long" }; ch.actions.push(ls);
+  const free = { opts: new Set(), slotLevel: 1, optSlots: {}, useFree: true };
+  let r = resolveSelection(ch, ls, free);
+  check("free cast: no slot cost, no slot warning", r.costs.some(c => c.kind === "free") && !r.costs.some(c => c.kind === "slot") && !r.warnings.length, r.warnings);
+  commitSelection(ch, ls, free, r);
+  check("free cast: spent (0 left)", freeCastLeft(ch, ls) === 0);
+  r = resolveSelection(ch, ls, free);
+  check("free cast used up → warning", r.warnings.some(w => /No free cast/.test(w)));
+  const slot = resolveSelection(ch, ls, { opts: new Set(), slotLevel: 1, optSlots: {}, useFree: false });
+  check("choosing a slot instead → slot cost (and no slot left for a Rogue)", slot.costs.some(c => c.kind === "slot") && slot.warnings.some(w => /slot/.test(w)));
+  shortRest(ch);
+  check("short rest doesn't restore a long-rest free cast", freeCastLeft(ch, ls) === 0);
+  longRest(ch);
+  check("long rest restores it", freeCastLeft(ch, ls) === 1);
+  ls.freeCast = { uses: "PB", reset: "short" };
+  check("uses as an expression (PB = 3)", freeCastMax(ch, ls) === 3);
+  ch.classes.push({ cls: "Ranger", subclass: "", level: 5 });
+  const hm = spellFromLibrary("Hunter's Mark", ch); hm.freeCast = { uses: "ceil(RANGER/4)+1", reset: "long" };
+  check("Favored Enemy scaling: Ranger 5 → 3 free casts", freeCastMax(ch, hm) === 3);
+}
+
 // --- Exhaustion (condition, PHB p. 366) ---
 {
   const ch = seedRogue();

@@ -132,7 +132,8 @@ setTimeout(() => {
     check("multiclass UI appears", /d10 Hit Die/.test(editHtml()) && /Spell slots of a level-1 Ranger/.test(editHtml()) && !/Hit die <select/.test(editHtml()));
     w.eval(`UI.tab="sheet"; render()`);
     const sheet = d.querySelector("#view-sheet").textContent;
-    check("sheet: split Hit Dice + 2 slot pips", /Hit dice \(d8\): 5 \/ 5/.test(sheet) && /Hit dice \(d10\): 1 \/ 1/.test(sheet) && d.querySelectorAll("#view-sheet .slotrow .pip").length === 2, sheet.match(/Hit dice[^\n]*/g));
+    check("sheet: split Hit Dice + 2 slot pips", /Hit dice \(d8\): 5 \/ 5/.test(sheet) && /Hit dice \(d10\): 1 \/ 1/.test(sheet) && [...d.querySelectorAll("#view-sheet .slotrow")].filter(r => r.querySelector(".lvl")).reduce((n, r) => n + r.querySelectorAll(".pip").length, 0) === 2, sheet.match(/Hit dice[^\n]*/g));
+    check("Favored Enemy: Hunter's Mark has 2 free casts on the sheet", [...d.querySelectorAll("#view-sheet .slotrow")].some(r => r.textContent.includes("Hunter's Mark") && r.querySelectorAll(".pip").length === 2));
     const hm = syl.actions.find(a => a.name === "Hunter's Mark");
     const rHm = G(`resolveSelection(currentChar(), currentChar().actions.find(a => a.name === "Hunter's Mark"), { opts: new Set(), slotLevel: 1, optSlots: {} })`);
     check("Hunter's Mark: bonus action + level-1 slot", rHm.costs.some(c => c.kind === "slot" && c.level === 1) && rHm.costs.some(c => c.time === "bonus"));
@@ -282,6 +283,24 @@ setTimeout(() => {
     check("adding a species never lowers a hand-set Speed (Wood Elf 35)", G("currentChar().speed") === 35);
     G(`addSpecies("Goliath")`);
     check("…but raises a lower one (Goliath 35 stays 35, Human would not lower it)", G("currentChar().speed") === 35);
+    w.menuAction("delete");
+
+    // ---- free casts in the UI ----
+    w.menuAction("new");
+    G(`(() => { const ch = currentChar(); ch.actions.push(spellFromLibrary("Longstrider", ch)); UI.tab = "edit"; UI.editTab = "actions"; UI.editActionId = ch.actions[0].id; render(); })()`);
+    const freeBox = () => [...d.querySelectorAll("#view-edit label")].find(l => l.textContent.trim().startsWith("Free cast without a slot"));
+    check("spell editor offers 'Free cast without a slot'", !!freeBox());
+    freeBox().querySelector("input").checked = true; freeBox().querySelector("input").dispatchEvent(new w.Event("change"));
+    check("ticking it sets 1 × per Long Rest", JSON.stringify(G("currentChar().actions[0].freeCast")) === JSON.stringify({ uses: 1, reset: "long" }));
+    G(`UI.editActionId = null; UI.tab = "sheet"; render(); openAction(currentChar().actions[0].id)`);
+    const modalTxt = () => d.querySelector("#modalRoot").textContent;
+    check("Use dialog defaults to the free cast", /Free cast \(1\/1\)/.test(modalTxt()) && !/Cast with slot/.test(modalTxt()));
+    G("doCommit()");
+    check("after Use: free cast spent, pip shown on the sheet, no slot touched",
+      G("freeCastLeft(currentChar(), currentChar().actions[0])") === 0 && d.querySelector("#view-sheet").textContent.includes("Free Casts") &&
+      JSON.stringify(G("currentChar().state.slotsUsed")) === JSON.stringify([0,0,0,0,0,0,0,0,0]));
+    w.undoLast();
+    check("undo gives the free cast back", G("freeCastLeft(currentChar(), currentChar().actions[0])") === 1);
     w.menuAction("delete");
 
     // ---- explicit sources (v7, roadmap #33) ----
