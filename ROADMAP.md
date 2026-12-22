@@ -31,6 +31,9 @@ refer back to them; add new ideas at the end of their section with the next free
 - [ ] **10. Spend Hit Dice on a Short Rest** — rolls the die + CON and heals.
 - [ ] **11. Grey out ineligible actions** — no slot left, bonus action already used, once-per-turn spent.
 - [ ] **12. Collapsible / reorderable sheet cards** (like the Features groups).
+- [x] **38. Grouped, searchable Edit lists** — Edit → Actions / Options in foldable groups
+  (Weapons, Spells, per class, species, Feats, Items, Custom) with a find box; your manual order
+  is kept inside each group. *(2026-12-22)*
 - [ ] **13. Rest summary** — "Long rest: +12 HP, 3 slots, 2 HD, Inspiration".
 - [x] **36. Free casts without a slot** — species spells (Elven Lineage), Magic Initiate,
   Favored Enemy's Hunter's Mark: N × per Long/Short Rest, chosen in the Use dialog, pips on
@@ -82,6 +85,22 @@ Structural differences to the other tools rather than single features. Agreed or
   turns it on (Foundry, D&D Beyond). Pairs with #16.
 - [ ] **35. Rest dialog** — Short Rest: choose Hit Dice to spend and see what resets; Long Rest:
   summary. Merges #10 and #13.
+
+## G. Character creation
+
+- [ ] **37. Character creation dialog** — a step-by-step wizard following PHB ch. 2 (pp. 34–43),
+  filling every field by the rules instead of editing a blank character:
+  1. *Choose a class* (p. 34) — class, level 1 features, skill choices from the class list,
+     weapon/armor/tool proficiencies, saving throws, starting equipment option A/B or gold.
+  2. *Determine origin* (p. 36) — background (2 skills, tool, Origin feat, equipment or 50 GP),
+     species (traits, size, speed, lineage choices like Elven Lineage → free-cast spells #36),
+     languages: Common + 2 standard (+ class extras like Thieves' Cant).
+  3. *Determine ability scores* (p. 38) — standard array / point buy / 4d6-drop-lowest, then the
+     background's +2/+1 or +1/+1/+1 (only the three listed abilities).
+  4. *Alignment* (p. 39) and 5. *Details* (p. 40) — HP at level 1 (max die + CON), AC from the
+     chosen armor, Initiative, Passive Perception, spell slots / prepared spells, name, portrait.
+  Builds on the libraries (`CLASS_LIBRARY`, `BACKGROUND_LIBRARY`, `SPECIES_LIBRARY`, `FEAT_LIBRARY`),
+  `levelUpPreview()` for levels above 1, and `docs/` for a plan before building.
 
 ## Sources
 

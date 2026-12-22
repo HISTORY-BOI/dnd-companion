@@ -386,6 +386,12 @@ textarea.notes { width: 100%; min-height: 320px; resize: vertical; display: bloc
   font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .03em;
   color: var(--ink-soft); margin: 22px 16px 7px;
 }
+details.editgroup > summary.grouphead { display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; margin: 16px 4px 8px; }
+details.editgroup > summary::-webkit-details-marker { display: none; }
+details.editgroup > summary .chev { display: inline-block; transition: transform .2s; font-size: 16px; }
+details.editgroup[open] > summary .chev { transform: rotate(90deg); }
+details.editgroup > summary .count { font-weight: 500; opacity: .7; }
+.editsearch { width: 100%; margin-bottom: 4px; }
 
 /* ============================================================
    SHEET (resolution panel + editors)
@@ -4867,9 +4873,9 @@ function removeResource(i) { const ch = currentChar(); delete ch.state.res[ch.re
 
 /* ----- Actions editor ----- */
 function editActionsHtml(ch) {
-  const rows = ch.actions.map((a, i) => UI.editActionId === a.id ? actionFormHtml(ch, a) : `
-    <div class="actionitem" draggable="true" onclick="UI.editActionId='${a.id}';renderEdit()"
-      ondragstart="dragRow(event,${i},'actions')" ondragover="overRow(event,this)" ondragleave="this.classList.remove('dragover')" ondrop="dropRow(event,${i},'actions',this)">
+  const rows = editListHtml(ch, "actions", (a, i, g) => UI.editActionId === a.id ? actionFormHtml(ch, a) : `
+    <div class="actionitem" draggable="true" data-name="${esc(a.name.toLowerCase())}" onclick="UI.editActionId='${a.id}';renderEdit()"
+      ondragstart="dragRow(event,${i},'actions','${esc(g)}')" ondragover="overRow(event,this)" ondragleave="this.classList.remove('dragover')" ondrop="dropRow(event,${i},'actions',this,'${esc(g)}')">
       <span class="draghandle" title="drag to sort" onclick="event.stopPropagation()">⠿</span>
       <div class="info"><div class="nm">${esc(a.name)} <span class="pill">${esc(a.kind)}</span></div>
       <div class="desc">${esc(a.description || "")}</div></div>
@@ -4878,7 +4884,7 @@ function editActionsHtml(ch) {
         <button onclick="event.stopPropagation();moveItem('actions',${i},1)" title="move down">▼</button>
       </span>
       <span class="muted">✎</span>
-    </div>`).join("");
+    </div>`);
   return `${rows}
     <div class="btnrow" style="margin-top:10px">
       <button class="btn" onclick="addAction()">＋ New action</button>
@@ -5010,11 +5016,69 @@ function actionFormHtml(ch, a) {
 
 /* ----- list sorting (drag & drop + arrows) ----- */
 function listOf(kind) { const ch = currentChar(); return kind === "actions" ? ch.actions : ch.options; }
-function dragRow(ev, i, kind) { UI.drag = { i, kind }; ev.dataTransfer.effectAllowed = "move"; }
+
+// Edit lists are shown in foldable groups (like the sheet's Features card). The stored order is
+// still the user's: groups only filter it, ▲▼ and drag & drop move within a group.
+function editGroup(ch, kind, x) {
+  if (kind === "actions") {
+    if (x.kind === "weapon") return { key: "weapons", label: "Weapons", order: 0 };
+    if (x.kind === "spell") return { key: "spells", label: "Spells", order: 1 };
+    const g = featureGroup(ch, x);
+    return g.key === "other" ? { key: "other", label: "Custom & other", order: 9 } : { key: g.key, label: g.label, order: g.order + 2 };
+  }
+  const g = featureGroup(ch, x);
+  if (g.key !== "other") return g;
+  return sourceOf(ch, x).type === "item" ? { key: "items", label: "Items", order: 8 } : { key: "custom", label: "Custom", order: 9 };
+}
+function editListHtml(ch, kind, rowHtml) {
+  const list = listOf(kind), editing = kind === "actions" ? UI.editActionId : UI.editOptionId;
+  const closed = UI.closedEditGroups || (UI.closedEditGroups = new Set());
+  const q = ((UI.editQuery || {})[kind] || "").trim().toLowerCase();
+  const groups = new Map();
+  list.forEach((x, i) => {
+    const g = editGroup(ch, kind, x);
+    if (!groups.has(g.key)) groups.set(g.key, Object.assign(g, { rows: [], hits: 0 }));
+    const hit = !q || x.name.toLowerCase().includes(q);
+    groups.get(g.key).rows.push({ html: rowHtml(x, i, g.key), hit, editing: x.id === editing });
+    if (hit) groups.get(g.key).hits++;
+  });
+  const sorted = [...groups.values()].sort((a, b) => a.order - b.order || a.label.localeCompare(b.label));
+  const body = sorted.map(g => {
+    const open = q ? g.hits > 0 : !closed.has(kind + ":" + g.key) || g.rows.some(r => r.editing);
+    return `<details class="editgroup ${q && !g.hits ? "hidden" : ""}" data-key="${esc(g.key)}" ${open ? "open" : ""}
+        ontoggle="if(!(UI.editQuery||{})['${kind}'])toggleEditGroup('${kind}','${esc(g.key)}',this.open)">
+      <summary class="grouphead"><span class="chev">›</span>${esc(g.label)} <span class="count">${g.rows.length}</span></summary>
+      ${g.rows.map(r => r.hit || r.editing ? r.html : r.html.replace('class="actionitem"', 'class="actionitem hidden"')).join("")}
+    </details>`;
+  }).join("");
+  const search = list.length > 6 ? `<input type="search" class="editsearch" placeholder="Find ${kind === "actions" ? "an action" : "an option"}…"
+      value="${esc((UI.editQuery || {})[kind] || "")}" oninput="filterEditList('${kind}',this.value)">` : "";
+  return search + body;
+}
+function toggleEditGroup(kind, key, isOpen) {
+  const closed = UI.closedEditGroups || (UI.closedEditGroups = new Set());
+  if (isOpen) closed.delete(kind + ":" + key); else closed.add(kind + ":" + key);
+}
+// Filters in place (no re-render, so the search field keeps focus while typing).
+function filterEditList(kind, value) {
+  (UI.editQuery = UI.editQuery || {})[kind] = value;
+  const q = value.trim().toLowerCase();
+  const closed = UI.closedEditGroups || new Set();
+  for (const g of $$("#view-edit details.editgroup")) {
+    let hits = 0;
+    for (const row of g.querySelectorAll(".actionitem[data-name]")) {
+      const hit = !q || row.dataset.name.includes(q);
+      row.classList.toggle("hidden", !hit); if (hit) hits++;
+    }
+    g.classList.toggle("hidden", !!q && !hits);
+    g.open = q ? hits > 0 : !closed.has(kind + ":" + g.dataset.key);
+  }
+}
+function dragRow(ev, i, kind, g) { UI.drag = { i, kind, g }; ev.dataTransfer.effectAllowed = "move"; }
 function overRow(ev, el) { ev.preventDefault(); el.classList.add("dragover"); }
-function dropRow(ev, i, kind, el) {
+function dropRow(ev, i, kind, el, g) {
   ev.preventDefault(); el.classList.remove("dragover");
-  if (!UI.drag || UI.drag.kind !== kind) return;
+  if (!UI.drag || UI.drag.kind !== kind || UI.drag.g !== g) return;   // only within one group
   moveItemTo(kind, UI.drag.i, i); UI.drag = null;
 }
 function moveItemTo(kind, from, to) {
@@ -5024,9 +5088,12 @@ function moveItemTo(kind, from, to) {
   arr.splice(to, 0, x);
   saveDB(); renderEdit();
 }
+// ▲▼ jump over items of other groups: "up" means up within the item's own group.
 function moveItem(kind, i, d) {
-  const j = i + d;
-  if (j < 0 || j >= listOf(kind).length) return;
+  const ch = currentChar(), arr = listOf(kind), g = editGroup(ch, kind, arr[i]).key;
+  let j = i + d;
+  while (j >= 0 && j < arr.length && editGroup(ch, kind, arr[j]).key !== g) j += d;
+  if (j < 0 || j >= arr.length) return;
   moveItemTo(kind, i, j);
 }
 
@@ -5089,9 +5156,9 @@ function deleteAction(id) {
 
 /* ----- Options editor ----- */
 function editOptionsHtml(ch) {
-  const rows = ch.options.map((o, i) => UI.editOptionId === o.id ? optionFormHtml(ch, o) : `
-    <div class="actionitem" draggable="true" onclick="UI.editOptionId='${o.id}';renderEdit()"
-      ondragstart="dragRow(event,${i},'options')" ondragover="overRow(event,this)" ondragleave="this.classList.remove('dragover')" ondrop="dropRow(event,${i},'options',this)">
+  const rows = editListHtml(ch, "options", (o, i, g) => UI.editOptionId === o.id ? optionFormHtml(ch, o) : `
+    <div class="actionitem" draggable="true" data-name="${esc(o.name.toLowerCase())}" onclick="UI.editOptionId='${o.id}';renderEdit()"
+      ondragstart="dragRow(event,${i},'options','${esc(g)}')" ondragover="overRow(event,this)" ondragleave="this.classList.remove('dragover')" ondrop="dropRow(event,${i},'options',this,'${esc(g)}')">
       <span class="draghandle" title="drag to sort" onclick="event.stopPropagation()">⠿</span>
       <div class="info"><div class="nm">${esc(o.name)}</div><div class="desc">${esc(o.description || "")}</div></div>
       <span class="rowmove">
@@ -5099,7 +5166,7 @@ function editOptionsHtml(ch) {
         <button onclick="event.stopPropagation();moveItem('options',${i},1)" title="move down">▼</button>
       </span>
       <span class="muted">✎</span>
-    </div>`).join("");
+    </div>`);
   return `<div class="hint" style="margin-bottom:10px">Options are toggles that appear on matching actions — combos like Sneak Attack, Steady Aim, Divine Smite, feats, fighting styles, magic weapons… Items like a cloak can also change skills or AC (Sheet modifiers).</div>
     ${rows}<div class="btnrow" style="margin-top:10px">
       <button class="btn" onclick="addOption()">＋ New option</button>

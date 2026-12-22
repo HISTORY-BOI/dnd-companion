@@ -86,10 +86,15 @@ setTimeout(() => {
     const firstAction = w.currentChar().actions[0].id;
     w.eval(`UI.editTab="actions";UI.editActionId=null;renderEdit()`);
     check("drag handles present", d.querySelector("#view-edit .draghandle") !== null);
-    w.moveItem("actions", 0, 1);
-    check("arrow sorting moved first action down", w.currentChar().actions[1].id === firstAction);
-    w.moveItem("actions", 1, -1);
-    check("moved back up", w.currentChar().actions[0].id === firstAction);
+    // ▲▼ move within the item's edit group: "down" passes the next item of the SAME group
+    const pair = G(`(() => { const ch = currentChar(), k = a => editGroup(ch, "actions", a).key;
+      for (let i = 0; i < ch.actions.length; i++) { const j = ch.actions.findIndex((a, n) => n > i && k(a) === k(ch.actions[i])); if (j > 0) return [i, j]; }
+      return null; })()`);
+    const movedId = w.currentChar().actions[pair[0]].id;
+    w.moveItem("actions", pair[0], 1);
+    check("arrow sorting moved an action down within its group", w.currentChar().actions[pair[1]].id === movedId, pair);
+    w.moveItem("actions", pair[1], -1);
+    check("moved back up", w.currentChar().actions[pair[0]].id === movedId);
     w.eval(`UI.editTab="options";renderEdit()`);
     const optCountBefore = w.currentChar().options.length;
     const gwmIdx = G(`FEAT_LIBRARY.findIndex(f => f.name.startsWith("Great Weapon Master"))`);
@@ -284,6 +289,27 @@ setTimeout(() => {
     G(`addSpecies("Goliath")`);
     check("…but raises a lower one (Goliath 35 stays 35, Human would not lower it)", G("currentChar().speed") === 35);
     w.menuAction("delete");
+
+    // ---- grouped, searchable Edit lists ----
+    G(`DB.currentId = DB.characters.find(c => c.name.startsWith("Sylas")).id; UI.tab = "edit"; UI.editTab = "actions"; UI.editActionId = null; UI.editQuery = {}; render()`);
+    const groupKeys = () => [...d.querySelectorAll("#view-edit details.editgroup")].map(g => g.dataset.key);
+    check("edit actions grouped: weapons first, then Rogue", groupKeys()[0] === "weapons" && groupKeys().includes("class:Rogue"), groupKeys());
+    const order = () => G("currentChar().actions.map(a => a.name)").join(",");
+    const before = order();
+    const lastWeapon = G(`currentChar().actions.map(a => a.kind).lastIndexOf("weapon")`);
+    w.moveItem("actions", lastWeapon, 1);
+    check("▼ on the last weapon does nothing (no other weapon below)", order() === before);
+    w.filterEditList("actions", "dodge");
+    const visible = [...d.querySelectorAll("#view-edit .actionitem:not(.hidden)")].map(r => r.dataset.name);
+    check("search filters rows and hides empty groups", JSON.stringify(visible) === JSON.stringify(["uncanny dodge"]) &&
+      d.querySelector('#view-edit details.editgroup[data-key="weapons"]').classList.contains("hidden"), visible);
+    w.filterEditList("actions", "");
+    w.toggleEditGroup("actions", "weapons", false); G("renderEdit()");
+    check("folded group stays folded after re-render", !d.querySelector('#view-edit details.editgroup[data-key="weapons"]').open);
+    G(`UI.editActionId = currentChar().actions.find(a => a.kind === "weapon").id; renderEdit()`);
+    check("…but opens when one of its items is being edited", d.querySelector('#view-edit details.editgroup[data-key="weapons"]').open);
+    G(`UI.editActionId = null; UI.closedEditGroups.clear(); UI.editTab = "options"; renderEdit()`);
+    check("edit options grouped (Rogue, Feats)", groupKeys().includes("class:Rogue") && groupKeys().includes("feat"), groupKeys());
 
     // ---- free casts in the UI ----
     w.menuAction("new");

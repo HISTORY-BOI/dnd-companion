@@ -90,6 +90,8 @@ Decisions already made with the user (don't relitigate):
   data — `fromClass` is gone). `classItems()` and the Features groups read `source`. `levelUpPreview(ch, cls)` is pure
   (works on a copy) and feeds the "Preview level-up" modal; `applyLevelUp()` commits it.
   Actions/options order is user-sorted (drag & drop or ▲▼ in the Edit lists) — don't re-sort.
+  The Edit lists only *display* it in groups (`editGroup()`: weapons, spells, per class, species,
+  feats, items, custom); ▲▼ and drag & drop move within a group.
 - Reference libraries (§1) are all instantiated into the ordinary Action/Option
   model, never consumed directly by the engine: `weaponAction()`, `featOption()` /
   `featFeature()`, `spellFromLibrary()`, `addSpecies()`, `addBackground()`,
