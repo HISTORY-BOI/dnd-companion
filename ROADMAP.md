@@ -32,7 +32,7 @@ refer back to them; add new ideas at the end of their section with the next free
 - [x] **9. Damage / healing input** — type "-12"; Temp HP absorbs first.
 - [x] **10. Spend Hit Dice on a Short Rest** — rolls the die + CON and heals.
 - [x] **11. Grey out ineligible actions** — no slot left, bonus action already used, once-per-turn spent.
-- [x] **12. Collapsible / reorderable sheet cards** (like the Features groups). *(collapsible done — tap a title; reordering not yet)*
+- [x] **12. Collapsible / reorderable sheet cards** (like the Features groups). *(tap a title to fold; header menu "⇅ Arrange the sheet" moves cards up/down and between columns)*
 - [x] **38. Grouped, searchable Edit lists** — Edit → Actions / Options in foldable groups
   (Weapons, Spells, per class, species, Feats, Items, Custom) with a find box; your manual order
   is kept inside each group. *(2026-12-22)*

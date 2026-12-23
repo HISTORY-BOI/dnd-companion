@@ -600,7 +600,10 @@ details.editgroup > summary .count { font-weight: 500; opacity: .7; }
 .dcpick input { width: 56px; }
 .hpinput { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
 .hpinput input { width: 90px; }
-.card.collapsed > *:not(:first-child) { display: none; }
+.card.collapsed > *:not(h3):not(.cardmove) { display: none; }
+.cardmove { float: right; display: inline-flex; gap: 4px; margin: -4px -4px 0 8px; position: relative; z-index: 1; }
+.cardmove button { font: inherit; font-size: 12px; padding: 3px 8px; border-radius: 8px; background: var(--bg2); color: var(--ink); border: none; cursor: pointer; }
+.arrangebar { background: var(--accent-soft); border-radius: 12px; padding: 10px 14px; margin: 0 0 12px; font-size: 14px; }
 .card.collapsed > h3 { margin-bottom: 0; }
 .cardtoggle { cursor: pointer; user-select: none; }
 .cardtoggle::after { content: " ▾"; font-size: 10px; opacity: .6; }
@@ -687,6 +690,7 @@ code { background: var(--bg2); border-radius: 5px; padding: 0 5px; font-size: 13
   <div id="menuPanel" class="hidden">
     <button data-menu="new">＋ New character</button>
     <button data-menu="audit">✓ Check against the rules</button>
+    <button data-menu="arrange">⇅ Arrange the sheet</button>
     <button data-menu="duplicate">⧉ Duplicate character</button>
     <button data-menu="export">⬇ Export character</button>
     <button data-menu="exportAll">⬇ Export all</button>
@@ -3128,7 +3132,7 @@ function renderItemPanel() {
         ${e.charges.reset === "dawn" ? `<label>Regain <input type="text" style="width:70px" value="${esc(e.charges.regain || "")}" placeholder="all" onchange="itemSetCharges('regain', this.value)"></label>` : ""}
         <span class="muted">${chargesLeft(ch, e)} left</span>` : `<span class="hint">0 = no charges</span>`}
     </div>
-    <h3 style="margin-top:12px">What it does</h3>
+    <h3 style="margin-top:12px">What it does (The Actions you can perform)</h3>
     ${[...parts.actions.map(a => part(a, "action")), ...parts.options.map(o => part(o, "option"))].join("") || `<div class="hint">Nothing yet — add its parts below.</div>`}
     <div class="btnrow" style="margin-top:10px">
       ${w ? `<button class="btn small" onclick="addItemPart('attack')">＋ Attack with it (${esc(w.name)})</button>` : ""}
@@ -5424,13 +5428,49 @@ function renderSheet() {
   decorateCards();
 }
 
-// #12: tap a card's title to fold it (remembered per title in DB.settings.closedCards).
+// #12: tap a card's title to fold it (remembered per title in DB.settings.closedCards); "Arrange
+// the sheet" (header menu) moves cards up/down and between the two columns — DB.settings.cardLayout
+// = [[keys of column 1], [keys of column 2]], applied after every render. Device-wide, like folding.
+function cardKey(card) { const h = card.querySelector("h3"); return h ? h.firstChild && h.firstChild.nodeType === 3 ? h.firstChild.textContent.trim() : h.textContent.trim() : ""; }
+function sheetCols() { return [...document.querySelectorAll("#view-sheet .sheetcols > .col")]; }
+function applyCardLayout() {
+  const L = DB.settings.cardLayout, cols = sheetCols();
+  if (!L || cols.length !== 2) return;
+  const cards = new Map([...document.querySelectorAll("#view-sheet .sheetcols .card")].map(c => [cardKey(c), c]));
+  L.forEach((keys, ci) => keys.forEach(k => { const c = cards.get(k); if (c) cols[ci].appendChild(c); }));
+}
+function currentLayout() { return sheetCols().map(col => [...col.querySelectorAll(":scope > .card")].map(cardKey).filter(Boolean)); }
+function moveCard(key, how) {
+  const L = currentLayout(), ci = L.findIndex(l => l.includes(key));
+  if (ci < 0) return;
+  const i = L[ci].indexOf(key);
+  if (how === "up" && i > 0) [L[ci][i - 1], L[ci][i]] = [L[ci][i], L[ci][i - 1]];
+  if (how === "down" && i < L[ci].length - 1) [L[ci][i + 1], L[ci][i]] = [L[ci][i], L[ci][i + 1]];
+  if (how === "side") { L[ci].splice(i, 1); L[1 - ci].unshift(key); }
+  DB.settings.cardLayout = L; saveDB(); renderSheet();
+}
+function toggleArrange(on) { UI.arrange = on === undefined ? !UI.arrange : on; UI.tab = "sheet"; render(); }
+function resetLayout() { delete DB.settings.cardLayout; saveDB(); renderSheet(); }
 function decorateCards() {
+  applyCardLayout();
+  const bar = document.querySelector("#view-sheet .arrangebar");
+  if (bar) bar.remove();
+  if (UI.arrange) {
+    const cols = document.querySelector("#view-sheet .sheetcols");
+    if (cols) cols.insertAdjacentHTML("beforebegin", `<div class="arrangebar"><b>Arranging the sheet</b> — ▲ ▼ move a card, ⇄ to the other column (side by side from 1000 px wide).
+      <span class="btnrow" style="display:inline-flex;margin-left:8px"><button class="btn small primary" onclick="toggleArrange(false)">Done</button><button class="btn small" onclick="resetLayout()">Reset</button></span></div>`);
+  }
+  for (const card of document.querySelectorAll("#view-sheet .sheetcols .card")) {
+    const old = card.querySelector(".cardmove"); if (old) old.remove();
+    if (!UI.arrange) continue;
+    const key = cardKey(card); if (!key) continue;
+    card.insertAdjacentHTML("afterbegin", `<span class="cardmove"><button onclick="event.stopPropagation();moveCard(${jsArg(key)},'up')" title="Up">▲</button><button onclick="event.stopPropagation();moveCard(${jsArg(key)},'down')" title="Down">▼</button><button onclick="event.stopPropagation();moveCard(${jsArg(key)},'side')" title="Other column">⇄</button></span>`);
+  }
   const closed = DB.settings.closedCards || [];
   for (const card of document.querySelectorAll("#view-sheet .card")) {
-    const h = card.firstElementChild;
+    const h = [...card.children].find(x => !x.classList.contains("cardmove"));
     if (!h || h.tagName !== "H3") continue;
-    const key = h.textContent.trim();
+    const key = cardKey(card);
     h.classList.add("cardtoggle");
     h.setAttribute("role", "button");
     h.onclick = () => toggleCard(key);
@@ -8399,6 +8439,8 @@ function menuAction(what) {
     openCreation();
   } else if (what === "audit") {
     openAudit();
+  } else if (what === "arrange") {
+    toggleArrange(true);
   } else if (what === "duplicate") {
     const c = JSON.parse(JSON.stringify(ch)); c.id = uid(); c.name += " (copy)";
     DB.characters.push(c); DB.currentId = c.id; saveDB(); render();

@@ -163,7 +163,9 @@ Decisions already made with the user (don't relitigate):
 - QoL: `actionBlocked(ch, a)` (no slot, economy used, once per turn, no charges, Incapacitated) greys
   out Actions rows and favorites; `action.favorite` → `favoritesHtml` strip on the sheet (★ in the Use
   dialog); `decorateCards()` (end of `renderSheet`) makes every card whose first child is an h3
-  foldable, remembered in `DB.settings.closedCards`; `rollFreeform()` (Log card) reads NdX, khN/klN, ±N.
+  foldable, remembered in `DB.settings.closedCards`; "⇅ Arrange the sheet" (`UI.arrange`, `moveCard`) stores
+  `DB.settings.cardLayout` = [[col-1 card keys], [col-2 keys]] (`cardKey` = the card's h3), applied
+  by `applyCardLayout()` on every render — non-card items (abilities, roll bar) stay on top; `rollFreeform()` (Log card) reads NdX, khN/klN, ±N.
 - "What do I need": `d20Need(target, bonus, roll, attack)` (a total ≥ DC/AC succeeds; attacks: nat 1
   misses, nat 20 hits; saves/checks have no automatic results). The roll bar's "vs DC" (`UI.nextDC`,
   cleared after one roll like ADV/DIS) puts a need tag on every save/skill and ✓/✗ in the roll;

@@ -689,6 +689,22 @@ setTimeout(() => {
     check("dice roller: '🎲 4d6kh3: N' in the Log", /^🎲 4d6kh3: \d+/.test(G(`currentChar().state.log[0].msg`)));
     w.toggleFavorite(sbId); w.closeModal && w.closeModal();
 
+    // #12 arrange the sheet
+    G(`UI.tab = "sheet"; render()`);
+    w.menuAction("arrange");
+    const colKeys = () => G(`currentLayout()`);
+    check("arrange mode: bar and ▲▼⇄ on every card", !!d.querySelector("#view-sheet .arrangebar") && d.querySelectorAll("#view-sheet .sheetcols .card").length === d.querySelectorAll("#view-sheet .cardmove").length);
+    const before = colKeys(), ni = before[1].indexOf("Notes");
+    w.moveCard("Notes", "up");
+    check("▲ moves Notes up one", colKeys()[1].indexOf("Notes") === ni - 1);
+    w.moveCard("Notes", "side");
+    G("renderSheet()");
+    check("⇄ moves it to the other column, kept after re-render", colKeys()[0][0] === "Notes" && !colKeys()[1].includes("Notes"));
+    w.resetLayout();
+    check("Reset: back to the default order", JSON.stringify(colKeys()) === JSON.stringify(before));
+    w.toggleArrange(false);
+    check("Done: controls gone", !d.querySelector("#view-sheet .cardmove") && !d.querySelector("#view-sheet .arrangebar"));
+
     // phase 5: dice, prepared line, audit
     w.menuAction("new"); go("abilities"); w.crPickMethod("roll"); w.crRoll();
     check("4d6: six rolls of four dice, the lowest struck", modal().querySelectorAll(".crroll").length === 6 && modal().querySelectorAll(".die.dropped").length === 6 && modal().querySelector(".crdice.fresh"));
