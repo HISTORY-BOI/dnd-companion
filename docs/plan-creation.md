@@ -1,6 +1,6 @@
 # Plan: character creation dialog (#37)
 
-Status: phases 1–4 done · Roadmap: #37 · Rules: PHB 2024 chapter 2 (pp. 34–43), class "Core
+Status: done (phases 1–5) · phase 6 proposed · Roadmap: #37 · Rules: PHB 2024 chapter 2 (pp. 34–43), class "Core
 Traits" boxes in chapter 3, species and backgrounds in chapter 4.
 
 ## Why
@@ -131,7 +131,44 @@ page image.
    library subclasses), spell level ≤ what the class can cast. The p. 43 equipment table is shown
    as guidance on the Start step. Not checked yet: spell *counts* above level 1, feats' own
    skill/Expertise choices (Skill Expert, Keen Mind…), Speedy / Boon of Speed on the Speed number.
-5. **Polish** — roll animation for 4d6, prepared-spell count (roadmap #6) on the review.
+5. **Polish** ✅ — roll animation for 4d6, prepared-spell count (roadmap #6) on the review.
+   *As built:* `SPELL_COUNTS` — cantrips and prepared spells per level for the 8 casting classes,
+   read off the Features tables (pp. 60, 70, 80, 110, 120, 140, 154, 166); the validator checks
+   counts at every level now (more than the table = a problem, fewer is fine while the library is
+   partial). The sheet's Spell Slots card shows "Prepared n / m · Cantrips n / m" (roadmap #6).
+   4d6 dice tumble in once per roll (not on re-renders; off with Reduce Motion), the dropped die
+   struck through. The audit (decision 5) shipped as `auditCharacter(ch)` + header menu
+   "✓ Check against the rules": saves, skill and Expertise counts, languages, HP (fixed value and
+   the rolled range), AC from the armor, armor training, tool PROF, feats vs ASI levels, the old
+   Alert card, prepared spells, class features missing from the sheet. A character built by the
+   dialog audits without warnings (a test).
+
+## Phase 6 (proposed): a level-up dialog on the same pieces
+
+The current "Preview level-up" sheet (`levelUpPreview` / `applyLevelUp`) shows HP, slots and the
+new features and applies them, but asks for nothing: no subclass, no feat, no rolled HP, no new
+spells. Everything those choices need now exists for the creation dialog, and works on one level
+as well as on twenty:
+
+| Need at level-up | Reused from creation |
+|---|---|
+| HP fixed or rolled | the Levels step's HP control (`crHpMode` / `crRollHp`) |
+| subclass at 3 | the subclass chips (`CLASS_LIBRARY[cls].subclasses`) |
+| ASI or feat at an ASI level | the feat picker row + `featProblems` / `featAsiChoices` (scores and taken feats read from the sheet instead of the draft) |
+| Expertise (Rogue 6, Bard 2/9, Ranger 2/9…), Deft Explorer languages | `countUpTo(CLASS_CORE[cls].expertise / extraLanguages)` + the toggle grids |
+| new spells | `spellCounts` + `draftMaxSpellLevel` + the spell grid |
+| lineage spells at character level 3 / 5 | `SPECIES_CHOICES` (needs `ch.origin.lineage`, or a one-time "which lineage?" for old sheets) |
+| new class features | `applyClassFeatures(ch, cls, sub, level, true)` (already used) |
+| multiclass | `levelUpPreview` stays the engine for slots, Hit Dice and the 13+ prerequisites |
+
+Shape: a small *level-up draft* `{ cls, hp, subclass, feat, abilities, expertise, languages,
+spells }` validated by a `validateLevelUp(ch, draft)` that calls the same helpers, and an
+`applyLevelUpDraft(ch, draft)` that extends today's `applyLevelUp` (snapshot first, so ↶ undoes it).
+The step UI is the Levels-step markup for one level. Biggest open question: old sheets don't know
+their background/lineage/past feats (`ch.origin` exists only on dialog-built characters), so the
+dialog reads what it can from the sheet (feats by `source`, skills, languages) and asks once for
+the rest.
+
 
 ## Decisions (2026-12-23, the proposals were accepted)
 

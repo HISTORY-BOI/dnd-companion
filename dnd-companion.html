@@ -571,6 +571,22 @@ details.editgroup > summary .count { font-weight: 500; opacity: .7; }
 .crlevel { padding: 10px 12px; border-radius: 12px; background: var(--card); margin-bottom: 8px; box-shadow: inset 0 0 0 1px var(--line); }
 .crlevel.ok { box-shadow: inset 0 0 0 1px var(--good); }
 .crlevel.bad { box-shadow: inset 0 0 0 1px var(--warn); }
+.preparedline { margin-top: 8px; font-size: 13px; }
+.preparedline b.over { color: var(--warn); }
+.preparedline b.full { color: var(--good); }
+.crdice { display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 6px; margin: 6px 0; }
+.crroll { display: flex; align-items: center; gap: 3px; padding: 6px 8px; min-width: 0; border-radius: 10px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
+.crroll b { margin-left: auto; padding-left: 4px; font-size: 17px; flex: none; }
+.die { flex: none; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 6px; background: var(--bg2); font-size: 13px; font-weight: 700;
+}
+.crdice.fresh .die { animation: die-tumble 420ms cubic-bezier(.2,.8,.2,1) backwards; }
+.die.dropped { opacity: .4; text-decoration: line-through; }
+@keyframes die-tumble { from { transform: rotate(-200deg) scale(.4); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .die { animation: none; } }
+.audit { font-size: 14px; padding: 6px 0; box-shadow: 0 .5px 0 var(--line); }
+.audit.ok { color: var(--good); }
+.audit.warn { color: var(--warn); font-weight: 600; }
+.audit.info { color: var(--ink-soft); }
 .crabil td { text-align: center; } .crabil td:first-child { text-align: left; }
 .formrow label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 500; color: var(--ink-soft); }
 .formrow input[type=text], .formrow input[type=number] { width: 130px; }
@@ -629,6 +645,7 @@ code { background: var(--bg2); border-radius: 5px; padding: 0 5px; font-size: 13
   <button id="menuBtn" title="Menu" aria-label="Menu">•••</button>
   <div id="menuPanel" class="hidden">
     <button data-menu="new">＋ New character</button>
+    <button data-menu="audit">✓ Check against the rules</button>
     <button data-menu="duplicate">⧉ Duplicate character</button>
     <button data-menu="export">⬇ Export character</button>
     <button data-menu="exportAll">⬇ Export all</button>
@@ -881,6 +898,52 @@ const CLASS_CORE = {
       { id: "B", items: [], gp: 55 }],
     level1: { cantrips: 3, prepared: 4, spellbook: 6 } }
 };
+
+// Cantrips known and spells prepared per class level (index 0 = level 1), from each class's
+// Features table (read off the page images). Always-prepared spells (Favored Enemy's Hunter's Mark,
+// lineage spells, domain spells…) don't count against `prepared` (roadmap #6). Wizard: the
+// spellbook holds 6 + 2 per level after 1. The third casters (Eldritch Knight, Arcane Trickster)
+// have their own subclass tables and aren't covered.
+const SPELL_COUNTS = {
+  "Bard":     { page: 60,  cantrips: [2,2,2,3,3,3,3,3,3,4,4,4,4,4,4,4,4,4,4,4], prepared: [4,5,6,7,9,10,11,12,14,15,16,16,17,17,18,18,19,20,21,22] },
+  "Cleric":   { page: 70,  cantrips: [3,3,3,4,4,4,4,4,4,5,5,5,5,5,5,5,5,5,5,5], prepared: [4,5,6,7,9,10,11,12,14,15,16,16,17,17,18,18,19,20,21,22] },
+  "Druid":    { page: 80,  cantrips: [2,2,2,3,3,3,3,3,3,4,4,4,4,4,4,4,4,4,4,4], prepared: [4,5,6,7,9,10,11,12,14,15,16,16,17,17,18,18,19,20,21,22] },
+  "Paladin":  { page: 110, cantrips: null,                                      prepared: [2,3,4,5,6,6,7,7,9,9,10,10,11,11,12,12,14,14,15,15] },
+  "Ranger":   { page: 120, cantrips: null,                                      prepared: [2,3,4,5,6,6,7,7,9,9,10,10,11,11,12,12,14,14,15,15] },
+  "Sorcerer": { page: 140, cantrips: [4,4,4,5,5,5,5,5,5,6,6,6,6,6,6,6,6,6,6,6], prepared: [2,4,6,7,9,10,11,12,14,15,16,16,17,17,18,18,19,20,21,22] },
+  "Warlock":  { page: 154, cantrips: [2,2,2,3,3,3,3,3,3,4,4,4,4,4,4,4,4,4,4,4], prepared: [2,3,4,5,6,7,8,9,10,10,11,11,12,12,13,13,14,14,15,15] },
+  "Wizard":   { page: 166, cantrips: [3,3,3,4,4,4,4,4,4,5,5,5,5,5,5,5,5,5,5,5], prepared: [4,5,6,7,9,10,11,12,14,15,16,16,17,18,19,21,22,23,24,25] }
+};
+// Roadmap #6: cantrips / prepared spells on the sheet against the class table. A spell from a class
+// feature, a species or a feat (source type class / species / feat) is always prepared and doesn't
+// count. With several casting classes a spell counts for its spellClass.
+function preparedSummary(ch) {
+  const out = [];
+  const casters = (ch.classes || []).filter(c => SPELL_COUNTS[c.cls]);
+  for (const c of casters) {
+    const cnt = spellCounts(c.cls, c.level, (ch.origin || {}).choices);
+    const mine = ch.actions.filter(a => a.kind === "spell" && !["class", "species", "feat"].includes((a.source || {}).type)
+      && (casters.length === 1 || a.spellClass === c.cls));
+    out.push({ cls: c.cls, cantrips: mine.filter(a => !a.spellLevel).length, wantCantrips: cnt.cantrips,
+      prepared: mine.filter(a => a.spellLevel > 0).length, wantPrepared: cnt.prepared, page: cnt.page });
+  }
+  return out;
+}
+function preparedLineHtml(ch) {
+  const rows = preparedSummary(ch);
+  if (!rows.length) return "";
+  const n = (have, want) => `<b class="${have > want ? "over" : have === want ? "full" : ""}">${have} / ${want}</b>`;
+  return `<div class="preparedline muted">${rows.map(r => `${rows.length > 1 ? esc(r.cls) + ": " : ""}Prepared ${n(r.prepared, r.wantPrepared)}${r.wantCantrips ? ` · Cantrips ${n(r.cantrips, r.wantCantrips)}` : ""}`).join("<br>")}
+    <span title="Spells from class features, your species or feats are always prepared and don't count."> ⓘ</span></div>`;
+}
+// { cantrips, prepared, spellbook? } for a class at a level; Thaumaturge / Magician add a cantrip.
+function spellCounts(cls, level, choices) {
+  const t = SPELL_COUNTS[cls]; if (!t) return null;
+  const i = Math.max(1, Math.min(20, level || 1)) - 1, c = choices || {};
+  const extra = c["Divine Order"] === "Thaumaturge" || c["Primal Order"] === "Magician" ? 1 : 0;
+  return { cantrips: t.cantrips ? t.cantrips[i] + extra : 0, prepared: t.prepared[i],
+    spellbook: cls === "Wizard" ? 6 + 2 * i : null, page: t.page };
+}
 
 // PHB ch. 2, Step 3 (p. 38). Ability order everywhere: str dex con int wis cha.
 const STANDARD_ARRAY = [15, 14, 13, 12, 10, 8];
@@ -3849,29 +3912,21 @@ function validateDraft(d) {
   const pre = Object.fromEntries(ABILITIES.map(ab => [ab, (+d.base[ab] || 0) + (+(d.bonus || {})[ab] || 0)]));
   ABILITIES.filter(ab => pre[ab] > 20).forEach(ab => P("abilities", `${ABILITY_NAMES[ab]} would be ${pre[ab]} — the maximum is 20.`));
 
-  // Spells: at level 1 the exact counts; above it only the spell level (the counts per level
-  // need every class's table — the library covers five classes so far).
-  if (core && level > 1) {
-    const top = draftMaxSpellLevel(d), list = d.cls.toLowerCase();
-    for (const n of d.spells || []) {
-      const sp = SPELL_LIBRARY.find(s => s.name === n);
-      if (!sp) P("spells", `${n} isn't in the spell library.`);
-      else if (!sp.classes.includes(list)) P("spells", `${sp.name} isn't on the ${d.cls} spell list here.`);
-      else if (sp.level > top) P("spells", `${sp.name} is level ${sp.level} — a level-${level} ${d.cls} casts up to level ${top}.`);
-    }
-  }
-  if (core && level === 1) {
+  // Spells (each class's Features table): on the class list, castable at this level, and no more
+  // cantrips / prepared spells than the table allows (fewer is fine: the library is partial).
+  if (core) {
+    const top = draftMaxSpellLevel(d), list = d.cls.toLowerCase(), cnt = spellCounts(d.cls, level, d.choices);
     const sp = (d.spells || []).map(n => SPELL_LIBRARY.find(s => s.name === n));
-    (d.spells || []).filter((n, i) => !sp[i]).forEach(n => P("spells", `${n} isn't in the spell library.`));
-    const list = d.cls.toLowerCase();
-    sp.filter(s => s && !s.classes.includes(list)).forEach(s => P("spells", `${s.name} isn't on the ${d.cls} spell list here.`));
-    const extraCantrip = ["Thaumaturge", "Magician"].includes((d.choices || {})["Divine Order"] || (d.choices || {})["Primal Order"]) ? 1 : 0;
-    const want = { 0: (core.level1.cantrips || 0) + extraCantrip, 1: core.level1.spellbook || core.level1.prepared || 0 };
-    for (const lv of [0, 1]) {
-      const n = sp.filter(s => s && s.level === lv).length;
-      if (n > want[lv]) P("spells", `${n} ${lv ? "level-1 spells" : "cantrips"} chosen — a level-1 ${d.cls} has ${want[lv]}.`);
-    }
-    sp.filter(s => s && s.level > 1).forEach(s => P("spells", `${s.name} is level ${s.level} — a level-1 character casts level 1 spells.`));
+    (d.spells || []).forEach((n, i) => {
+      const s = sp[i];
+      if (!s) P("spells", `${n} isn't in the spell library.`);
+      else if (!s.classes.includes(list)) P("spells", `${s.name} isn't on the ${d.cls} spell list here.`);
+      else if (s.level > top) P("spells", `${s.name} is level ${s.level} — a level-${level} ${d.cls} casts up to level ${top}.`);
+    });
+    const nC = sp.filter(s => s && s.level === 0).length, nL = sp.filter(s => s && s.level > 0).length;
+    const wantC = cnt ? cnt.cantrips : 0, wantL = cnt ? (cnt.spellbook || cnt.prepared) : 0;
+    if (nC > wantC) P("spells", `${nC} cantrips chosen — a level-${level} ${d.cls} knows ${wantC}.`);
+    if (nL > wantL) P("spells", `${nL} spells chosen — a level-${level} ${d.cls} ${cnt && cnt.spellbook ? "has " + wantL + " in the spellbook" : "prepares " + wantL}.`);
   }
 
   if (d.alignment && !ALIGNMENTS.includes(d.alignment)) P("details", "Unknown alignment.");
@@ -4739,7 +4794,7 @@ function renderSheet() {
       </div>
     </div>
 
-    ${slotHtml || freeHtml ? `<div class="card"><h3>${slotHtml ? "Spell Slots" : "Free Casts"}</h3>${slotHtml}${freeHtml}</div>` : ""}
+    ${slotHtml || freeHtml ? `<div class="card"><h3>${slotHtml ? "Spell Slots" : "Free Casts"}</h3>${slotHtml}${freeHtml}${preparedLineHtml(ch)}</div>` : ""}
 
     ${useResources() ? `<div class="card"><h3>Resources</h3>${resHtml}</div>` : ""}
 
@@ -6397,7 +6452,7 @@ function crRoll() {
   const order = ABILITIES.slice().sort((a, b) => crSuggested(d.cls)[b] - crSuggested(d.cls)[a]);
   const sorted = d.rolls.slice().sort((a, b) => b - a);
   d.base = Object.fromEntries(order.map((ab, i) => [ab, sorted[i]]));
-  renderCreation();
+  UI.modal.justRolled = true; renderCreation(); UI.modal.justRolled = false;   // tumble once, not on every re-render
 }
 // Background increase: +2/+1 on two of its abilities, or +1 on all three.
 function crBonusMode(mode) {
@@ -6613,7 +6668,10 @@ function crAbilities(d) {
   if (d.method === "standard") extra = `<div class="hint">15, 14, 13, 12, 10, 8 — once each. ${d.cls ? `Preset to the book's suggestion for a ${esc(d.cls)}; ` : ""}picking a score swaps it with the ability that had it.</div>`;
   if (d.method === "points") extra = `<div class="hint">Points: <b>${pointCost(d.base)}</b> / ${POINT_BUDGET} spent. Scores 8–15; 14 costs 7, 15 costs 9.</div>`;
   if (d.method === "roll") extra = `<div class="btnrow" style="margin:6px 0"><button class="btn" onclick="crRoll()">🎲 ${d.rolls.length ? "Roll again" : "Roll 4d6 × 6"}</button></div>
-    ${d.rollDetail ? `<div class="hint">${d.rollDetail.map((r, i) => `[${r.join(", ")}] → <b>${d.rolls[i]}</b>`).join(" · ")} (lowest die dropped)</div>` : ""}`;
+    ${d.rollDetail ? `<div class="crdice${UI.modal.justRolled ? " fresh" : ""}">${d.rollDetail.map((r, i) => {
+      const drop = r.indexOf(Math.min(...r));
+      return `<div class="crroll">${r.map((x, j) => `<span class="die${j === drop ? " dropped" : ""}" style="animation-delay:${(i * 4 + j) * 35}ms">${x}</span>`).join("")}<b>${d.rolls[i]}</b></div>`;
+    }).join("")}</div><div class="hint">Four d6 per score, the lowest (struck through) dropped.</div>` : ""}`;
   const control = ab => {
     if (d.method === "points") return `<span class="stepper"><button onclick="crPoint('${ab}',-1)">−</button> <b>${d.base[ab]}</b> <button onclick="crPoint('${ab}',1)">+</button></span>`;
     const values = d.method === "standard" ? STANDARD_ARRAY : d.rolls;
@@ -6671,8 +6729,12 @@ function crSpellsHigher(d, fromSpecies) {
   const avail = SPELL_LIBRARY.filter(s => s.classes.includes(list) && s.level <= top && !fromSpecies.includes(s.name));
   const hasCantrips = (CLASS_CORE[d.cls].level1.cantrips || 0) > 0;
   if (!top && !hasCantrips) return `<div class="hint">A ${esc(d.cls)} doesn't cast spells${THIRD_CASTER_SUBCLASSES[d.cls] ? ` (unless ${esc(THIRD_CASTER_SUBCLASSES[d.cls])})` : ""}.</div>`;
-  let out = `<div class="hint">A level-${+d.level} ${esc(d.cls)} casts spells up to level ${top}. Pick what the ${esc(d.cls)} table on
-    PHB p. ${CLASS_CORE[d.cls].page + 1}-ish allows (cantrips and prepared spells) — the counts aren't checked above level 1 yet.</div>`;
+  const cnt = spellCounts(d.cls, +d.level, d.choices) || { cantrips: 0, prepared: 0 };
+  const lvOf = x => (SPELL_LIBRARY.find(s => s.name === x) || {}).level;
+  const nC = d.spells.filter(x => lvOf(x) === 0).length, nL = d.spells.filter(x => lvOf(x) > 0).length;
+  let out = `<div class="hint">A level-${+d.level} ${esc(d.cls)} casts spells up to level ${top} (PHB p. ${cnt.page || CLASS_CORE[d.cls].page}).
+      ${cnt.cantrips ? `Cantrips ${crCount(nC, cnt.cantrips)} · ` : ""}${cnt.spellbook ? `Spellbook ${crCount(nL, cnt.spellbook)} (you prepare ${cnt.prepared})` : `Prepared ${crCount(nL, cnt.prepared)}`}
+      — fewer is fine where the app's library doesn't have your spells yet.</div>`;
   for (let lv = hasCantrips ? 0 : 1; lv <= top; lv++) {
     const items = avail.filter(s => s.level === lv);
     const n = d.spells.filter(x => (SPELL_LIBRARY.find(s => s.name === x) || {}).level === lv).length;
@@ -6810,6 +6872,8 @@ function crReview(d, v) {
       <tr><td>Skills</td><td>${esc(skills)}</td></tr>
       ${weapons ? `<tr><td>Weapons</td><td>${esc(weapons)}</td></tr>` : ""}
       ${spells ? `<tr><td>Spells</td><td>${esc(spells)}</td></tr>` : ""}
+      ${preparedSummary(ch).map(r => `<tr><td>Prepared</td><td>${r.prepared} / ${r.wantPrepared}${r.wantCantrips ? ` · cantrips ${r.cantrips} / ${r.wantCantrips}` : ""}
+        ${r.prepared < r.wantPrepared || r.cantrips < r.wantCantrips ? `<span class="muted">— fill the rest on the sheet (Edit → Actions → Add spell)</span>` : ""}</td></tr>`).join("")}
       ${feats ? `<tr><td>Feats</td><td>${esc(feats)}</td></tr>` : ""}
       <tr><td>Languages</td><td>${esc(ch.languages.join(", "))}</td></tr>
       <tr><td>Equipment</td><td>${esc(ch.equipment.filter(e => e.qty).map(e => (e.qty > 1 ? e.qty + " " : "") + e.name).join(", "))}</td></tr>
@@ -6817,11 +6881,165 @@ function crReview(d, v) {
     </table>`;
 }
 
+// --- Rules check of an existing sheet (roadmap #37, the audit) ------------------------------
+// Pure. Compares what's on the sheet with what the rules data says a character of this class,
+// level and species should have. Each finding: { level: "ok" | "warn" | "info", area, text }.
+// "warn" = a rules mismatch, "info" = can't tell from the sheet (a DM ruling, a rolled value…).
+function auditCharacter(ch) {
+  const out = [], F = (level, area, text) => out.push({ level, area, text });
+  const main = (ch.classes || [])[0] || { cls: "", level: 1 };
+  const core = CLASS_CORE[main.cls], info = CLASS_INFO[main.cls];
+  const L = totalLevel(ch), multi = (ch.classes || []).length > 1;
+  if (!core) { F("info", "Class", `${main.cls || "No class"}: no rules data to check against.`); return out; }
+  if (multi) F("info", "Class", `Multiclass: the checks below use ${main.cls} (your first class) for skills, saves and tools.`);
+  const all = [...ch.actions, ...ch.options];
+  const has = n => all.some(x => featBaseName(x.name).replace(/\s*\([^)]*\)\s*$/, "") === n || x.name === n);
+  const feats = all.filter(x => (x.source || {}).type === "feat");
+  const featNames = feats.map(x => featBaseName(x.name));
+  const species = (ch.origin && ch.origin.species) || ((all.find(x => (x.source || {}).type === "species") || {}).source || {}).name || "";
+
+  // Subclass
+  for (const c of ch.classes) if (c.level >= 3 && !c.subclass) F("warn", "Class", `${c.cls} ${c.level} has no subclass (chosen at level 3).`);
+
+  // Ability scores: 20 max (30 through Epic Boons)
+  const epic = featNames.some(n => /^Boon of/.test(n));
+  for (const ab of ABILITIES) if (ch.abilities[ab] > (epic ? 30 : 20)) F("warn", "Abilities", `${ABILITY_NAMES[ab]} ${ch.abilities[ab]} is above the maximum of ${epic ? 30 : 20}.`);
+
+  // Saving throws: the first class's two, plus Resilient
+  const wantSaves = info.saves.slice();
+  const resil = feats.filter(x => /^Resilient/.test(featBaseName(x.name)));
+  const saves = saveProfs(ch);
+  const missing = wantSaves.filter(a => !saves.includes(a)), extra = saves.filter(a => !wantSaves.includes(a));
+  if (missing.length) F("warn", "Saves", `${main.cls} saves are ${wantSaves.map(a => ABILITY_NAMES[a]).join(" and ")} — ${missing.map(a => ABILITY_NAMES[a]).join(", ")} isn't proficient.`);
+  if (extra.length > resil.length) F("warn", "Saves", `Proficient in ${extra.map(a => ABILITY_NAMES[a]).join(", ")} beyond the class's saves${resil.length ? " and Resilient" : ""}.`);
+  if (!missing.length && extra.length <= resil.length) F("ok", "Saves", `${saves.map(a => a.toUpperCase()).join(", ")} — matches ${main.cls}${resil.length ? " + Resilient" : ""}.`);
+
+  // Skills: class picks + background 2 + species pick + Skilled
+  const prof = Object.keys(ch.skills || {}).filter(s => ch.skills[s]);
+  const parts = [[main.cls, core.skills.choose], ["background", 2]];
+  if (has("Keen Senses") || species === "Elf") parts.push(["Keen Senses", 1]);
+  if (has("Skillful") || species === "Human") parts.push(["Skillful", 1]);
+  featNames.filter(n => n === "Skilled").forEach(() => parts.push(["Skilled", 3]));
+  if (featNames.includes("Skill Expert")) parts.push(["Skill Expert", 1]);
+  if (multi) for (const c of ch.classes.slice(1)) if (/one skill/.test(CLASS_INFO[c.cls].multiProfs)) parts.push([c.cls + " (multiclass)", 1]);
+  const wantSk = parts.reduce((n, [, k]) => n + k, 0);
+  const skText = `${prof.length} proficient skills; ${parts.map(([n, k]) => `${n} ${k}`).join(" + ")} = ${wantSk}`;
+  if (prof.length === wantSk) F("ok", "Skills", skText + ".");
+  else F(featNames.includes("Skilled") || prof.length > wantSk ? "info" : "warn", "Skills", skText + (prof.length < wantSk ? " — some are missing." : " — more than the usual sources give (Keen Mind, Observant, a DM gift?)."));
+  if (ch.origin && ch.origin.background) {
+    const bg = BACKGROUND_LIBRARY.find(b => b.name === ch.origin.background);
+    if (bg) bg.skills.filter(s => !ch.skills[s]).forEach(s => F("warn", "Skills", `${s} comes from ${bg.name} but isn't proficient.`));
+  }
+
+  // Expertise
+  const exp = prof.filter(s => ch.skills[s] === 2).length;
+  const wantExp = ch.classes.reduce((n, c) => n + countUpTo((CLASS_CORE[c.cls] || {}).expertise, c.level), 0)
+    + (featNames.includes("Skill Expert") ? 1 : 0) + (featNames.includes("Boon of Skill") ? 1 : 0);
+  if (exp !== wantExp) F(exp < wantExp ? "warn" : "info", "Skills", `${exp} skill${exp === 1 ? "" : "s"} with Expertise; your class levels${wantExp && featNames.some(n => /Skill/.test(n)) ? " and feats" : ""} give ${wantExp}.`);
+  else if (wantExp) F("ok", "Skills", `Expertise in ${exp} skills — as the class gives.`);
+
+  // Languages: Common + 2, the class's own, extra picks (Rogue, Ranger)
+  const fixed = core.level1.languages || [];
+  const extraL = ch.classes.reduce((n, c) => n + countUpTo((CLASS_CORE[c.cls] || {}).extraLanguages, c.level), 0);
+  const wantL = 3 + fixed.length + extraL;
+  fixed.filter(l => !(ch.languages || []).includes(l)).forEach(l => F("warn", "Languages", `${l} is missing (a ${main.cls} knows it).`));
+  if (!(ch.languages || []).includes("Common")) F("warn", "Languages", "Common is missing.");
+  const nl = (ch.languages || []).length;
+  if (nl !== wantL) F(nl < wantL ? "warn" : "info", "Languages", `${nl} languages; Common + 2${fixed.length ? " + " + fixed.join(", ") : ""}${extraL ? ` + ${extraL} from ${main.cls}` : ""} = ${wantL}.`);
+  else F("ok", "Languages", `${nl} languages — as expected.`);
+
+  // Hit Points: level 1 max die, then the fixed value (or a roll) — CON, Dwarven Toughness, Tough, Boon
+  const con = mod(ch.abilities.con);
+  let fixedHp = 0, minHp = 0, maxHp = 0, first = true;
+  for (const c of ch.classes) {
+    const die = parseInt((CLASS_INFO[c.cls] || { hitDie: ch.hitDie || "d8" }).hitDie.slice(1), 10);
+    for (let l = 1; l <= c.level; l++) {
+      if (first) { fixedHp += die + con; minHp += die + con; maxHp += die + con; first = false; continue; }
+      fixedHp += Math.max(1, die / 2 + 1 + con); minHp += Math.max(1, 1 + con); maxHp += Math.max(1, die + con);
+    }
+  }
+  const bonus = (species === "Dwarf" || has("Dwarven Toughness") ? L : 0) + (featNames.includes("Tough") ? 2 * L : 0) + (featNames.includes("Boon of Fortitude") ? 40 : 0);
+  fixedHp += bonus; minHp += bonus; maxHp += bonus;
+  if (ch.maxHp === fixedHp) F("ok", "Hit Points", `${ch.maxHp} — the fixed value per level.`);
+  else if (ch.maxHp >= minHp && ch.maxHp <= maxHp) F("info", "Hit Points", `${ch.maxHp}: the fixed value would be ${fixedHp}; rolled HP can be ${minHp}–${maxHp}, so ${ch.maxHp} fits if you rolled.`);
+  else F("warn", "Hit Points", `${ch.maxHp} is outside what the rules allow (${minHp}–${maxHp}; fixed ${fixedHp}).`);
+
+  // Armor Class from what's worn
+  const base = computeAC(ch);
+  if (ch.armorName) {
+    if (ch.ac !== base) F("warn", "Armor Class", `Base AC ${ch.ac}, but ${ch.armorName}${ch.shield ? " + Shield" : ""} gives ${base} — pick the armor again in Edit → Character to recompute (magic items belong in Options).`);
+    else F("ok", "Armor Class", `${ch.armorName}${ch.shield ? " + Shield" : ""}: ${base}.`);
+    const a = armorEntry(ch.armorName);
+    const trained = draftTraining({ cls: main.cls, choices: (ch.origin || {}).choices }, feats.map(x => ({ feat: findFeat(featBaseName(x.name)) || { name: x.name } })));
+    if (a && a.cat && !trained.has(a.cat.toLowerCase())) {
+      // An old sheet doesn't record Divine / Primal Order: Protector (Heavy) or Warden (Medium) may explain it.
+      const order = !ch.origin && ((main.cls === "Cleric" && a.cat === "Heavy" && "Divine Order: Protector") || (main.cls === "Druid" && a.cat === "Medium" && "Primal Order: Warden"));
+      F(order ? "info" : "warn", "Armor Class", `${main.cls} has no training with ${a.cat} armor${order ? ` unless you chose ${order}` : ""} — without training you have Disadvantage on STR/DEX rolls and can't cast spells.`);
+    }
+  } else if (main.cls === "Barbarian" || main.cls === "Monk") {
+    const ud = main.cls === "Barbarian" ? 10 + mod(ch.abilities.dex) + mod(ch.abilities.con) + (ch.shield ? SHIELD_BONUS : 0) : 10 + mod(ch.abilities.dex) + mod(ch.abilities.wis);
+    F(ch.ac === ud ? "ok" : "info", "Armor Class", `Unarmored Defense gives ${ud}; the sheet says ${ch.ac}.`);
+  }
+
+  // Tools
+  const tools = Array.isArray(core.tools) ? core.tools : [];
+  for (const t of tools) {
+    const e = (ch.equipment || []).find(x => x.name === t);
+    if (!e) F("warn", "Tools", `${t}: a ${main.cls} is proficient — it isn't in the equipment list.`);
+    else if (!e.prof) F("warn", "Tools", `${t} isn't marked proficient (a ${main.cls} is).`);
+  }
+  if (core.tools && core.tools.choose && !(ch.equipment || []).some(e => e.prof)) F("warn", "Tools", `A ${main.cls} chooses ${core.tools.choose} × ${core.tools.kind} to be proficient with.`);
+
+  // Feats vs ASI levels
+  const asiDue = ch.classes.reduce((n, c) => n + asiLevels(c.cls).filter(l => l <= c.level).length, 0);
+  const levelFeats = feats.filter(x => !(x.source || {}).via || /\d/.test((x.source || {}).via)).map(x => featBaseName(x.name)).filter(n => !/fighting style/i.test(n));
+  if (asiDue) F("info", "Feats", `${asiDue} Ability Score Improvement / feat level${asiDue === 1 ? "" : "s"} reached; feats on the sheet besides origin ones: ${levelFeats.join(", ") || "none"} (an ASI taken as +2/+1+1 leaves no card).`);
+  if (all.some(x => x.name === "Alert (feat)" && !(x.modifiers || []).some(m => m.target === "init")))
+    F("warn", "Initiative", "Your Alert card is the old text-only one: delete it and add Alert again from the feat quick-pick — it then adds your Proficiency Bonus to Initiative by itself.");
+  const initOpt = ch.options.find(o => o.name === "Initiative bonus");
+  if (initOpt) F("info", "Initiative", `"Initiative bonus" (${(initOpt.modifiers[0] || {}).value}) came from the old extra-initiative field. If it stood for Alert, delete it once Alert is on the sheet.`);
+
+  // Prepared spells
+  for (const r of preparedSummary(ch)) {
+    if (r.prepared > r.wantPrepared) F("warn", "Spells", `${r.prepared} prepared ${r.cls} spells — the table allows ${r.wantPrepared} at level ${ch.classes.find(c => c.cls === r.cls).level} (p. ${r.page}).`);
+    else F(r.prepared === r.wantPrepared ? "ok" : "info", "Spells", `${r.cls}: ${r.prepared} / ${r.wantPrepared} prepared${r.wantCantrips ? `, ${r.cantrips} / ${r.wantCantrips} cantrips` : ""}.`);
+    if (r.cantrips > r.wantCantrips) F("warn", "Spells", `${r.cantrips} ${r.cls} cantrips — the table allows ${r.wantCantrips}.`);
+  }
+
+  // Class features from the library that aren't on the sheet
+  for (const c of ch.classes) {
+    if (!CLASS_LIBRARY[c.cls]) { F("info", "Features", `${c.cls}'s features aren't in the app's library — not checked.`); continue; }
+    const copy = JSON.parse(JSON.stringify(ch)), before = new Set([...copy.actions, ...copy.options].map(x => x.name));
+    applyClassFeatures(copy, c.cls, c.subclass, c.level);
+    const added = [...copy.actions, ...copy.options].map(x => x.name).filter(n => !before.has(n));
+    if (added.length) F("warn", "Features", `${c.cls}: ${added.length} feature${added.length === 1 ? "" : "s"} up to level ${c.level} not on the sheet: ${added.join(", ")} — Edit → Character → "Add class features" adds them.`);
+    else F("ok", "Features", `${c.cls}: every feature up to level ${c.level} is on the sheet.`);
+  }
+  return out;
+}
+
+function openAudit() { UI.modal = { kind: "audit" }; renderAudit(); }
+function renderAudit() {
+  const ch = currentChar(), list = auditCharacter(ch);
+  const icon = { ok: "✓", warn: "⚠", info: "ⓘ" };
+  const areas = [...new Set(list.map(f => f.area))];
+  const nWarn = list.filter(f => f.level === "warn").length;
+  showModal(`
+    <div class="closebar"><div><h2>Check against the rules</h2><span class="muted">${esc(ch.name)} · PHB 2024 — nothing is changed.</span></div>
+      <button onclick="closeModal()">✕</button></div>
+    <div class="${nWarn ? "warnbox" : "hint"}">${nWarn ? `${nWarn} thing${nWarn === 1 ? "" : "s"} to look at.` : "✓ Nothing against the rules found."}
+      ⓘ marks what the sheet can't tell (a roll, a DM ruling).</div>
+    ${areas.map(a => `<h3>${esc(a)}</h3>${list.filter(f => f.area === a).map(f => `<div class="audit ${f.level}">${icon[f.level]} ${esc(f.text)}</div>`).join("")}`).join("")}
+    <div class="btnrow" style="margin-top:12px"><button class="btn" onclick="closeModal()">Close</button></div>`);
+}
+
 function menuAction(what) {
   $("#menuPanel").classList.add("hidden");
   const ch = currentChar();
   if (what === "new") {
     openCreation();
+  } else if (what === "audit") {
+    openAudit();
   } else if (what === "duplicate") {
     const c = JSON.parse(JSON.stringify(ch)); c.id = uid(); c.name += " (copy)";
     DB.characters.push(c); DB.currentId = c.id; saveDB(); render();

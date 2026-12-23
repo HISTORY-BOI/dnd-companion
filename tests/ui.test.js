@@ -499,6 +499,17 @@ setTimeout(() => {
     w.crSet("level", "3");
     check("lowering the level drops later picks and rolls", G("UI.modal.draft.levels.length") === 0 && G("UI.modal.draft.hp.length") === 2);
     w.closeModal();
+    // phase 5: dice, prepared line, audit
+    w.menuAction("new"); go("abilities"); w.crPickMethod("roll"); w.crRoll();
+    check("4d6: six rolls of four dice, the lowest struck", modal().querySelectorAll(".crroll").length === 6 && modal().querySelectorAll(".die.dropped").length === 6 && modal().querySelector(".crdice.fresh"));
+    w.crSwap("str", G("UI.modal.draft.base.dex"));
+    check("…and no replay on the next re-render", !modal().querySelector(".crdice.fresh"));
+    w.closeModal();
+    G(`DB.currentId = DB.characters.find(c => c.name.startsWith("Mira")).id; UI.tab = "sheet"; render()`);
+    check("sheet: Prepared n / m line in the Spell Slots card", /Prepared \d+ \/ \d+/.test(d.querySelector("#view-sheet .preparedline").textContent));
+    w.menuAction("audit");
+    check("audit opens from the menu with findings", G("UI.modal.kind") === "audit" && modal().querySelectorAll(".audit").length > 5 && /Check against the rules/.test(modal().textContent));
+    w.closeModal();
     check("no window errors after the dialog", errors.length === 0, errors);
     }
 

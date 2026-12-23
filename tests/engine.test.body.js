@@ -535,6 +535,33 @@ check("max spell level: Cleric 5 → 3, Paladin 5 → 2, Warlock 5 → 3, Rogue 
 const clericHi = d => validateDraft(Object.assign(emptyDraft(), { name: "C", level: 3, cls: "Cleric", subclass: "Life Domain", spells: d })).steps.spells;
 check("rule: spell level capped by the class table", clericHi(["Animate Dead"]).some(p => /casts up to level 2/.test(p)) && clericHi(["Bless", "Aid"]).length === 0, JSON.stringify(clericHi(["Bless", "Aid"])));
 
+// Phase 5: spell tables (roadmap #6) and the audit.
+check("spell tables: 8 casting classes × 20 levels, never decreasing", Object.values(SPELL_COUNTS).every(t => t.prepared.length === 20 && (!t.cantrips || t.cantrips.length === 20)
+  && t.prepared.every((n, i) => !i || n >= t.prepared[i - 1]) && (!t.cantrips || t.cantrips.every((n, i) => !i || n >= t.cantrips[i - 1]))));
+check("spell tables agree with CLASS_CORE level 1", Object.entries(SPELL_COUNTS).every(([c, t]) => t.prepared[0] === CLASS_CORE[c].level1.prepared && (t.cantrips ? t.cantrips[0] : 0) === (CLASS_CORE[c].level1.cantrips || 0)));
+check("spellCounts: Wizard 16 prepares 21, spellbook 36; Thaumaturge +1 cantrip", (w => w.prepared === 21 && w.spellbook === 36)(spellCounts("Wizard", 16)) && spellCounts("Cleric", 1, { "Divine Order": "Thaumaturge" }).cantrips === 4);
+check("rule: too many prepared spells at level 3", (() => {
+  const d = Object.assign(emptyDraft(), { name: "C", level: 3, cls: "Paladin", subclass: "Oath of Devotion",
+    spells: SPELL_LIBRARY.filter(s => s.classes.includes("paladin") && s.level >= 1 && s.level <= 1).slice(0, 5).map(s => s.name) });
+  return validateDraft(d).steps.spells.some(p => /5 spells chosen — a level-3 Paladin prepares 4/.test(p));
+})());
+const elfAudit = auditCharacter(buildCharacter(elf()));
+check("audit: a built character has no warnings", !elfAudit.some(f => f.level === "warn"), JSON.stringify(elfAudit.filter(f => f.level === "warn")));
+const worse = buildCharacter(elf());
+worse.languages = ["Common"]; worse.skills.Stealth = 1; worse.equipment.find(e => e.name === "Thieves' Tools").prof = false; worse.maxHp = 99; worse.abilities.dex = 22;
+worse.actions = worse.actions.filter(a => !/^Uncanny Dodge/.test(a.name));
+const wf = auditCharacter(worse).filter(f => f.level === "warn").map(f => f.area + ": " + f.text).join(" | ");
+check("audit: catches languages, Expertise, tool PROF, HP, a score > 20, a missing feature",
+  /Languages: 1 languages/.test(wf) && /Expertise; your class levels give 2/.test(wf) && /Thieves' Tools isn't marked/.test(wf) && /99 is outside/.test(wf) && /Dexterity 22/.test(wf) && /Uncanny Dodge/.test(wf), wf);
+const cl = buildCharacter(Object.assign(emptyDraft(), { name: "C", level: 1, cls: "Cleric", skills: ["History", "Medicine"], choices: { "Divine Order": "Protector" },
+  background: "Soldier", bonus: { str: 2, dex: 1 }, species: "Dwarf", languages: ["Common", "Dwarvish", "Giant"], base: crSuggestedForTest("Cleric"),
+  spells: ["Guidance", "Bless", "Cure Wounds"] }));
+check("prepared summary: Cleric 1 — 2/4 prepared, 1/3 cantrips", (r => r.prepared === 2 && r.wantPrepared === 4 && r.cantrips === 1 && r.wantCantrips === 3)(preparedSummary(cl)[0]), JSON.stringify(preparedSummary(cl)));
+const ranger = Object.assign(blankCharacter("R"), { classes: [{ cls: "Ranger", subclass: "", level: 1 }] });
+applyClassFeatures(ranger, "Ranger", "", 1);
+check("prepared summary: Hunter's Mark from Favored Enemy doesn't count", preparedSummary(ranger)[0].prepared === 0 && ranger.actions.some(a => a.name === "Hunter's Mark"));
+function crSuggestedForTest(cls) { return Object.fromEntries(ABILITIES.map((ab, i) => [ab, STANDARD_ARRAY_BY_CLASS[cls][i]])); }
+
 // Every class at level 1: standard array by class, option A, a Dwarf Soldier.
 const results = [];
 for (const cls of Object.keys(CLASS_CORE)) {

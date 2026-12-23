@@ -21,7 +21,8 @@ refer back to them; add new ideas at the end of their section with the next free
 - [x] **4. Concentration helper** — taking damage while concentrating prompts a CON save vs.
   DC max(10, half the damage, capped at 30); casting a second Concentration spell replaces the first. *(2026-12-22)*
 - [ ] **5. Attunement** — mark items attuned, max 3 ("2/3").
-- [ ] **6. Prepared-spell count** — "prepared 6 / 6" from the class tables; always-prepared don't count.
+- [x] **6. Prepared-spell count** — "prepared 6 / 6" from the class tables; always-prepared don't count.
+  *Done:* `SPELL_COUNTS` (8 casting classes, from the Features tables) → a "Prepared n / m · Cantrips n / m" line in the Spell Slots card; spells from class features, species or feats don't count.
 
 ## B. Quality of life
 
@@ -89,7 +90,7 @@ Structural differences to the other tools rather than single features. Agreed or
 
 ## G. Character creation
 
-- [ ] **37. Character creation dialog** *(in progress: phases 1–4 of 5 done — the dialog works for levels 1–20)* — a step-by-step wizard following PHB ch. 2 (pp. 34–43),
+- [x] **37. Character creation dialog** *(done: all 5 phases; plus "✓ Check against the rules" for existing sheets)* — a step-by-step wizard following PHB ch. 2 (pp. 34–43),
   filling every field by the rules instead of editing a blank character:
   1. *Choose a class* (p. 34) — class, level 1 features, skill choices from the class list,
      weapon/armor/tool proficiencies, saving throws, starting equipment option A/B or gold.
@@ -114,3 +115,8 @@ Structural differences to the other tools rather than single features. Agreed or
 - Tidy 5e Sheets: https://github.com/kgar/foundry-vtt-tidy-5e-sheets
 - DiceCloud: https://github.com/ThaumRystra/DiceCloud
 - Foundry Automated Conditions 5e: https://foundryvtt-hub.com/package/automated-conditions-5e
+
+- [ ] **39. Level-up dialog on the creation pieces** — replace the "Preview level-up" sheet with a
+  guided dialog that reuses the Levels step: HP fixed or rolled, subclass at 3, the ASI/feat picker
+  with its prerequisite checks, Expertise / language picks, new spells against the class table,
+  lineage spells at character levels 3 and 5. Plan: `docs/plan-creation.md` → phase 6.

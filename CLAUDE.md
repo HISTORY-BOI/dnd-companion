@@ -177,7 +177,13 @@ Decisions already made with the user (don't relitigate):
   Feature"|…}` and `asi` (abilities it may raise, "any", "nosave" = Resilient, "asi" = the ASI feat);
   `featProblems()` / `featAsiChoices()` check them in level order (an earlier feat can unlock a
   later one). Epic Boons cap scores at 30, everything else at 20. Above level 1 spells are capped
-  by `draftMaxSpellLevel()` (via `slotsFor`/`pactFor`), counts are not checked yet.
+  by `draftMaxSpellLevel()` (via `slotsFor`/`pactFor`) and counted against `SPELL_COUNTS`.
+- `SPELL_COUNTS` (§1, 8 casting classes × 20 levels) + `spellCounts(cls, level, choices)` feed the
+  creation dialog and the sheet's "Prepared n / m" line (`preparedSummary(ch)`): spells whose
+  `source.type` is class / species / feat are always prepared and don't count.
+- `auditCharacter(ch)` (pure, findings `{level: ok|warn|info, area, text}`) behind the header menu
+  "✓ Check against the rules" (`openAudit`). A dialog-built character must audit without warnings
+  (test) — keep the two in step when a rule changes.
 - 2024 rules gotchas already encoded: Assassinate is **not** auto-crit (advantage +
   initiative advantage + rogue-level bonus damage); Paladins get slots at level 1;
   Cure Wounds/Healing Word are 2d8/2d4 and upcast by the same amount; Inflict Wounds
