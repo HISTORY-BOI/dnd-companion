@@ -4,7 +4,7 @@
   "files": {
     "weapons.json": 38,
     "armor.json": 12,
-    "spells.json": 177,
+    "spells.json": 179,
     "classes.json": {
       "Rogue": 39,
       "Cleric": 30,
@@ -16,6 +16,9 @@
     "backgrounds.json": 16,
     "feats.json": 75,
     "class-info.json": 12,
+    "class-core.json": 12,
+    "species-choices.json": 10,
+    "creation.json": 5,
     "languages.json": 2,
     "skills.json": 18
   }

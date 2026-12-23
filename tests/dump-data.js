@@ -20,7 +20,10 @@ vm.runInContext(js, ctx, { filename: "dnd-companion.js" });
 const libs = vm.runInContext(`({
   weapons: WEAPON_LIBRARY, armor: ARMOR_LIBRARY, spells: SPELL_LIBRARY, classes: CLASS_LIBRARY,
   species: SPECIES_LIBRARY, backgrounds: BACKGROUND_LIBRARY, feats: FEAT_LIBRARY,
-  "class-info": CLASS_INFO, languages: LANGUAGES, skills: SKILLS
+  "class-info": CLASS_INFO, "class-core": CLASS_CORE, "species-choices": SPECIES_CHOICES,
+  creation: { standardArray: STANDARD_ARRAY, standardArrayByClass: STANDARD_ARRAY_BY_CLASS,
+    pointCosts: POINT_COSTS, pointBudget: POINT_BUDGET, alignments: ALIGNMENTS },
+  languages: LANGUAGES, skills: SKILLS
 })`, ctx);
 
 const outDir = path.join(root, "data", "phb2024");

@@ -747,6 +747,132 @@ const CLASS_INFO = {
   "Wizard":    { hitDie: "d6", saves: ["int", "wis"],  primary: ["int"],          spellAbility: "int", multiProfs: "Hit Point Die only" }
 };
 
+// The rest of each class's "Core Traits" box (PHB ch. 3) that CLASS_INFO doesn't hold, plus the
+// level-1 numbers the character-creation dialog needs. Read off the page images.
+//  skills:  { choose, from } — from "any" = every skill in SKILLS.
+//  weapons: { simple: true, martial: true | [props] } — an array = only Martial weapons with one
+//           of those properties (Monk: Light; Rogue: Finesse or Light).
+//  armor:   training, among "light" | "medium" | "heavy" | "shield".
+//  tools:   fixed tool names, or { choose, kind } for "choose N of a kind".
+//  equipment: the A/B(/C) options. Item = [name, qty] with the book's name (weapons and armor match
+//           WEAPON_LIBRARY / ARMOR_LIBRARY, "Shield" is the shield); a third element "choice" means
+//           "one of your choice of this kind", "tool" means "the tool you chose above".
+//  level1:  cantrips / prepared (level-1 spells to prepare) / spellbook, weaponMastery (kinds),
+//           expertise, languages (fixed) + extraLanguages, choices (picked once, text for now).
+const CLASS_CORE = {
+  "Barbarian": { page: 51,
+    skills: { choose: 2, from: ["Animal Handling", "Athletics", "Intimidation", "Nature", "Perception", "Survival"] },
+    weapons: { simple: true, martial: true }, armor: ["light", "medium", "shield"], tools: [],
+    equipment: [
+      { id: "A", items: [["Greataxe", 1], ["Handaxe", 4], ["Explorer's Pack", 1]], gp: 15 },
+      { id: "B", items: [], gp: 75 }],
+    level1: { weaponMastery: 2 } },
+  "Bard": { page: 59,
+    skills: { choose: 3, from: "any" },
+    weapons: { simple: true }, armor: ["light"], tools: { choose: 3, kind: "Musical Instrument" },
+    equipment: [
+      { id: "A", items: [["Leather Armor", 1], ["Dagger", 2], ["Musical Instrument", 1, "choice"], ["Entertainer's Pack", 1]], gp: 19 },
+      { id: "B", items: [], gp: 90 }],
+    level1: { cantrips: 2, prepared: 4 } },
+  "Cleric": { page: 69,
+    skills: { choose: 2, from: ["History", "Insight", "Medicine", "Persuasion", "Religion"] },
+    weapons: { simple: true }, armor: ["light", "medium", "shield"], tools: [],
+    equipment: [
+      { id: "A", items: [["Chain Shirt", 1], ["Shield", 1], ["Mace", 1], ["Holy Symbol", 1], ["Priest's Pack", 1]], gp: 7 },
+      { id: "B", items: [], gp: 110 }],
+    level1: { cantrips: 3, prepared: 4,
+      choices: [{ name: "Divine Order", page: 70, options: [
+        { name: "Protector", text: "Proficiency with Martial weapons and training with Heavy armor." },
+        { name: "Thaumaturge", text: "One extra Cleric cantrip; INT (Arcana or Religion) checks + WIS modifier (min +1)." }] }] } },
+  "Druid": { page: 79,
+    skills: { choose: 2, from: ["Arcana", "Animal Handling", "Insight", "Medicine", "Nature", "Perception", "Religion", "Survival"] },
+    weapons: { simple: true }, armor: ["light", "shield"], tools: ["Herbalism Kit"],
+    equipment: [
+      { id: "A", items: [["Leather Armor", 1], ["Shield", 1], ["Sickle", 1], ["Druidic Focus (Quarterstaff)", 1], ["Explorer's Pack", 1], ["Herbalism Kit", 1]], gp: 9 },
+      { id: "B", items: [], gp: 50 }],
+    level1: { cantrips: 2, prepared: 4, languages: ["Druidic"],
+      choices: [{ name: "Primal Order", page: 80, options: [
+        { name: "Magician", text: "One extra Druid cantrip; INT (Arcana or Nature) checks + WIS modifier (min +1)." },
+        { name: "Warden", text: "Proficiency with Martial weapons and training with Medium armor." }] }] } },
+  "Fighter": { page: 91,
+    skills: { choose: 2, from: ["Acrobatics", "Animal Handling", "Athletics", "History", "Insight", "Intimidation", "Persuasion", "Perception", "Survival"] },
+    weapons: { simple: true, martial: true }, armor: ["light", "medium", "heavy", "shield"], tools: [],
+    equipment: [
+      { id: "A", items: [["Chain Mail", 1], ["Greatsword", 1], ["Flail", 1], ["Javelin", 8], ["Dungeoneer's Pack", 1]], gp: 4 },
+      { id: "B", items: [["Studded Leather Armor", 1], ["Scimitar", 1], ["Shortsword", 1], ["Longbow", 1], ["Arrows", 20], ["Quiver", 1], ["Dungeoneer's Pack", 1]], gp: 11 },
+      { id: "C", items: [], gp: 155 }],
+    level1: { weaponMastery: 3,
+      choices: [{ name: "Fighting Style", page: 91, feat: "Fighting Style", text: "A Fighting Style feat of your choice (Defense is recommended)." }] } },
+  "Monk": { page: 101,
+    skills: { choose: 2, from: ["Acrobatics", "Athletics", "History", "Insight", "Religion", "Stealth"] },
+    weapons: { simple: true, martial: ["light"] }, armor: [], tools: { choose: 1, kind: "Artisan's Tools or Musical Instrument" },
+    equipment: [
+      { id: "A", items: [["Spear", 1], ["Dagger", 5], ["Artisan's Tools or Musical Instrument", 1, "tool"], ["Explorer's Pack", 1]], gp: 11 },
+      { id: "B", items: [], gp: 50 }],
+    level1: {} },
+  "Paladin": { page: 109,
+    skills: { choose: 2, from: ["Athletics", "Insight", "Intimidation", "Medicine", "Persuasion", "Religion"] },
+    weapons: { simple: true, martial: true }, armor: ["light", "medium", "heavy", "shield"], tools: [],
+    equipment: [
+      { id: "A", items: [["Chain Mail", 1], ["Shield", 1], ["Longsword", 1], ["Javelin", 6], ["Holy Symbol", 1], ["Priest's Pack", 1]], gp: 9 },
+      { id: "B", items: [], gp: 150 }],
+    level1: { prepared: 2, weaponMastery: 2 } },
+  "Ranger": { page: 119,
+    skills: { choose: 3, from: ["Animal Handling", "Athletics", "Insight", "Investigation", "Nature", "Perception", "Stealth", "Survival"] },
+    weapons: { simple: true, martial: true }, armor: ["light", "medium", "shield"], tools: [],
+    equipment: [
+      { id: "A", items: [["Studded Leather Armor", 1], ["Scimitar", 1], ["Shortsword", 1], ["Longbow", 1], ["Arrows", 20], ["Quiver", 1], ["Druidic Focus (sprig of mistletoe)", 1], ["Explorer's Pack", 1]], gp: 7 },
+      { id: "B", items: [], gp: 150 }],
+    level1: { prepared: 2, weaponMastery: 2 } },
+  "Rogue": { page: 129,
+    skills: { choose: 4, from: ["Acrobatics", "Athletics", "Deception", "Insight", "Intimidation", "Investigation", "Perception", "Persuasion", "Sleight of Hand", "Stealth"] },
+    weapons: { simple: true, martial: ["finesse", "light"] }, armor: ["light"], tools: ["Thieves' Tools"],
+    equipment: [
+      { id: "A", items: [["Leather Armor", 1], ["Dagger", 2], ["Shortsword", 1], ["Shortbow", 1], ["Arrows", 20], ["Quiver", 1], ["Thieves' Tools", 1], ["Burglar's Pack", 1]], gp: 8 },
+      { id: "B", items: [], gp: 100 }],
+    level1: { weaponMastery: 2, expertise: 2, languages: ["Thieves' Cant"], extraLanguages: 1 } },
+  "Sorcerer": { page: 139,
+    skills: { choose: 2, from: ["Arcana", "Deception", "Insight", "Intimidation", "Persuasion", "Religion"] },
+    weapons: { simple: true }, armor: [], tools: [],
+    equipment: [
+      { id: "A", items: [["Spear", 1], ["Dagger", 2], ["Arcane Focus (crystal)", 1], ["Dungeoneer's Pack", 1]], gp: 28 },
+      { id: "B", items: [], gp: 50 }],
+    level1: { cantrips: 4, prepared: 2 } },
+  "Warlock": { page: 153,
+    skills: { choose: 2, from: ["Arcana", "Deception", "History", "Intimidation", "Investigation", "Nature", "Religion"] },
+    weapons: { simple: true }, armor: ["light"], tools: [],
+    equipment: [
+      { id: "A", items: [["Leather Armor", 1], ["Sickle", 1], ["Dagger", 2], ["Arcane Focus (orb)", 1], ["Book (occult lore)", 1], ["Scholar's Pack", 1]], gp: 15 },
+      { id: "B", items: [], gp: 100 }],
+    level1: { cantrips: 2, prepared: 2,
+      choices: [{ name: "Eldritch Invocations", page: 153, text: "One invocation of your choice, such as Pact of the Tome." }] } },
+  "Wizard": { page: 165,
+    skills: { choose: 2, from: ["Arcana", "History", "Insight", "Investigation", "Medicine", "Nature", "Religion"] },
+    weapons: { simple: true }, armor: [], tools: [],
+    equipment: [
+      { id: "A", items: [["Dagger", 2], ["Arcane Focus (Quarterstaff)", 1], ["Robe", 1], ["Spellbook", 1], ["Scholar's Pack", 1]], gp: 5 },
+      { id: "B", items: [], gp: 55 }],
+    level1: { cantrips: 3, prepared: 4, spellbook: 6 } }
+};
+
+// PHB ch. 2, Step 3 (p. 38). Ability order everywhere: str dex con int wis cha.
+const STANDARD_ARRAY = [15, 14, 13, 12, 10, 8];
+const STANDARD_ARRAY_BY_CLASS = {
+  "Barbarian": [15, 13, 14, 10, 12, 8],  "Bard":     [8, 14, 12, 13, 10, 15],
+  "Cleric":    [14, 8, 13, 10, 15, 12],  "Druid":    [8, 12, 14, 13, 15, 10],
+  "Fighter":   [15, 14, 13, 8, 10, 12],  "Monk":     [12, 15, 13, 10, 14, 8],
+  "Paladin":   [15, 10, 13, 8, 12, 14],  "Ranger":   [12, 15, 13, 8, 14, 10],
+  "Rogue":     [12, 15, 13, 14, 10, 8],  "Sorcerer": [10, 13, 14, 8, 12, 15],
+  "Warlock":   [8, 14, 13, 12, 10, 15],  "Wizard":   [8, 12, 13, 15, 14, 10]
+};
+// Point Cost: 27 points, scores 8–15 before the background's increases (+2/+1 or +1/+1/+1,
+// never above 20). Random Generation: 4d6, drop the lowest, six times.
+const POINT_COSTS = { 8: 0, 9: 1, 10: 2, 11: 3, 12: 4, 13: 5, 14: 7, 15: 9 };
+const POINT_BUDGET = 27;
+// PHB ch. 2, Step 5 (p. 39).
+const ALIGNMENTS = ["Lawful Good", "Neutral Good", "Chaotic Good", "Lawful Neutral", "Neutral",
+  "Chaotic Neutral", "Lawful Evil", "Neutral Evil", "Chaotic Evil"];
+
 // 2024 weapons table (PHB ch. 6) — used by the "add weapon" quick-pick in the editor.
 // dmg uses the engine dice language; MOD = the attack ability modifier.
 const WEAPON_LIBRARY = [
@@ -1446,6 +1572,10 @@ const SPELL_LIBRARY = [
     attack: "none",
     description: "Dash now, and Dash as a Bonus Action every turn while it lasts.",
     procedure: "No roll. Casting it also gives you the Dash action right away." },
+  { name: "Faerie Fire", page: 271, level: 1, school: "Evocation", classes: ["bard", "druid"], time: "action", range: "60 ft", duration: "Concentration, 1 min", conc: true,
+    attack: "save", saveAbility: "dex", saveHalf: false,
+    description: "20-ft Cube: objects and creatures that fail a DEX save are outlined in light — attacks against them have Advantage, and they can't benefit from being Invisible.",
+    procedure: "Every creature in the Cube: DEX save vs. DC {DC} or outlined (Dim Light 10 ft) for the duration. Attack rolls against an outlined creature have Advantage if the attacker can see it; it can't benefit from the Invisible condition." },
   { name: "False Life", page: 271, level: 1, school: "Necromancy", classes: ["wizard"], time: "action", range: "Self", duration: "Instantaneous",
     attack: "none", damage: [{ expr: "2d4+4", type: "healing" }],
     description: "Gain 2d4 + 4 Temporary Hit Points. +5 per slot level above 1.",
@@ -1470,6 +1600,10 @@ const SPELL_LIBRARY = [
     attack: "save", saveAbility: "dex", saveHalf: true, damage: [{ expr: "1d10", type: "piercing" }], upcast: { mode: "dice", expr: "1d10", type: "piercing" },
     description: "Right after a Ranged weapon hit: the target and every creature within 5 ft of it make a DEX save — 1d10 Piercing, half on a success.",
     procedure: "Bonus Action immediately after hitting a creature with a Ranged weapon. The target and each creature within 5 ft of it: DEX save vs. DC {DC}. Fail = full damage, success = half. Comes on top of the weapon's damage." },
+  { name: "Hellish Rebuke", page: 284, level: 1, school: "Evocation", classes: ["warlock"], time: "reaction", range: "60 ft", duration: "Instantaneous",
+    attack: "save", saveAbility: "dex", saveHalf: true, damage: [{ expr: "2d10", type: "fire" }], upcast: { mode: "dice", expr: "1d10", type: "fire" },
+    description: "Reaction when a creature you can see within 60 ft damages you: DEX save, 2d10 Fire, half on a success.",
+    procedure: "The creature that damaged you makes a DEX save vs. DC {DC}. Fail: full damage. Success: half." },
   { name: "Heroism", page: 285, level: 1, school: "Enchantment", classes: ["paladin"], time: "action", range: "Touch", duration: "Concentration, 1 min", conc: true,
     attack: "none", count: 1, countLabel: "creatures", upcast: { mode: "count" },
     description: "A willing creature is immune to Frightened and gains Temporary HP equal to your spellcasting modifier at the start of each of its turns.",
@@ -2109,6 +2243,49 @@ const SPECIES_LIBRARY = [
       procedure: "Add Thaumaturgy as its own action if you want it on the sheet." },
   ] },
 ];
+
+// The choices a species asks for, in structured form (SPECIES_LIBRARY keeps the trait cards).
+// For the character-creation dialog. Read off the lineage tables (pp. 187-197).
+//  sizes: offered when the species says "Medium or Small, chosen when you select this species".
+//  lineage: { label, page, options[] } — option fields: speed / darkvision (replace the species'),
+//    resistance, cantrips (known at level 1), spells { charLevel: name } (always prepared, one free
+//    cast per Long Rest), freeSpells [{ name, uses }] (free casts from level 1), damage (Dragonborn).
+//  spellAbility: the lineage's spells use INT, WIS or CHA, chosen with the lineage.
+//  cantrips: known from the species itself (Aasimar Light, Tiefling Thaumaturgy).
+//  skill: { choose, from } (from "any" = every skill); originFeat: Human Versatile.
+const SPECIES_CHOICES = {
+  "Aasimar": { sizes: ["Medium", "Small"], cantrips: ["Light"], cantripAbility: "cha" },
+  "Dragonborn": { lineage: { label: "Draconic Ancestry", page: 187, options: [
+    { name: "Black", damage: "acid" }, { name: "Blue", damage: "lightning" }, { name: "Brass", damage: "fire" },
+    { name: "Bronze", damage: "lightning" }, { name: "Copper", damage: "acid" }, { name: "Gold", damage: "fire" },
+    { name: "Green", damage: "poison" }, { name: "Red", damage: "fire" }, { name: "Silver", damage: "cold" },
+    { name: "White", damage: "cold" }] } },
+  "Dwarf": {},
+  "Elf": { spellAbility: ["int", "wis", "cha"],
+    skill: { choose: 1, from: ["Insight", "Perception", "Survival"] },
+    lineage: { label: "Elven Lineage", page: 190, options: [
+      { name: "Drow", darkvision: 120, cantrips: ["Dancing Lights"], spells: { 3: "Faerie Fire", 5: "Darkness" } },
+      { name: "High Elf", cantrips: ["Prestidigitation"], spells: { 3: "Detect Magic", 5: "Misty Step" },
+        text: "You can swap Prestidigitation for another Wizard cantrip on a Long Rest." },
+      { name: "Wood Elf", speed: 35, cantrips: ["Druidcraft"], spells: { 3: "Longstrider", 5: "Pass without Trace" } }] } },
+  "Gnome": { spellAbility: ["int", "wis", "cha"],
+    lineage: { label: "Gnomish Lineage", page: 191, options: [
+      { name: "Forest Gnome", cantrips: ["Minor Illusion"], freeSpells: [{ name: "Speak with Animals", uses: "PB" }] },
+      { name: "Rock Gnome", cantrips: ["Mending", "Prestidigitation"],
+        text: "10 minutes of Prestidigitation make a Tiny clockwork device (AC 5, 1 HP)." }] } },
+  "Goliath": { lineage: { label: "Giant Ancestry", page: 192, options: [
+    { name: "Cloud Giant", boon: "Cloud's Jaunt" }, { name: "Fire Giant", boon: "Fire's Burn" },
+    { name: "Frost Giant", boon: "Frost's Chill" }, { name: "Hill Giant", boon: "Hill's Tumble" },
+    { name: "Stone Giant", boon: "Stone's Endurance" }, { name: "Storm Giant", boon: "Storm's Thunder" }] } },
+  "Halfling": {},
+  "Human": { sizes: ["Medium", "Small"], skill: { choose: 1, from: "any" }, originFeat: true },
+  "Orc": {},
+  "Tiefling": { sizes: ["Medium", "Small"], spellAbility: ["int", "wis", "cha"], cantrips: ["Thaumaturgy"],
+    lineage: { label: "Fiendish Legacy", page: 197, options: [
+      { name: "Abyssal", resistance: "poison", cantrips: ["Poison Spray"], spells: { 3: "Ray of Sickness", 5: "Hold Person" } },
+      { name: "Chthonic", resistance: "necrotic", cantrips: ["Chill Touch"], spells: { 3: "False Life", 5: "Ray of Enfeeblement" } },
+      { name: "Infernal", resistance: "fire", cantrips: ["Fire Bolt"], spells: { 3: "Hellish Rebuke", 5: "Darkness" } }] } }
+};
 
 // 2024 backgrounds (PHB pp. 178-185). Each grants +3 across the listed abilities
 // (either +2/+1 or +1/+1/+1), an Origin feat, two skills, one tool, and gear.
@@ -5202,8 +5379,8 @@ function editActionsHtml(ch) {
     <div class="btnrow" style="margin-top:10px;flex-wrap:wrap">
       <input type="text" id="spellSearch" placeholder="search spells…" style="width:150px" oninput="filterSpellPick()">
       <select id="spellClass" onchange="filterSpellPick()">
-        <option value="">all lists</option><option value="cleric">Cleric</option><option value="druid">Druid</option>
-        <option value="paladin">Paladin</option><option value="ranger">Ranger</option><option value="wizard">Wizard</option>
+        <option value="">all lists</option>${[...new Set(SPELL_LIBRARY.flatMap(s => s.classes))].sort()
+          .map(c => `<option value="${c}">${c[0].toUpperCase() + c.slice(1)}</option>`).join("")}
       </select>
       <select id="spellLevel" onchange="filterSpellPick()">
         <option value="">any level</option>${[0,1,2,3].map(l => `<option value="${l}">${l ? "Level " + l : "Cantrips"}</option>`).join("")}

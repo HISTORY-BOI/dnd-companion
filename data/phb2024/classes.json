@@ -1116,8 +1116,12 @@
         "grantsSpells": [
           "Hunter's Mark"
         ],
+        "freeCast": {
+          "uses": "ceil(RANGER/4)+1",
+          "reset": "long"
+        },
         "description": "Hunter's Mark is always prepared, and you can cast it without a slot: twice per Long Rest (3 at Ranger 5, 4 at 9, 5 at 13, 6 at 17).",
-        "procedure": "A free cast spends no slot — after pressing Use on Hunter's Mark, click the slot pip back on. Then toggle \"Hunter's Mark: marked target\" on attacks against that creature."
+        "procedure": "Hunter's Mark comes with its free casts: Use offers \"Free cast\" first (a slot is the fallback). Then toggle \"Hunter's Mark: marked target\" on attacks against that creature."
       },
       {
         "level": 1,

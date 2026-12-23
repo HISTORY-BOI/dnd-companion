@@ -1,6 +1,6 @@
 # Plan: character creation dialog (#37)
 
-Status: draft for review · Roadmap: #37 · Rules: PHB 2024 chapter 2 (pp. 34–43), class "Core
+Status: phase 1 done · Roadmap: #37 · Rules: PHB 2024 chapter 2 (pp. 34–43), class "Core
 Traits" boxes in chapter 3, species and backgrounds in chapter 4.
 
 ## Why
@@ -89,25 +89,27 @@ page image.
 
 ## Phases (each its own commit)
 
-1. **Data** — `CLASS_CORE` (12 classes), array / point tables, lineage choices, alignments;
+1. **Data** ✅ — `CLASS_CORE` (12 classes), array / point tables, lineage choices, alignments;
    page refs; dump.
+   *As built:* all 12 Core Traits boxes and the Elf/Tiefling/Dragonborn tables read off the page
+   images. Lineage choices live in their own `SPECIES_CHOICES` map (the trait cards in
+   `SPECIES_LIBRARY` stay untouched). Level-1 class choices (Divine/Primal Order, Fighting Style,
+   an Invocation) are text options for now. Added Faerie Fire and Hellish Rebuke (lineage
+   spells); the spell picker's class filter now comes from the library, so Bard/Warlock appear.
+   No "Unaligned": the PHB lists nine alignments for characters.
 2. **Pure builder** — `applyX` refactor, `buildCharacter`, `validateDraft`, unit tests, the
    Finarfin rebuild.
 3. **Dialog for level 1** — steps 0–5, 7, 8; "New character" opens it.
 4. **Higher starting levels** — step 6 on top of `levelUpPreview()`; ASI/feat choice.
 5. **Polish** — roll animation for 4d6, prepared-spell count (roadmap #6) on the review.
 
-## Open questions
+## Decisions (2026-12-23, the proposals were accepted)
 
-1. **Classes:** core traits for all 12 classes now (features only for 5), or only the party's
-   classes first? *Proposal: all 12 — the Core Traits boxes are small and uniform.*
-2. **Ability-score method:** offer all three, or does your DM fix one? *Proposal: all three,
-   Standard Array preselected.*
-3. **Starting level:** does your group need higher starting levels soon (a new player joining
-   at level 5)? Decides whether phase 4 comes right after phase 3.
-4. **Skill overlap:** if the background grants a skill the player also picked from the class
-   list, what happens? The chapter 2 text I searched has no rule for it; *proposal: the class
-   step simply greys out skills the background already gives once the background is chosen,
-   and the dialog lets you go back.* (Check with your DM.)
-5. **Existing characters:** should the dialog also be able to *audit* an existing character
-   (run `validateDraft` against a sheet) — the coherency check as a button?
+1. **Classes:** Core Traits for all 12 classes; features only where `CLASS_LIBRARY` has them —
+   the dialog says so for the other seven.
+2. **Ability scores:** all three methods, Standard Array preselected.
+3. **Starting level:** phase 4 after phase 3 as planned (no urgent need named).
+4. **Skill overlap:** no rule found; the class step greys out skills the background already
+   gives. Check with the DM.
+5. **Audit existing characters:** yes, as a button running `validateDraft` against a sheet
+   (after phase 3).

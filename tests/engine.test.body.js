@@ -397,5 +397,43 @@ const onList = SPELL_LIBRARY.filter(s => s.level === 1 && s.classes.includes("ra
 check("all 14 level-1 Ranger spells tagged", JSON.stringify(onList) === JSON.stringify(rangerL1.slice().sort()), JSON.stringify(onList));
 }
 
+// Character-creation data (roadmap #37, phase 1): every reference must resolve.
+{
+const classNames = Object.keys(CLASSES);
+check("CLASS_CORE covers all 12 classes", classNames.every(c => CLASS_CORE[c] && CLASS_INFO[c] && STANDARD_ARRAY_BY_CLASS[c]));
+const badSkills = [];
+for (const [c, core] of Object.entries(CLASS_CORE)) {
+  if (core.skills.from !== "any") core.skills.from.forEach(s => { if (!SKILLS[s]) badSkills.push(c + ": " + s); });
+  if (core.skills.from !== "any" && core.skills.from.length <= core.skills.choose) badSkills.push(c + ": list too short");
+}
+for (const [sp, ch] of Object.entries(SPECIES_CHOICES))
+  if (ch.skill && ch.skill.from !== "any") ch.skill.from.forEach(s => { if (!SKILLS[s]) badSkills.push(sp + ": " + s); });
+check("every class/species skill exists", badSkills.length === 0, badSkills.join(", "));
+const sorted = a => a.slice().sort((x, y) => x - y).join(",");
+check("every class array is the standard array", Object.values(STANDARD_ARRAY_BY_CLASS).every(a => sorted(a) === sorted(STANDARD_ARRAY)));
+check("standard array costs exactly 27 points", STANDARD_ARRAY.reduce((s, v) => s + POINT_COSTS[v], 0) === POINT_BUDGET);
+// Equipment: anything that sounds like a weapon or armor must hit the libraries exactly.
+const known = new Set([...WEAPON_LIBRARY, ...ARMOR_LIBRARY].map(x => x.name).concat("Shield"));
+const gear = Object.entries(CLASS_CORE).flatMap(([c, core]) => core.equipment.flatMap(o => o.items.map(i => [c, i[0]])));
+const looksLikeWeaponOrArmor = n => /Armor|Mail|Shirt|axe|sword|bow|Dagger|Spear|Javelin|Mace|Sickle|Flail|Scimitar|Shield/i.test(n) && !/Focus|Pack/.test(n);
+const missing = gear.filter(([, n]) => looksLikeWeaponOrArmor(n) && !known.has(n));
+check("starting weapons/armor match the libraries", missing.length === 0, JSON.stringify(missing));
+check("every class has an all-gold option", Object.values(CLASS_CORE).every(core => core.equipment.some(o => !o.items.length && o.gp > 0)));
+const spellNames = new Set(SPELL_LIBRARY.map(s => s.name));
+const lineageSpells = Object.values(SPECIES_CHOICES).flatMap(ch => [
+  ...(ch.cantrips || []),
+  ...((ch.lineage && ch.lineage.options) || []).flatMap(o => [...(o.cantrips || []), ...Object.values(o.spells || {}), ...(o.freeSpells || []).map(f => f.name)])]);
+const noSpell = lineageSpells.filter(n => !spellNames.has(n));
+check("every species/lineage spell is in SPELL_LIBRARY", noSpell.length === 0, JSON.stringify(noSpell));
+check("every species has a choices entry", SPECIES_LIBRARY.every(s => SPECIES_CHOICES[s.name]));
+check("Dragonborn ancestry: 10 dragons", SPECIES_CHOICES.Dragonborn.lineage.options.length === 10 && SPECIES_CHOICES.Dragonborn.lineage.options.every(o => DAMAGE_TYPES.includes(o.damage)));
+check("Wood Elf: Speed 35, Druidcraft, Longstrider at 3", (o => o.speed === 35 && o.cantrips[0] === "Druidcraft" && o.spells[3] === "Longstrider")(SPECIES_CHOICES.Elf.lineage.options.find(o => o.name === "Wood Elf")));
+check("Faerie Fire and Hellish Rebuke added", spellNames.has("Faerie Fire") && spellNames.has("Hellish Rebuke"));
+const hr = SPELL_LIBRARY.find(s => s.name === "Hellish Rebuke");
+check("Hellish Rebuke: reaction, DEX half, 2d10 fire", hr.time === "reaction" && hr.saveAbility === "dex" && hr.saveHalf && hr.damage[0].expr === "2d10");
+check("Rogue level 1: Thieves' Cant + 1 language, 2 Expertise", CLASS_CORE.Rogue.level1.languages[0] === "Thieves' Cant" && CLASS_CORE.Rogue.level1.extraLanguages === 1 && CLASS_CORE.Rogue.level1.expertise === 2);
+check("9 alignments", ALIGNMENTS.length === 9);
+}
+
 console.log(fails ? `\n${fails} FAILURES` : "\nALL TESTS PASSED");
 process.exit(fails ? 1 : 0);

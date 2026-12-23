@@ -1,0 +1,246 @@
+{
+  "Aasimar": {
+    "sizes": [
+      "Medium",
+      "Small"
+    ],
+    "cantrips": [
+      "Light"
+    ],
+    "cantripAbility": "cha"
+  },
+  "Dragonborn": {
+    "lineage": {
+      "label": "Draconic Ancestry",
+      "page": 187,
+      "options": [
+        {
+          "name": "Black",
+          "damage": "acid"
+        },
+        {
+          "name": "Blue",
+          "damage": "lightning"
+        },
+        {
+          "name": "Brass",
+          "damage": "fire"
+        },
+        {
+          "name": "Bronze",
+          "damage": "lightning"
+        },
+        {
+          "name": "Copper",
+          "damage": "acid"
+        },
+        {
+          "name": "Gold",
+          "damage": "fire"
+        },
+        {
+          "name": "Green",
+          "damage": "poison"
+        },
+        {
+          "name": "Red",
+          "damage": "fire"
+        },
+        {
+          "name": "Silver",
+          "damage": "cold"
+        },
+        {
+          "name": "White",
+          "damage": "cold"
+        }
+      ]
+    }
+  },
+  "Dwarf": {},
+  "Elf": {
+    "spellAbility": [
+      "int",
+      "wis",
+      "cha"
+    ],
+    "skill": {
+      "choose": 1,
+      "from": [
+        "Insight",
+        "Perception",
+        "Survival"
+      ]
+    },
+    "lineage": {
+      "label": "Elven Lineage",
+      "page": 190,
+      "options": [
+        {
+          "name": "Drow",
+          "darkvision": 120,
+          "cantrips": [
+            "Dancing Lights"
+          ],
+          "spells": {
+            "3": "Faerie Fire",
+            "5": "Darkness"
+          }
+        },
+        {
+          "name": "High Elf",
+          "cantrips": [
+            "Prestidigitation"
+          ],
+          "spells": {
+            "3": "Detect Magic",
+            "5": "Misty Step"
+          },
+          "text": "You can swap Prestidigitation for another Wizard cantrip on a Long Rest."
+        },
+        {
+          "name": "Wood Elf",
+          "speed": 35,
+          "cantrips": [
+            "Druidcraft"
+          ],
+          "spells": {
+            "3": "Longstrider",
+            "5": "Pass without Trace"
+          }
+        }
+      ]
+    }
+  },
+  "Gnome": {
+    "spellAbility": [
+      "int",
+      "wis",
+      "cha"
+    ],
+    "lineage": {
+      "label": "Gnomish Lineage",
+      "page": 191,
+      "options": [
+        {
+          "name": "Forest Gnome",
+          "cantrips": [
+            "Minor Illusion"
+          ],
+          "freeSpells": [
+            {
+              "name": "Speak with Animals",
+              "uses": "PB"
+            }
+          ]
+        },
+        {
+          "name": "Rock Gnome",
+          "cantrips": [
+            "Mending",
+            "Prestidigitation"
+          ],
+          "text": "10 minutes of Prestidigitation make a Tiny clockwork device (AC 5, 1 HP)."
+        }
+      ]
+    }
+  },
+  "Goliath": {
+    "lineage": {
+      "label": "Giant Ancestry",
+      "page": 192,
+      "options": [
+        {
+          "name": "Cloud Giant",
+          "boon": "Cloud's Jaunt"
+        },
+        {
+          "name": "Fire Giant",
+          "boon": "Fire's Burn"
+        },
+        {
+          "name": "Frost Giant",
+          "boon": "Frost's Chill"
+        },
+        {
+          "name": "Hill Giant",
+          "boon": "Hill's Tumble"
+        },
+        {
+          "name": "Stone Giant",
+          "boon": "Stone's Endurance"
+        },
+        {
+          "name": "Storm Giant",
+          "boon": "Storm's Thunder"
+        }
+      ]
+    }
+  },
+  "Halfling": {},
+  "Human": {
+    "sizes": [
+      "Medium",
+      "Small"
+    ],
+    "skill": {
+      "choose": 1,
+      "from": "any"
+    },
+    "originFeat": true
+  },
+  "Orc": {},
+  "Tiefling": {
+    "sizes": [
+      "Medium",
+      "Small"
+    ],
+    "spellAbility": [
+      "int",
+      "wis",
+      "cha"
+    ],
+    "cantrips": [
+      "Thaumaturgy"
+    ],
+    "lineage": {
+      "label": "Fiendish Legacy",
+      "page": 197,
+      "options": [
+        {
+          "name": "Abyssal",
+          "resistance": "poison",
+          "cantrips": [
+            "Poison Spray"
+          ],
+          "spells": {
+            "3": "Ray of Sickness",
+            "5": "Hold Person"
+          }
+        },
+        {
+          "name": "Chthonic",
+          "resistance": "necrotic",
+          "cantrips": [
+            "Chill Touch"
+          ],
+          "spells": {
+            "3": "False Life",
+            "5": "Ray of Enfeeblement"
+          }
+        },
+        {
+          "name": "Infernal",
+          "resistance": "fire",
+          "cantrips": [
+            "Fire Bolt"
+          ],
+          "spells": {
+            "3": "Hellish Rebuke",
+            "5": "Darkness"
+          }
+        }
+      ]
+    }
+  }
+}

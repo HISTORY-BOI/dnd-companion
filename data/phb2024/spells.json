@@ -931,6 +931,25 @@
     "procedure": "No roll. Casting it also gives you the Dash action right away."
   },
   {
+    "name": "Faerie Fire",
+    "page": 271,
+    "level": 1,
+    "school": "Evocation",
+    "classes": [
+      "bard",
+      "druid"
+    ],
+    "time": "action",
+    "range": "60 ft",
+    "duration": "Concentration, 1 min",
+    "conc": true,
+    "attack": "save",
+    "saveAbility": "dex",
+    "saveHalf": false,
+    "description": "20-ft Cube: objects and creatures that fail a DEX save are outlined in light — attacks against them have Advantage, and they can't benefit from being Invisible.",
+    "procedure": "Every creature in the Cube: DEX save vs. DC {DC} or outlined (Dim Light 10 ft) for the duration. Attack rolls against an outlined creature have Advantage if the attacker can see it; it can't benefit from the Invisible condition."
+  },
+  {
     "name": "False Life",
     "page": 271,
     "level": 1,
@@ -1052,6 +1071,34 @@
     },
     "description": "Right after a Ranged weapon hit: the target and every creature within 5 ft of it make a DEX save — 1d10 Piercing, half on a success.",
     "procedure": "Bonus Action immediately after hitting a creature with a Ranged weapon. The target and each creature within 5 ft of it: DEX save vs. DC {DC}. Fail = full damage, success = half. Comes on top of the weapon's damage."
+  },
+  {
+    "name": "Hellish Rebuke",
+    "page": 284,
+    "level": 1,
+    "school": "Evocation",
+    "classes": [
+      "warlock"
+    ],
+    "time": "reaction",
+    "range": "60 ft",
+    "duration": "Instantaneous",
+    "attack": "save",
+    "saveAbility": "dex",
+    "saveHalf": true,
+    "damage": [
+      {
+        "expr": "2d10",
+        "type": "fire"
+      }
+    ],
+    "upcast": {
+      "mode": "dice",
+      "expr": "1d10",
+      "type": "fire"
+    },
+    "description": "Reaction when a creature you can see within 60 ft damages you: DEX save, 2d10 Fire, half on a success.",
+    "procedure": "The creature that damaged you makes a DEX save vs. DC {DC}. Fail: full damage. Success: half."
   },
   {
     "name": "Heroism",

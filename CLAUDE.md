@@ -142,10 +142,16 @@ Decisions already made with the user (don't relitigate):
 - Library coverage: all 38 weapons (incl. Musket and Pistol), all 12 armors (Shield is a
   checkbox), all 75 feats,
   all 10 species (38 traits) and 16 backgrounds, the 168 Cleric/Paladin/Wizard
-  spells of level 0-3 plus the 14 level-1 Ranger spells, Pass without Trace (L2 Ranger) and Druidcraft; all Rogue/Cleric/Wizard/Paladin
+  spells of level 0-3 plus the 14 level-1 Ranger spells, Pass without Trace (L2 Ranger), Druidcraft and the
+  lineage spells Faerie Fire / Hellish Rebuke; all Rogue/Cleric/Wizard/Paladin
   class + subclass features (131, all 16 subclasses) and the Ranger base class (no Ranger
   subclasses yet; a feature's `grantsSpells` adds always-prepared spells). Spells above
-  level 3 and the other seven classes are deliberately not in yet.
+  level 3 and the other seven classes' features are deliberately not in yet.
+- Character creation data (roadmap #37, `docs/plan-creation.md`): `CLASS_CORE` (all 12 classes'
+  Core Traits: skill choice, weapon/armor training, tools, starting equipment A/B/C, level-1
+  numbers), `STANDARD_ARRAY(_BY_CLASS)`, `POINT_COSTS`/`POINT_BUDGET`, `ALIGNMENTS`, and
+  `SPECIES_CHOICES` (size, lineage/ancestry tables, spellcasting ability, Keen Senses / Skillful,
+  Versatile). Equipment names match `WEAPON_LIBRARY`/`ARMOR_LIBRARY` exactly (a test checks it).
 - 2024 rules gotchas already encoded: Assassinate is **not** auto-crit (advantage +
   initiative advantage + rogue-level bonus damage); Paladins get slots at level 1;
   Cure Wounds/Healing Word are 2d8/2d4 and upcast by the same amount; Inflict Wounds
