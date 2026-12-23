@@ -757,6 +757,36 @@ setTimeout(() => {
       weap1[0] === weap0[2] && JSON.stringify(G(`currentChar().actions.filter(a => a.kind !== "weapon").map(a => a.name)`)) === JSON.stringify(acts0.filter(n => !weap0.includes(n))), JSON.stringify([weap0, weap1]));
     G(`UI.tab = "sheet"; render()`);
 
+    // Journal: a page of its own; a session collects what happens; people, quests, pages, search
+    G(`DB.currentId = DB.characters.find(c => c.name.startsWith("Sylas")).id; delete currentChar().journal; const c = currentChar(); c.state.hp = c.maxHp; c.state.econ = { action: false, bonus: false, reaction: false }; UI.tab = "journal"; render()`);
+    const jv = () => d.querySelector("#view-journal");
+    check("Journal page: nav button, tabs, Backstory page, the sheet's Notes untouched", !!d.querySelector('nav.tabs button[data-tab="journal"]') && /Sessions/.test(jv().textContent) && /Backstory/.test(jv().textContent) && !jv().classList.contains("hidden"));
+    w.startSession();
+    G("renderSheet()");
+    check("▶ Start session 1: running, chip in the combat bar", G(`activeSession(currentChar()).n`) === 1 && /● Session 1/.test(d.querySelector("#view-sheet .combatbar").textContent));
+    w.openAction(G(`currentChar().actions.find(a => a.name === "Shortbow").id`)); w.doCommit();
+    w.eval(`document.querySelector("#hpAmount").value = "7"`); w.applyHpInput("damage");
+    w.rollSave("dex");
+    w.endSession();
+    const s1 = () => G(`currentChar().journal.sessions[0]`);
+    check("■ End: the session lists what happened", /used Shortbow/.test(jv().textContent) && /took 7 damage/.test(jv().textContent) && s1().ended && !G(`activeSession(currentChar())`) && s1().events.some(e => /Dexterity save/.test(e.msg)));
+    w.jAdd("people"); const pid = G(`currentChar().journal.people[0].id`);
+    w.jSet("people", pid, "name", "Brom", true); w.jSet("people", pid, "attitude", "foe", true);
+    w.jSet("sessions", s1().id, "recap", "Brom sold us out at the bridge.", false); w.jTab("sessions");
+    check("the recap links Brom", [...jv().querySelectorAll(".jchips .chip")].some(b => /Brom/.test(b.textContent)));
+    w.jTab("people");
+    check("Brom: foe, 'In: Session 1'", /😠 foe/.test(jv().textContent) && /Session 1/.test(jv().querySelector(".jchips").textContent));
+    w.jAdd("quests"); const qid = G(`currentChar().journal.quests[0].id`); w.jSet("quests", qid, "title", "Find the Silver Key", true);
+    G(`UI.tab = "sheet"; render()`);
+    check("open quest on the sheet", [...d.querySelectorAll("#view-sheet .jquest")].some(b => /Silver Key/.test(b.textContent)) && !!d.querySelector("#view-sheet textarea.notes"));
+    w.jSet("quests", qid, "status", "done"); G(`render()`);
+    check("done → gone from the sheet", !d.querySelector("#view-sheet .jquest"));
+    G(`UI.tab = "journal"; render()`);
+    w.jAdd("pages"); const pg = G(`currentChar().journal.pages.slice(-1)[0].id`); w.jSet("pages", pg, "text", "The guild owes us a favour.");
+    w.eval(`UI.jsearch = "favour"; renderJournal()`);
+    check("search finds a page", [...jv().querySelectorAll(".jhit")].some(h => /New page/.test(h.textContent) && /favour/.test(h.textContent)));
+    w.eval(`UI.jsearch = ""; UI.tab = "sheet"; render()`);
+
     // phase 5: dice, prepared line, audit
     w.menuAction("new"); go("abilities"); w.crPickMethod("roll"); w.crRoll();
     check("4d6: six rolls of four dice, the lowest struck", modal().querySelectorAll(".crroll").length === 6 && modal().querySelectorAll(".die.dropped").length === 6 && modal().querySelector(".crdice.fresh"));
