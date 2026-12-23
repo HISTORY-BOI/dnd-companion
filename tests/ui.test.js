@@ -723,6 +723,22 @@ setTimeout(() => {
     check("an option attached to the cloak switches off when the cloak is off", G(`skillEffects(currentChar(), "Stealth").roll`) <= 0 && G(`currentChar().options.find(o => o.id === "${optId}").source.itemId`) === cloakId);
     G(`currentChar().options = currentChar().options.filter(o => o.id !== "${optId}"); currentChar().equipment = currentChar().equipment.filter(e => e.id !== "${cloakId}"); currentChar().equipment.find(e => e.id === "${bowRowId}").bonus = 0; UI.tab = "sheet"; render()`);
 
+    // inventory: drag the third row above the first with the ≡ handle
+    G(`DB.currentId = DB.characters.find(c => c.name.startsWith("Sylas")).id; UI.tab = "sheet"; render()`);
+    const names0 = G(`currentChar().equipment.map(e => e.name)`);
+    const rowsEl = [...d.querySelectorAll("#view-sheet .eqlist .equiprow")];
+    rowsEl.forEach((r, k) => { r.getBoundingClientRect = () => ({ top: 100 + k * 40, height: 40, bottom: 140 + k * 40, left: 0, right: 300, width: 300 }); });
+    check("every inventory row has a ≡ handle", rowsEl.every(r => r.querySelector(".draghandle")));
+    const handle = rowsEl[2].querySelector(".draghandle");
+    w.startPointerSort({ button: 0, clientY: 200, preventDefault() {}, target: handle, pointerId: 1 }, rowsEl[2], w.moveEquip);
+    handle.dispatchEvent(new w.MouseEvent("pointermove", { clientY: 105 }));
+    check("while dragging: the row is lifted, the rows it passes slide down to open the gap", rowsEl[2].classList.contains("dragging") && rowsEl[0].style.transform === "translateY(40px)" && rowsEl[1].style.transform === "translateY(40px)");
+    handle.dispatchEvent(new w.MouseEvent("pointerup", { clientY: 105 }));
+    const names1 = G(`currentChar().equipment.map(e => e.name)`);
+    check("dropped: the third item is first now, the rest keep their order", names1[0] === names0[2] && JSON.stringify(names1.slice(1)) === JSON.stringify([names0[0], names0[1], ...names0.slice(3)]));
+    w.undoLast();
+    check("↶ puts it back", JSON.stringify(G(`currentChar().equipment.map(e => e.name)`)) === JSON.stringify(names0));
+
     // phase 5: dice, prepared line, audit
     w.menuAction("new"); go("abilities"); w.crPickMethod("roll"); w.crRoll();
     check("4d6: six rolls of four dice, the lowest struck", modal().querySelectorAll(".crroll").length === 6 && modal().querySelectorAll(".die.dropped").length === 6 && modal().querySelector(".crdice.fresh"));

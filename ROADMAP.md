@@ -131,3 +131,6 @@ Structural differences to the other tools rather than single features. Agreed or
   (a Fire Spear's Flame Burst) chosen in the Use dialog; items with charges (rest or "1d3 at dawn").
 - [x] **43. Weapon Mastery** — choose the mastered weapon kinds (class tables + Weapon Master); the Use
   dialog shows the property with its numbers only for mastered weapons.
+
+- [x] **44. Sortable inventory** — drag the ≡ handle on an Equipment row (finger or mouse; the other rows
+  slide aside). Candidate next: the same pointer sorter for the Edit lists, which only drag on desktop.

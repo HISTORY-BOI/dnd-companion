@@ -365,6 +365,14 @@ check("sheet-only option never on an action", !optionApplies(cloak, ibow));
     && (mm.freeCast = { uses: 1, reset: "long" }, actionBlocked(wz, mm) === ""));
 }
 
+// --- inventory sorting: where does a dragged row land? ---
+{
+  const rows = [0, 1, 2, 3].map(i => ({ i, top: i * 40, height: 40 }));   // mids 20, 60, 100, 140
+  const others = f => rows.filter(r => r.i !== f);
+  check("drag row 3 up to y=50 → lands at 1; to y=5 → at 0; row 0 down to y=105 → at 2; a small wiggle stays",
+    sortDropIndex(others(3), 50, 3) === 1 && sortDropIndex(others(3), 5, 3) === 0 && sortDropIndex(others(0), 105, 0) === 2 && sortDropIndex(others(1), 62, 1) === 1);
+}
+
 // --- temporary effects (roadmap #41) ---
 {
   const w = seedWizard(); migrateCharacterV9(w);
