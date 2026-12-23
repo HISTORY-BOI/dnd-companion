@@ -307,6 +307,27 @@ check("sheet-only option never on an action", !optionApplies(cloak, ibow));
     .steps.some(s => /DC 12<\/b>: a total of <b>12 or higher<\/b> succeeds \(meeting the DC is enough\)/.test(s)));
 }
 
+// --- QoL: dice roller (#21), blocked actions (#11) ---
+{
+  let ok = true;
+  for (let k = 0; k < 200; k++) {
+    const a = rollFreeform("4d6kh3"), b = rollFreeform("2d20kh1 + 5"), c = rollFreeform("3d8-2"), d = rollFreeform("d20");
+    ok = ok && a.total >= 3 && a.total <= 18 && (a.detail.match(/~/g) || []).length === 2 && b.total >= 6 && b.total <= 25 && c.total >= 1 && c.total <= 22 && d.total >= 1 && d.total <= 20;
+  }
+  check("dice roller: 4d6kh3, 2d20kh1+5, 3d8-2, d20 within range; the dropped die marked", ok);
+  check("dice roller: errors for nonsense and too many dice", !!rollFreeform("4x6").error && !!rollFreeform("1000d6").error && rollFreeform("") === null);
+  const c = seedRogue(); migrateCharacterV9(c); migrateCharacterV10(c);
+  const bow = c.actions.find(a => a.name === "Shortbow");
+  check("actions not blocked at the start", actionBlocked(c, bow) === "");
+  c.state.econ.action = true;
+  check("Action used → blocked", actionBlocked(c, bow) === "Action used");
+  const wz = seedWizard(); migrateCharacterV9(wz);
+  const mm = wz.actions.find(a => a.kind === "spell" && a.spellLevel >= 1);
+  wz.state.slotsUsed = slotsFor(wz).slice();
+  check("leveled spell with no slot left → blocked; a free cast unblocks it", actionBlocked(wz, mm) === "no slot left"
+    && (mm.freeCast = { uses: 1, reset: "long" }, actionBlocked(wz, mm) === ""));
+}
+
 // --- temporary effects (roadmap #41) ---
 {
   const w = seedWizard(); migrateCharacterV9(w);

@@ -38,7 +38,7 @@ setTimeout(() => {
     const rogue = w.currentChar();
     const shortbow = rogue.actions.find(a => a.name === "Shortbow");
     w.openAction(shortbow.id);
-    check("modal opened", d.querySelector(".modal h2") && d.querySelector(".modal h2").textContent === "Shortbow");
+    check("modal opened", d.querySelector(".modal h2") && d.querySelector(".modal h2").textContent.replace(/[☆★]/, "").trim() === "Shortbow");
     check("7 options shown (incl. Sharpshooter feat)", d.querySelectorAll(".optrow input").length === 7, d.querySelectorAll(".optrow input").length);
     check("Sharpshooter pre-checked (defaultOn)", [...d.querySelectorAll(".optrow")].some(r => r.textContent.includes("Sharpshooter") && r.querySelector("input").checked));
     check("Sharpshooter note in instructions", d.querySelector(".instructions").textContent.includes("Ignore Half/Three-Quarters Cover"));
@@ -669,6 +669,25 @@ setTimeout(() => {
     const iTools = G(`currentChar().equipment.findIndex(e => !isArmorItem(e))`);
     w.openItem(G(`currentChar().equipment[${iTools}].id`)); w.itemSet("prof", true); w.closeModal();
     check("item panel: Proficient → PROF tag", !!d.querySelectorAll("#view-sheet .equiprow")[iTools].querySelector(".proftag"));
+
+    // QoL: fold cards, favorites, greyed-out actions, dice roller
+    G(`DB.currentId = DB.characters.find(c => c.name.startsWith("Sylas")).id; currentChar().state.econ = { action: false, bonus: false, reaction: false }; UI.tab = "sheet"; render()`);
+    const notesCard = () => [...d.querySelectorAll("#view-sheet .card")].find(c => c.firstElementChild && c.firstElementChild.textContent.trim() === "Notes");
+    notesCard().firstElementChild.click();
+    G("renderSheet()");
+    check("tap a card title: folded, and it stays folded after re-render", notesCard().classList.contains("collapsed") && G(`DB.settings.closedCards.includes("Notes")`));
+    notesCard().firstElementChild.click();
+    check("tap again: open", !notesCard().classList.contains("collapsed"));
+    const sbId = G(`currentChar().actions.find(a => a.name === "Shortbow").id`);
+    w.openAction(sbId); w.toggleFavorite(sbId); w.closeModal();
+    check("★ favorite: Shortbow on the sheet's favorites strip", [...d.querySelectorAll("#view-sheet .favs .fav")].some(f => /Shortbow/.test(f.textContent)));
+    w.openAction(sbId); w.doCommit();
+    G(`UI.tab = "actions"; render()`);
+    check("after using the Action: Shortbow greyed out, 'Action used'", [...d.querySelectorAll("#view-actions .actionitem.inactive")].some(x => /Shortbow/.test(x.textContent) && /Action used/.test(x.textContent)));
+    G(`UI.tab = "sheet"; render()`);
+    w.eval(`document.querySelector("#freeRoll").value = "4d6kh3"`); w.doFreeRoll();
+    check("dice roller: '🎲 4d6kh3: N' in the Log", /^🎲 4d6kh3: \d+/.test(G(`currentChar().state.log[0].msg`)));
+    w.toggleFavorite(sbId); w.closeModal && w.closeModal();
 
     // phase 5: dice, prepared line, audit
     w.menuAction("new"); go("abilities"); w.crPickMethod("roll"); w.crRoll();

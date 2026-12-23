@@ -600,6 +600,19 @@ details.editgroup > summary .count { font-weight: 500; opacity: .7; }
 .dcpick input { width: 56px; }
 .hpinput { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
 .hpinput input { width: 90px; }
+.card.collapsed > *:not(:first-child) { display: none; }
+.card.collapsed > h3 { margin-bottom: 0; }
+.cardtoggle { cursor: pointer; user-select: none; }
+.cardtoggle::after { content: " ▾"; font-size: 10px; opacity: .6; }
+.card.collapsed > .cardtoggle::after { content: " ▸"; }
+.favs { display: flex; gap: 8px; overflow-x: auto; margin: 0 0 12px; padding-bottom: 2px; scrollbar-width: none; }
+.fav { flex: none; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 12px; border-radius: 12px; background: var(--card); box-shadow: var(--shadow); font: inherit; font-size: 13px; color: var(--ink); cursor: pointer; border: none; }
+.fav span { color: var(--ink-soft); font-size: 12px; }
+.fav.inactive { opacity: .5; }
+.favbtn { font: inherit; font-size: 18px; background: none; border: none; color: var(--gold-bright); cursor: pointer; padding: 0 4px; vertical-align: 2px; }
+.favstar { color: var(--gold-bright); font-size: 12px; }
+.freeroll { display: flex; gap: 6px; margin: 8px 0; }
+.freeroll input { flex: 1; }
 .needline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; margin: 10px 0 4px; }
 .needline input { width: 60px; }
 .rollout b.hit { color: var(--good); } .rollout b.miss { color: var(--accent); }
@@ -5282,6 +5295,7 @@ function renderSheet() {
       <button class="ab tap" onclick="tapped()&&rollAbility('${a}')" ${holdAttrs(ch, "check." + a)}><div class="name">${a.toUpperCase()}</div><div class="mod">${fmtMod(ctx.mods[a])}</div><div class="score">${ch.abilities[a]}</div></button>`).join("")}
     </div>
 
+    ${favoritesHtml(ch)}
     <div class="rollbar">
       <span class="muted">Tap a number to roll · hold it to see how it's made up · next roll:</span>
       <span class="seg">${[[0, "Normal"], [1, "ADV"], [-1, "DIS"]].map(([v, t]) => `<button class="${(UI.nextRoll || 0) === v ? "on" : ""}" onclick="setNextRoll(${v})">${t}</button>`).join("")}</span>
@@ -5402,11 +5416,33 @@ function renderSheet() {
         <h3 style="flex:1;margin-bottom:0">Log</h3>
         <button class="btn small" onclick="clearLog()">✕ Clear</button>
       </div>
+      <div class="freeroll"><input type="text" id="freeRoll" placeholder="Roll: 4d6kh3, 2d20kh1+5, 3d8+2…" onkeydown="if(event.key==='Enter')doFreeRoll()">
+        <button class="btn small" onclick="doFreeRoll()">🎲 Roll</button></div>
       <div id="log">${logHtml}</div>
     </div>
     </div></div>`;
+  decorateCards();
 }
 
+// #12: tap a card's title to fold it (remembered per title in DB.settings.closedCards).
+function decorateCards() {
+  const closed = DB.settings.closedCards || [];
+  for (const card of document.querySelectorAll("#view-sheet .card")) {
+    const h = card.firstElementChild;
+    if (!h || h.tagName !== "H3") continue;
+    const key = h.textContent.trim();
+    h.classList.add("cardtoggle");
+    h.setAttribute("role", "button");
+    h.onclick = () => toggleCard(key);
+    card.classList.toggle("collapsed", closed.includes(key));
+  }
+}
+function toggleCard(key) {
+  const list = DB.settings.closedCards = DB.settings.closedCards || [];
+  const i = list.indexOf(key);
+  if (i >= 0) list.splice(i, 1); else list.push(key);
+  saveDB(); decorateCards();
+}
 // Which sub-list of the Features card an action/option belongs to: its class, its species,
 // feats (Origin feats from backgrounds included) or items & other.
 function featureGroup(ch, x) {
@@ -5611,6 +5647,42 @@ function addEquip() {
   saveDB(); render();
 }
 function updCoin(c, v) { currentChar().coins[c] = Math.max(0, parseInt(v, 10) || 0); saveDB(); renderSheet(); }
+// #21: free-form dice: NdX, NdXkhN / NdXklN (keep highest / lowest), + and − constants.
+function rollFreeform(expr) {
+  const src = String(expr || "").toLowerCase().replace(/\s+/g, "");
+  if (!src) return null;
+  const re = /([+-]?)(?:(\d*)d(\d+)(?:(kh|kl)(\d+))?|(\d+))/y;
+  let pos = 0, total = 0;
+  const parts = [];
+  while (pos < src.length) {
+    re.lastIndex = pos;
+    const m = re.exec(src);
+    if (!m || !m[0] || (pos > 0 && !m[1])) return { error: `can't read "${src.slice(pos)}"` };
+    pos = re.lastIndex;
+    const sign = m[1] === "-" ? -1 : 1;
+    if (m[6] !== undefined) { total += sign * +m[6]; parts.push(`${sign < 0 ? "−" : parts.length ? "+" : ""}${m[6]}`); continue; }
+    const n = m[2] === "" ? 1 : +m[2], size = +m[3];
+    if (n < 1 || n > 100 || size < 2 || size > 1000) return { error: "1–100 dice with 2–1000 sides" };
+    const rolls = Array.from({ length: n }, () => 1 + Math.floor(Math.random() * size));
+    let keep = rolls.map((_, i) => i);
+    if (m[4]) {
+      const k = Math.max(1, Math.min(n, +m[5]));
+      keep = rolls.map((r, i) => [r, i]).sort((a, b) => m[4] === "kh" ? b[0] - a[0] : a[0] - b[0]).slice(0, k).map(x => x[1]);
+    }
+    const sum = keep.reduce((t, i) => t + rolls[i], 0);
+    total += sign * sum;
+    parts.push(`${sign < 0 ? "−" : parts.length ? "+" : ""}[${rolls.map((r, i) => keep.includes(i) ? r : `~${r}~`).join(",")}]`);
+  }
+  return { total, detail: parts.join(" "), expr: src };
+}
+function doFreeRoll() {
+  const inp = $("#freeRoll"), r = rollFreeform(inp && inp.value);
+  if (!r) return;
+  if (r.error) { showToast(`Dice: ${r.error}`); return; }
+  const ch = currentChar(), msg = `🎲 ${r.expr}: ${r.total}  ${r.detail}`;
+  logEvent(ch, msg); saveDB(); renderSheet(); showToast(msg);
+  const again = $("#freeRoll"); if (again) { again.value = r.expr; again.focus(); }
+}
 function clearLog() { currentChar().state.log = []; saveDB(); renderSheet(); }
 
 // --- Undo: one step, in memory. Taken right before a sheet mutation; the Log is kept as is
@@ -6002,6 +6074,36 @@ function actionDamageSummary(ch, action) {
 
 // Actions view groups: by type (weapons / cantrips / spell levels with slot pips / features) or
 // by action economy (Action / Bonus Action / Reaction / Other) — DB.settings.actionsGroupBy.
+// #11: why an action can't be taken right now ("" = it can). Greyed out in Actions, still tappable.
+function actionBlocked(ch, a) {
+  const t = a.time || "action";
+  if (["action", "bonus", "reaction"].includes(t) && hasCondition(ch, "Incapacitated")) return "Incapacitated";
+  if (["action", "bonus", "reaction"].includes(t) && (ch.state.econ || {})[t]) return `${t === "bonus" ? "Bonus Action" : cap(t)} used`;
+  if (a.oncePerTurn && (ch.state.perTurnUsed || {})[a.id]) return "used this turn";
+  if (a.kind === "spell" && a.spellLevel >= 1 && !(a.freeCast && freeCastLeft(ch, a) > 0)) {
+    const slot = slotLevels(ch).some(sl => sl.lvl >= a.spellLevel && sl.free > 0);
+    if (!slot) return "no slot left";
+  }
+  const it = itemOf(ch, a);
+  if (+a.itemCharges > 0 && it && it.charges && chargesLeft(ch, it) < +a.itemCharges) return "no charges";
+  return "";
+}
+// #20: favorite actions as a strip on the sheet (★ in the Use dialog), in the actions' own order.
+function favoritesHtml(ch) {
+  const favs = ch.actions.filter(a => a.favorite);
+  if (!favs.length) return "";
+  return `<div class="favs">${favs.map(a => {
+    const why = itemState(ch, itemOf(ch, a)).active ? actionBlocked(ch, a) : itemState(ch, itemOf(ch, a)).why;
+    const d = actionDamageSummary(ch, a);
+    return `<button class="fav${why ? " inactive" : ""}" onclick="openAction('${a.id}')" title="${esc(why || a.description || "")}"><b>${esc(a.name)}</b><span>${d.main}</span></button>`;
+  }).join("")}</div>`;
+}
+function toggleFavorite(id) {
+  const ch = currentChar(), a = ch.actions.find(x => x.id === id);
+  if (!a) return;
+  a.favorite = !a.favorite;
+  saveDB(); if (UI.modal && UI.modal.actionId) renderActionModal(); render();
+}
 function actionGroups(ch, items) {
   if ((DB.settings.actionsGroupBy || "type") === "economy") {
     const econ = ch.state.econ || {};
@@ -6032,10 +6134,10 @@ function renderActions() {
   const itemHtml = a => {
     const d = actionDamageSummary(ch, a);
     const lvlPill = by === "economy" && a.kind === "spell" ? ` <span class="pill">${a.spellLevel ? "L" + a.spellLevel : "cantrip"}</span>` : "";
-    const ist = itemState(ch, itemOf(ch, a));
-    return `<div class="actionitem${ist.active ? "" : " inactive"}" onclick="openAction('${a.id}')">
+    const ist = itemState(ch, itemOf(ch, a)), why = ist.active ? actionBlocked(ch, a) : "";
+    return `<div class="actionitem${ist.active && !why ? "" : " inactive"}" onclick="openAction('${a.id}')">
       <div class="info">
-        <div class="nm">${esc(a.name)} <span class="pill ${esc(a.time)}">${cap(a.time || "")}</span>${lvlPill}${a.concentration ? ` <span class="pill">Conc.</span>` : ""}${ist.active ? "" : ` <span class="pill">${esc(ist.why)}</span>`}${hasMastery(ch, a) ? ` <span class="pill mastery" title="${esc(MASTERY_DESCRIPTIONS[weaponBaseOf(ch, a).mastery])}">${esc(weaponBaseOf(ch, a).mastery)}</span>` : ""}</div>
+        <div class="nm">${esc(a.name)} <span class="pill ${esc(a.time)}">${cap(a.time || "")}</span>${lvlPill}${a.concentration ? ` <span class="pill">Conc.</span>` : ""}${ist.active ? "" : ` <span class="pill">${esc(ist.why)}</span>`}${why ? ` <span class="pill">${esc(why)}</span>` : ""}${a.favorite ? ` <span class="favstar" title="Favorite">★</span>` : ""}${hasMastery(ch, a) ? ` <span class="pill mastery" title="${esc(MASTERY_DESCRIPTIONS[weaponBaseOf(ch, a).mastery])}">${esc(weaponBaseOf(ch, a).mastery)}</span>` : ""}</div>
         <div class="desc">${esc(a.description || "")}</div>
       </div>
       <div class="dmg">${d.main}<span class="sub">${esc(d.sub)}</span></div>
@@ -6717,7 +6819,7 @@ function renderActionModal() {
   const hasDamage = r.damage.length > 0;
   showModal(`
       <div class="closebar">
-        <div><h2>${esc(action.name)}</h2>
+        <div><h2>${esc(action.name)} <button class="favbtn${base.favorite ? " on" : ""}" onclick="toggleFavorite('${base.id}')" title="${base.favorite ? "Remove from favorites" : "Pin to the sheet's favorites"}">${base.favorite ? "★" : "☆"}</button></h2>
           <span class="pill ${esc(action.time)}">${cap(action.time || "")}</span>
           ${action.kind === "spell" ? `<span class="pill">${action.spellLevel === 0 ? "Cantrip" : "Level " + action.spellLevel}</span>` : ""}
           ${action.concentration ? `<span class="pill">Concentration</span>` : ""}
