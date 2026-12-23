@@ -223,6 +223,48 @@ check("sheet-only option never on an action", !optionApplies(cloak, ibow));
   check("adds still stack on top", computeStat(ma, "ac").total === 15);
 }
 
+// --- temporary effects (roadmap #41) ---
+{
+  const w = seedWizard(); migrateCharacterV9(w);
+  const use = (name, patch) => {
+    let a = w.actions.find(x => x.name === name);
+    if (!a) { a = spellFromLibrary(name, w); w.actions.push(a); }
+    const sel = Object.assign({ opts: new Set(), slotLevel: a.spellLevel || null, optSlots: {}, useFree: false, applyEffect: true }, patch || {});
+    commitSelection(w, a, sel, resolveSelection(w, a, sel));
+    return a;
+  };
+  const speed0 = computeStat(w, "speed").total, ac0 = computeStat(w, "ac").total;
+  use("Longstrider");
+  check("Longstrider on me: Speed +10, named in the breakdown", computeStat(w, "speed").total === speed0 + 10 && statBreakdown(w, "speed").rows.some(r => r.label === "Longstrider" && r.value === 10));
+  use("Longstrider");
+  check("re-cast replaces, doesn't stack", activeEffects(w).filter(e => e.name === "Longstrider").length === 1 && computeStat(w, "speed").total === speed0 + 10);
+  w.state.effects = [];
+  use("Longstrider", { applyEffect: false });
+  check("cast on someone else: no effect on me", computeStat(w, "speed").total === speed0);
+  use("Shield");
+  check("Shield: +5 AC until New turn", computeStat(w, "ac").total === ac0 + 5);
+  newTurn(w);
+  check("…gone after New turn", computeStat(w, "ac").total === ac0);
+  const mira = seedCleric(); migrateCharacterV9(mira);
+  const useM = name => { const a = spellFromLibrary(name, mira); mira.actions.push(a); const sel = { opts: new Set(), slotLevel: a.spellLevel, optSlots: {}, useFree: false, applyEffect: true }; commitSelection(mira, a, sel, resolveSelection(mira, a, sel)); };
+  const mAc = computeStat(mira, "ac").total;
+  useM("Shield of Faith");
+  check("Shield of Faith (Concentration): +2 AC", computeStat(mira, "ac").total === mAc + 2 && activeEffects(mira)[0].conc === "Concentration: Shield of Faith");
+  useM("Bless");
+  check("Bless takes over Concentration → Shield of Faith ends, Bless note shows", computeStat(mira, "ac").total === mAc && activeEffects(mira).map(e => e.name).join() === "Bless");
+  mira.state.flags = [];
+  check("Concentration gone → Bless gone", activeEffects(mira).length === 0);
+  const old = spellFromLibrary("Mage Armor", w); delete old.effect; w.actions.push(old);
+  check("old spell action without an effect field: library effect used", actionEffect(old) && actionEffect(old).modifiers[0].op === "base");
+  use("Mage Armor");
+  check("Mage Armor via effect: base 13 + DEX", computeStat(w, "ac").total === 13 + mod(w.abilities.dex), computeStat(w, "ac").total);
+  longRest(w);
+  check("Long Rest ends every effect", activeEffects(w).length === 0 && computeStat(w, "ac").total === ac0);
+  const off = w.actions.find(x => x.name === "Longstrider"); off.effect = null;
+  use("Longstrider");
+  check("effect: null switches it off", computeStat(w, "speed").total === speed0);
+}
+
 // --- conditions (PHB appendix C) ---
 {
   const ch = seedRogue();

@@ -585,7 +585,11 @@
       "mode": "count"
     },
     "description": "Up to three creatures add 1d4 to attack rolls and saving throws.",
-    "procedure": "No roll to cast. Each blessed creature adds 1d4 to every attack roll and saving throw until the spell ends."
+    "procedure": "No roll to cast. Each blessed creature adds 1d4 to every attack roll and saving throw until the spell ends.",
+    "effect": {
+      "modifiers": [],
+      "note": "Add 1d4 to your attack rolls and saving throws."
+    }
   },
   {
     "name": "Charm Person",
@@ -1119,7 +1123,11 @@
       "mode": "count"
     },
     "description": "A willing creature is immune to Frightened and gains Temporary HP equal to your spellcasting modifier at the start of each of its turns.",
-    "procedure": "No roll. The temp HP arrive at the start of each of the target's turns, so they refresh every round."
+    "procedure": "No roll. The temp HP arrive at the start of each of the target's turns, so they refresh every round.",
+    "effect": {
+      "modifiers": [],
+      "note": "Immune to Frightened; Temporary HP equal to the caster's spellcasting modifier at the start of each of your turns."
+    }
   },
   {
     "name": "Hunter's Mark",
@@ -1221,7 +1229,17 @@
       "mode": "count"
     },
     "description": "A creature's Speed increases by 10 ft for 1 hour.",
-    "procedure": "No roll. Upcast targets one more creature per slot level above 1."
+    "procedure": "No roll. Upcast targets one more creature per slot level above 1.",
+    "effect": {
+      "modifiers": [
+        {
+          "target": "speed",
+          "op": "add",
+          "value": 10
+        }
+      ],
+      "note": "+10 ft Speed for 1 hour."
+    }
   },
   {
     "name": "Magic Missile",
@@ -1364,7 +1382,18 @@
     "duration": "1 round",
     "attack": "none",
     "description": "Reaction when hit or targeted by Magic Missile: +5 AC until your next turn; Magic Missile can't hit you.",
-    "procedure": "Announce it when an attack hits you — the +5 AC applies to that attack and may turn the hit into a miss."
+    "procedure": "Announce it when an attack hits you — the +5 AC applies to that attack and may turn the hit into a miss.",
+    "effect": {
+      "modifiers": [
+        {
+          "target": "ac",
+          "op": "add",
+          "value": 5
+        }
+      ],
+      "until": "turn",
+      "note": "+5 AC until the start of your next turn; Magic Missile can't hit you."
+    }
   },
   {
     "name": "Shield of Faith",
@@ -1381,7 +1410,17 @@
     "conc": true,
     "attack": "none",
     "description": "A creature gains +2 AC.",
-    "procedure": "No roll. Raise the target's AC by 2 while it lasts."
+    "procedure": "No roll. Raise the target's AC by 2 while it lasts.",
+    "effect": {
+      "modifiers": [
+        {
+          "target": "ac",
+          "op": "add",
+          "value": 2
+        }
+      ],
+      "note": "+2 AC while you concentrate (up to 10 minutes)."
+    }
   },
   {
     "name": "Silent Image",
@@ -1698,7 +1737,17 @@
     "duration": "8 hours",
     "attack": "none",
     "description": "An unarmored creature's base AC becomes 13 + its Dexterity modifier.",
-    "procedure": "No roll. Ends early if the target dons armor — set the new AC in Edit → Character while it lasts."
+    "procedure": "No roll. On you, the sheet's AC uses 13 + DEX while you wear no armor; it ends early if you don armor.",
+    "effect": {
+      "modifiers": [
+        {
+          "target": "ac",
+          "op": "base",
+          "value": "13+DEX"
+        }
+      ],
+      "note": "Base AC 13 + DEX while unarmored, 8 hours."
+    }
   },
   {
     "name": "Tenser's Floating Disk",
@@ -2369,7 +2418,17 @@
     "conc": true,
     "attack": "none",
     "description": "A 30-ft Emanation: you and creatures you choose in it get +10 to Dexterity (Stealth) checks and leave no tracks.",
-    "procedure": "No roll. Add +10 to Stealth checks while inside the aura. The aura moves with you. Material component: ashes from burned mistletoe."
+    "procedure": "No roll. Add +10 to Stealth checks while inside the aura. The aura moves with you. Material component: ashes from burned mistletoe.",
+    "effect": {
+      "modifiers": [
+        {
+          "target": "skill.Stealth",
+          "op": "add",
+          "value": 10
+        }
+      ],
+      "note": "+10 to Dexterity (Stealth) checks, no tracks — for you and creatures you choose within 30 ft."
+    }
   },
   {
     "name": "Phantasmal Force",

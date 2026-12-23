@@ -546,6 +546,22 @@ setTimeout(() => {
     check("↶ (one step) puts Leather back on", acNow() === ac0 && !G(`currentChar().equipment.find(e => e.name === "Studded Leather Armor").equipped`));
     w.removeEquip(G(`currentChar().equipment.findIndex(e => e.name === "Studded Leather Armor")`));
 
+    // temporary effects: Longstrider from the Use dialog, chip in the combat bar, ✕ ends it
+    G(`(() => { const c = DB.characters.find(c => c.name.startsWith("Eldrin")); DB.currentId = c.id;
+      if (!c.actions.some(a => a.name === "Longstrider")) c.actions.push(spellFromLibrary("Longstrider", c)); UI.tab = "sheet"; render(); })()`);
+    const sp0 = G(`computeStat(currentChar(), "speed").total`);
+    w.openAction(G(`currentChar().actions.find(a => a.name === "Longstrider").id`));
+    check("Use dialog offers 'Effect on me' (checked)", /Effect on me:/.test(d.querySelector("#modalRoot").textContent) && d.querySelector("#modalRoot .crcheck input").checked);
+    w.doCommit();
+    check("Longstrider on: Speed +10 on the sheet, ⏳ chip in the combat bar", G(`computeStat(currentChar(), "speed").total`) === sp0 + 10
+      && /⏳ Longstrider/.test(d.querySelector(".combatbar").textContent) && /Effects on you/.test(d.querySelector("#view-sheet").textContent));
+    d.querySelector(".combatbar .cb-tag.fx button").click();
+    check("✕ on the chip ends it", G(`computeStat(currentChar(), "speed").total`) === sp0 && !d.querySelector(".combatbar .cb-tag.fx"));
+    w.eval(`document.querySelector("#fxName").value = "Potion of Speed"; document.querySelector("#fxTarget").value = "ac"; document.querySelector("#fxOp").value = "add"; document.querySelector("#fxValue").value = "2"`);
+    w.addCustomEffect();
+    check("custom effect: +2 AC until ended", G(`activeEffects(currentChar()).some(e => e.name === "Potion of Speed")`) && /Potion of Speed/.test(d.querySelector(".combatbar").textContent));
+    w.endEffect(G(`activeEffects(currentChar())[0].id`));
+
     // phase 5: dice, prepared line, audit
     w.menuAction("new"); go("abilities"); w.crPickMethod("roll"); w.crRoll();
     check("4d6: six rolls of four dice, the lowest struck", modal().querySelectorAll(".crroll").length === 6 && modal().querySelectorAll(".die.dropped").length === 6 && modal().querySelector(".crdice.fresh"));

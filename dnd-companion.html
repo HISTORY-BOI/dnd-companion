@@ -590,6 +590,11 @@ details.editgroup > summary .count { font-weight: 500; opacity: .7; }
 .worntag { font: inherit; font-size: 10px; font-weight: 700; letter-spacing: .04em; padding: 1px 7px; border-radius: 6px; background: var(--bg2); color: var(--ink-soft); vertical-align: 2px; }
 .worntag.on { background: var(--accent); color: #fff; }
 .acline { font-size: 13px; margin: -4px 0 8px; }
+.cb-tag.fx { background: rgba(10,132,255,.12); color: #0a6bd6; }
+.cb-tag.fx button { font: inherit; font-size: 11px; margin-left: 4px; padding: 0 2px; color: inherit; opacity: .7; }
+@media (prefers-color-scheme: dark) { .cb-tag.fx { color: #64b5ff; } }
+.fxrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; box-shadow: 0 .5px 0 var(--line); }
+.fxadd summary { cursor: pointer; font-size: 14px; font-weight: 600; color: var(--accent); margin-top: 8px; }
 .crabil td { text-align: center; } .crabil td:first-child { text-align: left; }
 .formrow label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 500; color: var(--ink-soft); }
 .formrow input[type=text], .formrow input[type=number] { width: 130px; }
@@ -1615,7 +1620,8 @@ const SPELL_LIBRARY = [
   { name: "Bless", page: 247, level: 1, school: "Enchantment", classes: ["cleric", "paladin"], time: "action", range: "30 ft", duration: "Concentration, 1 min", conc: true,
     attack: "none", count: 3, countLabel: "creatures", upcast: { mode: "count" },
     description: "Up to three creatures add 1d4 to attack rolls and saving throws.",
-    procedure: "No roll to cast. Each blessed creature adds 1d4 to every attack roll and saving throw until the spell ends." },
+    procedure: "No roll to cast. Each blessed creature adds 1d4 to every attack roll and saving throw until the spell ends.",
+    effect: { modifiers: [], note: "Add 1d4 to your attack rolls and saving throws." } },
   { name: "Charm Person", page: 249, level: 1, school: "Enchantment", classes: ["wizard"], time: "action", range: "30 ft", duration: "1 hour",
     attack: "save", saveAbility: "wis", saveHalf: false, count: 1, countLabel: "creatures", upcast: { mode: "count" },
     description: "One Humanoid: WIS save or Charmed and Friendly for 1 hour.",
@@ -1719,7 +1725,8 @@ const SPELL_LIBRARY = [
   { name: "Heroism", page: 285, level: 1, school: "Enchantment", classes: ["paladin"], time: "action", range: "Touch", duration: "Concentration, 1 min", conc: true,
     attack: "none", count: 1, countLabel: "creatures", upcast: { mode: "count" },
     description: "A willing creature is immune to Frightened and gains Temporary HP equal to your spellcasting modifier at the start of each of its turns.",
-    procedure: "No roll. The temp HP arrive at the start of each of the target's turns, so they refresh every round." },
+    procedure: "No roll. The temp HP arrive at the start of each of the target's turns, so they refresh every round.",
+    effect: { modifiers: [], note: "Immune to Frightened; Temporary HP equal to the caster's spellcasting modifier at the start of each of your turns." } },
   { name: "Hunter's Mark", page: 287, level: 1, school: "Divination", classes: ["ranger"], time: "bonus", range: "90 ft", duration: "Concentration, 1 hour", conc: true,
     attack: "none",
     description: "Mark a creature as your quarry: +1d6 Force whenever you hit it with an attack roll, and Advantage on WIS (Perception or Survival) checks to find it.",
@@ -1739,7 +1746,8 @@ const SPELL_LIBRARY = [
   { name: "Longstrider", page: 293, level: 1, school: "Transmutation", classes: ["wizard", "ranger"], time: "action", range: "Touch", duration: "1 hour",
     attack: "none", count: 1, countLabel: "creatures", upcast: { mode: "count" },
     description: "A creature's Speed increases by 10 ft for 1 hour.",
-    procedure: "No roll. Upcast targets one more creature per slot level above 1." },
+    procedure: "No roll. Upcast targets one more creature per slot level above 1.",
+    effect: { modifiers: [{ target: "speed", op: "add", value: 10 }], note: "+10 ft Speed for 1 hour." } },
   { name: "Magic Missile", page: 295, level: 1, school: "Evocation", classes: ["wizard"], time: "action", range: "120 ft", duration: "Instantaneous",
     attack: "none", damage: [{ expr: "1d4+1", type: "force" }], count: 3, countLabel: "darts", upcast: { mode: "count" },
     description: "Three darts hit automatically, each 1d4+1 Force. Split them as you like. +1 dart per slot level above 1.",
@@ -1767,11 +1775,13 @@ const SPELL_LIBRARY = [
   { name: "Shield", page: 316, level: 1, school: "Abjuration", classes: ["wizard"], time: "reaction", range: "Self", duration: "1 round",
     attack: "none",
     description: "Reaction when hit or targeted by Magic Missile: +5 AC until your next turn; Magic Missile can't hit you.",
-    procedure: "Announce it when an attack hits you — the +5 AC applies to that attack and may turn the hit into a miss." },
+    procedure: "Announce it when an attack hits you — the +5 AC applies to that attack and may turn the hit into a miss.",
+    effect: { modifiers: [{ target: "ac", op: "add", value: 5 }], until: "turn", note: "+5 AC until the start of your next turn; Magic Missile can't hit you." } },
   { name: "Shield of Faith", page: 316, level: 1, school: "Abjuration", classes: ["cleric", "paladin"], time: "bonus", range: "60 ft", duration: "Concentration, 10 min", conc: true,
     attack: "none",
     description: "A creature gains +2 AC.",
-    procedure: "No roll. Raise the target's AC by 2 while it lasts." },
+    procedure: "No roll. Raise the target's AC by 2 while it lasts.",
+    effect: { modifiers: [{ target: "ac", op: "add", value: 2 }], note: "+2 AC while you concentrate (up to 10 minutes)." } },
   { name: "Silent Image", page: 317, level: 1, school: "Illusion", classes: ["wizard"], time: "action", range: "60 ft", duration: "Concentration, 10 min", conc: true,
     attack: "none",
     description: "A purely visual illusion up to a 15-ft Cube, which you can move as a Magic action.",
@@ -1831,7 +1841,8 @@ const SPELL_LIBRARY = [
   { name: "Mage Armor", page: 293, level: 1, school: "Abjuration", classes: ["wizard"], time: "action", range: "Touch", duration: "8 hours",
     attack: "none",
     description: "An unarmored creature's base AC becomes 13 + its Dexterity modifier.",
-    procedure: "No roll. Ends early if the target dons armor — set the new AC in Edit → Character while it lasts." },
+    procedure: "No roll. On you, the sheet's AC uses 13 + DEX while you wear no armor; it ends early if you don armor.",
+    effect: { modifiers: [{ target: "ac", op: "base", value: "13+DEX" }], note: "Base AC 13 + DEX while unarmored, 8 hours." } },
   { name: "Tenser's Floating Disk", page: 332, level: 1, school: "Conjuration", classes: ["wizard"], time: "action", range: "30 ft", duration: "1 hour", ritual: true,
     attack: "none",
     description: "A 3-ft disk of force that carries 500 lb and follows you within 20 ft.",
@@ -1977,7 +1988,8 @@ const SPELL_LIBRARY = [
   { name: "Pass without Trace", page: 303, level: 2, school: "Abjuration", classes: ["ranger"], time: "action", range: "Self", duration: "Concentration, 1 hour", conc: true,
     attack: "none",
     description: "A 30-ft Emanation: you and creatures you choose in it get +10 to Dexterity (Stealth) checks and leave no tracks.",
-    procedure: "No roll. Add +10 to Stealth checks while inside the aura. The aura moves with you. Material component: ashes from burned mistletoe." },
+    procedure: "No roll. Add +10 to Stealth checks while inside the aura. The aura moves with you. Material component: ashes from burned mistletoe.",
+    effect: { modifiers: [{ target: "skill.Stealth", op: "add", value: 10 }], note: "+10 to Dexterity (Stealth) checks, no tracks — for you and creatures you choose within 30 ft." } },
   { name: "Phantasmal Force", page: 304, level: 2, school: "Illusion", classes: ["wizard"], time: "action", range: "60 ft", duration: "Concentration, 1 min", conc: true,
     attack: "save", saveAbility: "int", saveHalf: false, damage: [{ expr: "2d8", type: "psychic" }],
     description: "INT save or a 10-ft-Cube illusion only the target perceives; it can deal 2d8 Psychic per turn.",
@@ -2864,7 +2876,8 @@ function freshState() {
     death: { s: 0, f: 0 }, concCheck: null,  // death saves; pending Concentration save {damage}
     exhaustion: 0,                            // 2024 Exhaustion level 0-6 (a condition, see conditionModifiers)
     freeUsed: {},                             // free casts spent per spell action id (action.freeCast)
-    conditions: []                            // toggled conditions (names from CONDITIONS)
+    conditions: [],                           // toggled conditions (names from CONDITIONS)
+    effects: []                               // temporary effects on you (roadmap #41, activeEffects)
   };
 }
 
@@ -3234,8 +3247,42 @@ function conditionModifiers(ch) {
 function activeModifiers(ch) {
   const out = [];
   for (const o of ch.options || []) for (const m of (o.modifiers || [])) out.push({ label: o.name, m });
-  return out.concat(armorModifiers(ch), conditionModifiers(ch));
+  return out.concat(armorModifiers(ch), conditionModifiers(ch), effectModifiers(ch));
 }
+// --- Temporary effects (roadmap #41, docs/plan-armor-effects.md) ----------------------------
+// state.effects[{ id, name, modifiers[], note, until: "manual"|"turn", conc: flag label | null,
+// from: action id }]. An effect tied to Concentration only counts while that flag exists, so every
+// way Concentration ends (new spell, 0 HP, Incapacitated, failed save, ✕) ends it too.
+function activeEffects(ch) {
+  const flags = (ch.state && ch.state.flags) || [];
+  return ((ch.state && ch.state.effects) || []).filter(e => !e.conc || flags.some(f => f.label === e.conc));
+}
+function effectModifiers(ch) {
+  return activeEffects(ch).flatMap(e => (e.modifiers || []).map(m => ({ label: e.name, m })));
+}
+// The effect an action puts on you: its own, or (for spells added before effects existed) the
+// library spell's. `effect: null` on the action switches it off.
+function actionEffect(action) {
+  if (action.effect !== undefined) return action.effect;
+  if (action.kind !== "spell") return null;
+  const sp = SPELL_LIBRARY.find(x => x.name === action.name);
+  return sp && sp.effect ? sp.effect : null;
+}
+function effectSummary(e) {
+  const mods = (e.modifiers || []).map(m => {
+    const t = (modTargetList().find(([v]) => v === m.target) || [, m.target])[1];
+    return m.op === "add" ? `${t} ${typeof m.value === "number" ? fmtMod(m.value) : "+" + m.value}${m.target === "speed" ? " ft" : ""}`
+      : m.op === "base" ? `${t} base ${m.value}` : m.op === "set" ? `${t} = ${m.value}` : `${t}: ${MOD_OPS[m.op] || m.op}`;
+  });
+  return mods.join(", ") || e.note || "";
+}
+// Put an effect on the character (a re-cast replaces the old one of the same name). Mutates.
+function addEffect(ch, e) {
+  ch.state.effects = (ch.state.effects || []).filter(x => x.name !== e.name);
+  ch.state.effects.push(Object.assign({ id: uid(), modifiers: [], note: "", until: "manual", conc: null, from: null }, JSON.parse(JSON.stringify(e))));
+}
+// Drop effects whose Concentration is gone (cosmetic: activeEffects ignores them anyway).
+function pruneEffects(ch) { ch.state.effects = activeEffects(ch); }
 // The worn armor's own penalties (PHB p. 219): "Disadvantage" in the Stealth column, and −10 ft
 // Speed unless the wearer's Strength meets the armor's Strength score.
 // Armor without training: Disadvantage on every D20 Test with STR or DEX (and no spellcasting).
@@ -3692,7 +3739,8 @@ function spellFromLibrary(name, ch) {
     count: sp.count || 1, countLabel: sp.countLabel || "",
     concentration: !!sp.conc, tags,
     description: `${sp.level ? "Level " + sp.level : "Cantrip"} ${sp.school} · ${sp.range}${sp.duration ? " · " + sp.duration : ""}${sp.ritual ? " · Ritual" : ""} — ${sp.description}`,
-    procedure: sp.procedure, spellClass: own ? own.cls : "", source: { type: "spell", name: sp.name }
+    procedure: sp.procedure, spellClass: own ? own.cls : "", source: { type: "spell", name: sp.name },
+    effect: sp.effect ? JSON.parse(JSON.stringify(sp.effect)) : undefined
   });
 }
 
@@ -4658,6 +4706,13 @@ function commitSelection(ch, action, sel, r) {
     else if (c.kind === "perTurn") { ch.state.perTurnUsed[c.id] = true; }
     else if (c.kind === "free") { ch.state.freeUsed = ch.state.freeUsed || {}; ch.state.freeUsed[c.id] = (ch.state.freeUsed[c.id] || 0) + 1; parts.push("free cast"); }
   }
+  pruneEffects(ch);                                  // a new Concentration may have ended an old effect
+  const fx = actionEffect(action);
+  if (fx && sel.applyEffect !== false) {
+    addEffect(ch, Object.assign({}, fx, { name: fx.name || action.name, from: action.id,
+      conc: action.concentration ? `Concentration: ${action.name}` : null }));
+    parts.push(`effect on you: ${fx.name || action.name}`);
+  }
   const optNames = ch.options.filter(o => sel.opts.has(o.id)).map(o => o.name);
   logEvent(ch, `${action.name}${optNames.length ? " + " + optNames.join(", ") : ""}${parts.length ? ` (spent: ${parts.join(", ")})` : ""}`);
   saveDB();
@@ -4667,6 +4722,7 @@ function newTurn(ch) {
   ch.state.econ = { action:false, bonus:false, reaction:false };
   ch.state.perTurnUsed = {};
   ch.state.flags = ch.state.flags.filter(f => f.clear !== "turn");
+  ch.state.effects = activeEffects(ch).filter(e => e.until !== "turn");   // Shield: until the start of your next turn
   logEvent(ch, "— New turn —");
   saveDB();
 }
@@ -4681,6 +4737,7 @@ function shortRest(ch) {
   resetFreeCasts(ch, "short");
   for (const res of ch.resources) if (res.reset === "short") ch.state.res[res.id] = 0;
   ch.state.flags = ch.state.flags.filter(f => f.clear !== "rest" && f.clear !== "turn" && f.clear !== "encounter");
+  ch.state.effects = activeEffects(ch).filter(e => e.until !== "turn");
   ch.state.econ = { action:false, bonus:false, reaction:false };
   ch.state.perTurnUsed = {};
   logEvent(ch, "— Short rest: short-rest resources & pact slots restored —");
@@ -4694,6 +4751,7 @@ function longRest(ch) {
   for (const res of ch.resources) ch.state.res[res.id] = 0;
   ch.state.hdUsed = {}; // 2024: a Long Rest restores ALL spent Hit Point Dice
   ch.state.death = { s: 0, f: 0 }; ch.state.concCheck = null;
+  ch.state.effects = [];   // none of the PHB's self-buffs outlasts a Long Rest (Mage Armor: 8 hours)
   resetFreeCasts(ch, "long");
   if (exhaustionLevel(ch) > 0 && exhaustionLevel(ch) < 6) {   // a Long Rest removes 1 Exhaustion level
     ch.state.exhaustion = exhaustionLevel(ch) - 1;
@@ -4936,6 +4994,7 @@ function combatBarHtml(ch) {
     st.hp === 0 ? `<span class="cb-tag death">☠ ${ds.s}✓ ${ds.f}✗</span>` : "",
     lv ? `<span class="cb-tag exh">Exh ${lv}</span>` : "",
     ...(ch.state.conditions || []).filter(n => CONDITIONS[n]).map(n => `<span class="cb-tag cond" title="${esc(CONDITIONS[n].notes)}">${n}</span>`),
+    ...activeEffects(ch).map(e => `<span class="cb-tag fx" title="${esc(effectSummary(e))}${e.note && (e.modifiers || []).length ? " — " + esc(e.note) : ""}">⏳ ${esc(e.name)}<button onclick="endEffect('${e.id}')" aria-label="End ${esc(e.name)}">✕</button></span>`),
     st.concCheck && conc.length ? `<span class="cb-tag warn">CON save DC ${concentrationDC(st.concCheck.damage)}</span>` : ""
   ].join("");
   return `<div class="combatbar">
@@ -4963,12 +5022,30 @@ function conditionsCardHtml(ch) {
       title="${esc(CONDITIONS[n].notes)} (PHB p. ${CONDITIONS[n].page})">${n}${a && a.via ? ` <small>via ${esc(a.via)}</small>` : ""}</button>`;
   }).join("");
   const notes = act.map(c => `<div><b>${c.name}</b>${c.via ? ` <span class="muted">(via ${esc(c.via)})</span>` : ""} — ${esc(CONDITIONS[c.name].notes)} <span class="muted">p. ${CONDITIONS[c.name].page}</span></div>`).join("");
+  const fxRows = activeEffects(ch).map(e => `<div class="fxrow"><div><b>${esc(e.name)}</b> <span class="muted">${esc(effectSummary(e))}</span>
+      ${e.note && (e.modifiers || []).length ? `<div class="hint">${esc(e.note)}</div>` : ""}
+      <div class="hint">${e.conc ? "ends with your Concentration" : e.until === "turn" ? "ends at the start of your next turn (New turn)" : "until you end it (or a Long Rest)"}</div></div>
+      <button class="btn small" onclick="endEffect('${e.id}')">✕ End</button></div>`).join("");
+  const libFx = SPELL_LIBRARY.filter(sp => sp.effect).map(sp => sp.name);
+  const effectsHtml = `<h3 style="margin-top:14px">Effects on you</h3>
+      ${fxRows || `<div class="hint">None. Using a spell like Longstrider or Shield of Faith adds it here; numbers above include it.</div>`}
+      <details class="fxadd"><summary>＋ Effect</summary>
+        <div class="formrow" style="margin-top:6px"><label>From a spell (cast on you by someone else)
+          <select onchange="addEffectFromPicker(this.value)"><option value="">— choose —</option>${libFx.map(n => `<option>${esc(n)}</option>`).join("")}</select></label></div>
+        <div class="formrow"><label>Custom <input type="text" id="fxName" placeholder="Name (e.g. Potion of Speed)" style="width:170px"></label>
+          <label>Target <select id="fxTarget">${modTargetOptions("speed")}</select></label>
+          <label>Effect <select id="fxOp">${Object.entries(MOD_OPS).map(([v, t]) => `<option value="${v}">${t}</option>`).join("")}</select></label>
+          <label>Value <input type="text" id="fxValue" value="10" style="width:70px"></label>
+          <label>Ends <select id="fxUntil"><option value="manual">when I end it</option><option value="turn">at my next turn</option></select></label>
+          <button class="btn small" style="align-self:flex-end" onclick="addCustomEffect()">Add</button></div>
+      </details>`;
   return `<div class="card">
       <h3>Conditions</h3>
       <div class="xrow"><span class="xlabel">Exhaustion</span>${pips}</div>
       <div class="hint" style="margin-top:6px">${effect}</div>
       <div class="condgrid">${chips}</div>
       ${notes ? `<div class="condnotes">${notes}<div class="hint">ADV/DIS, Speed 0 and auto-fails are already in the numbers and the "what to roll" text.</div></div>` : ""}
+      ${effectsHtml}
     </div>`;
 }
 function toggleCondition(name) {
@@ -5282,7 +5359,35 @@ function adjustRes(id, d) {
   ch.state.res[id] = clamp((ch.state.res[id] || 0) + d, 0, res.max);
   saveDB(); renderSheet();
 }
-function removeFlag(id) { snapshot("remove marker"); const ch = currentChar(); ch.state.flags = ch.state.flags.filter(f => f.id !== id); saveDB(); renderSheet(); }
+function removeFlag(id) { snapshot("remove marker"); const ch = currentChar(); ch.state.flags = ch.state.flags.filter(f => f.id !== id); pruneEffects(ch); saveDB(); renderSheet(); }
+function endEffect(id) {
+  const ch = currentChar(), e = (ch.state.effects || []).find(x => x.id === id);
+  if (!e) return;
+  snapshot(`end ${e.name}`);
+  ch.state.effects = ch.state.effects.filter(x => x.id !== id);
+  logEvent(ch, `${e.name} ended`);
+  saveDB(); render();
+}
+// "＋ Effect": a library spell's effect (an ally cast Haste on you…) or a custom one.
+function addEffectFromPicker(name) {
+  if (!name) return;
+  const ch = currentChar(), sp = SPELL_LIBRARY.find(x => x.name === name);
+  if (!sp || !sp.effect) return;
+  snapshot(`effect ${name}`);
+  addEffect(ch, Object.assign({}, sp.effect, { name, conc: null }));
+  logEvent(ch, `${name} on you`);
+  saveDB(); render();
+}
+function addCustomEffect() {
+  const name = ($("#fxName") || {}).value, target = ($("#fxTarget") || {}).value, op = ($("#fxOp") || {}).value, raw = ($("#fxValue") || {}).value;
+  if (!name || !String(name).trim()) return;
+  const ch = currentChar(), m = { target, op };
+  if (op === "add" || op === "base" || op === "set") m.value = modInput(raw || "0");
+  snapshot(`effect ${name}`);
+  addEffect(ch, { name: String(name).trim(), modifiers: [m], until: ($("#fxUntil") || {}).value || "manual" });
+  logEvent(ch, `${String(name).trim()} on you`);
+  saveDB(); render();
+}
 function toggleEcon(t) { snapshot(cap(t)); const ch = currentChar(); ch.state.econ[t] = !ch.state.econ[t]; saveDB(); renderSheet(); }
 function doNewTurn() { snapshot("New turn"); newTurn(currentChar()); renderSheet(); }
 function doNewEncounter() { snapshot("New encounter"); newEncounter(currentChar()); renderSheet(); }
@@ -5362,7 +5467,7 @@ function openAction(id) {
   const ch = currentChar();
   const action = ch.actions.find(a => a.id === id);
   const sel = { opts: new Set(), slotLevel: action.spellLevel || null, optSlots: {},
-                useFree: !!action.freeCast && freeCastLeft(ch, action) > 0 };
+                useFree: !!action.freeCast && freeCastLeft(ch, action) > 0, applyEffect: true };
   // pre-check default-on options
   for (const o of ch.options) if (o.defaultOn && optionApplies(o, action)) sel.opts.add(o.id);
   UI.modal = { actionId: id, sel, attackRoll: null, damageRoll: null, healRoll: null, forceCrit: false };
@@ -6021,6 +6126,9 @@ function renderActionModal() {
         ${r.healing ? `<button class="btn" onclick="doHealRoll()">🎲 Roll healing</button>` : ""}
       </div>
       ${rollHtml}
+      ${actionEffect(action) ? `<label class="crcheck${m.sel.applyEffect !== false ? " on" : ""}" style="margin-top:12px"><input type="checkbox" ${m.sel.applyEffect !== false ? "checked" : ""}
+        onchange="UI.modal.sel.applyEffect=this.checked;renderActionModal()"><span><b>Effect on me:</b> ${esc(actionEffect(action).name || action.name)} — ${esc(effectSummary(actionEffect(action)))}
+        <small>${action.concentration ? "Lasts while you concentrate." : actionEffect(action).until === "turn" ? "Until the start of your next turn." : "Until you end it (✕ on the sheet) or a Long Rest."} Untick when you cast it on someone else.</small></span></label>` : ""}
       <div style="margin-top:14px" class="btnrow">
         <button class="btn primary" style="flex:1" onclick="doCommit()">✓ Use — spend costs & mark sheet</button>
       </div>`);
@@ -6404,6 +6512,7 @@ function actionFormHtml(ch, a) {
         <label style="flex-direction:row;align-items:center;gap:6px">Concentration <input type="checkbox" ${a.concentration ? "checked" : ""} onchange="updAction('${a.id}','concentration',this.checked)"></label>
         <label style="flex-direction:row;align-items:center;gap:6px">Once per turn <input type="checkbox" ${a.oncePerTurn ? "checked" : ""} onchange="updAction('${a.id}','oncePerTurn',this.checked)"></label>
       </div>
+      ${actionEffectEditorHtml(a)}
       ${a.spellLevel >= 1 ? `<div class="formrow">
         <label style="flex-direction:row;align-items:center;gap:6px" title="Species spells (Elven Lineage), Magic Initiate, Favored Enemy …">Free cast without a slot
           <input type="checkbox" ${a.freeCast ? "checked" : ""} onchange="updAction('${a.id}','freeCast',this.checked ? { uses: 1, reset: 'long' } : undefined)"></label>
@@ -6749,6 +6858,33 @@ function modTargetList() {
 function modTargetOptions(sel) {
   return modTargetList().map(([v, t]) => `<option value="${esc(v)}" ${v === sel ? "selected" : ""}>${esc(t)}</option>`).join("");
 }
+// Edit → Actions: the effect an action puts on you when used (null = none).
+function actionEffectEditorHtml(a) {
+  const fx = actionEffect(a);
+  if (!fx) return `<div class="formrow"><button class="btn small" onclick="setActEffect('${a.id}', { modifiers: [{ target: 'speed', op: 'add', value: 10 }], note: '' })">＋ Effect on me when used</button>
+    <span class="hint" style="align-self:center">e.g. +10 ft Speed, +2 AC — shown on the sheet until it ends.</span></div>`;
+  const rows = (fx.modifiers || []).map((m, i) => `<div class="formrow">
+    <label>Target <select onchange="updActEffectMod('${a.id}',${i},'target',this.value)">${modTargetOptions(m.target)}</select></label>
+    <label>Effect <select onchange="updActEffectMod('${a.id}',${i},'op',this.value)">${Object.entries(MOD_OPS).map(([v, t]) => `<option value="${v}" ${m.op === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+    ${["add", "set", "base"].includes(m.op) ? `<label>Value <input type="text" style="width:90px" value="${esc(String(m.value ?? 0))}" onchange="updActEffectMod('${a.id}',${i},'value',modInput(this.value))"></label>` : ""}
+    <button class="btn small danger" style="align-self:flex-end" onclick="removeActEffectMod('${a.id}',${i})">remove</button></div>`).join("");
+  return `<fieldset><legend>Effect on me when used</legend>${rows}
+    <div class="formrow"><label class="full">Note <input type="text" value="${esc(fx.note || "")}" onchange="updActEffect('${a.id}','note',this.value)"></label>
+      <label>Ends <select onchange="updActEffect('${a.id}','until',this.value)"><option value="manual" ${fx.until !== "turn" ? "selected" : ""}>when ended / Concentration</option><option value="turn" ${fx.until === "turn" ? "selected" : ""}>at my next turn</option></select></label></div>
+    <div class="btnrow"><button class="btn small" onclick="addActEffectMod('${a.id}')">＋ Modifier</button>
+      <button class="btn small danger" onclick="setActEffect('${a.id}', null)">No effect</button></div></fieldset>`;
+}
+function setActEffect(id, fx) { const a = findAction(id); a.effect = fx; saveDB(); renderEdit(); }
+function ownEffect(id) { const a = findAction(id); if (!a.effect) a.effect = JSON.parse(JSON.stringify(actionEffect(a) || { modifiers: [] })); return a.effect; }
+function updActEffect(id, f, v) { ownEffect(id)[f] = v; saveDB(); renderEdit(); }
+function updActEffectMod(id, i, f, v) {
+  const m = ownEffect(id).modifiers[i]; m[f] = v;
+  if (f === "op" && (v === "advantage" || v === "disadvantage")) delete m.value;
+  if (f === "op" && ["add", "set", "base"].includes(v) && m.value === undefined) m.value = v === "add" ? 1 : 0;
+  saveDB(); renderEdit();
+}
+function addActEffectMod(id) { ownEffect(id).modifiers.push({ target: "ac", op: "add", value: 1 }); saveDB(); renderEdit(); }
+function removeActEffectMod(id, i) { ownEffect(id).modifiers.splice(i, 1); saveDB(); renderEdit(); }
 function modInput(v) { const t = String(v).trim(); return /^-?\d+$/.test(t) ? parseInt(t, 10) : t; }
 function updOptMod(id, i, f, v) {
   const m = findOption(id).modifiers[i]; m[f] = v;

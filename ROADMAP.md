@@ -124,5 +124,5 @@ Structural differences to the other tools rather than single features. Agreed or
 - [x] **40. Armor in the inventory** — worn armor/Shield are inventory rows with a WORN tag (one armor
   at a time); AC is computed from them (Unarmored Defense included), training penalties applied,
   magic bonuses via Options. Schema v9. Plan: `docs/plan-armor-effects.md`.
-- [ ] **41. Temporary effects** — cast Longstrider on yourself → Speed +10 ft with an ✕ to end it;
+- [x] **41. Temporary effects** — cast Longstrider on yourself → Speed +10 ft with an ✕ to end it;
   concentration, New turn and Long Rest end them automatically. Plan: `docs/plan-armor-effects.md`.

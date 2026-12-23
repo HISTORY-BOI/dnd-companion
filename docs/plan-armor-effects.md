@@ -1,6 +1,6 @@
 # Plan: armor in the inventory (#40) and temporary effects (#41)
 
-Status: #40 done · #41 in progress · Rules: PHB 2024 p. 219 (Armor Training, Shield), p. 361
+Status: #40 and #41 done · Rules: PHB 2024 p. 219 (Armor Training, Shield), p. 361
 (rules glossary: Armor Training), the spell descriptions in chapter 7.
 
 Both follow the rule we adopted with the Initiative bonus (v8): **every bonus is a named effect**.
@@ -28,7 +28,7 @@ hand-typed totals that hide where they come from.
   "AC adjustment" — no number changes; the audit suggests renaming it to what it stands for.
 - Edit → Character no longer has AC / Armor / Shield fields.
 
-## #41 Temporary effects — design
+## #41 Temporary effects — design (built as described)
 
 Use case: cast Longstrider on yourself → Speed shows +10 ft until you end it.
 
@@ -51,3 +51,10 @@ Use case: cast Longstrider on yourself → Speed shows +10 ft until you end it.
   in the Conditions card with the description and ✕.
 - Not modelled: dice bonuses (Bless +1d4) — they become a note on the effect; Haste's doubled
   Speed — a note too, for now.
+
+*As built (#41):* exactly the design above; the effect editor sits in Edit → Actions ("Effect on me
+when used": modifier rows, note, ends at next turn or manually), so any action — a potion, a class
+feature — can carry one. Spell actions added before this change pick up the library spell's effect
+by name. Also in this round: the level-up dialog got a "DM rules" switch (bonus feat at any level,
+Apply despite ⚠ after a confirmation).
+

@@ -128,6 +128,13 @@ Decisions already made with the user (don't relitigate):
   `notes`, toggled names in `state.conditions`) and Exhaustion (`state.exhaustion` 0-6 → `d20.all`
   −2/level, `speed` −5/level) become modifiers in `conditionModifiers()`; op `fail` = auto-fail.
   The worn armor adds its own (`armorModifiers()`: Stealth DIS, −10 ft without its STR score).
+  Temporary effects (#41) are the third state source: `state.effects[{id,name,modifiers,note,until,
+  conc,from}]` → `effectModifiers()`; an effect with `conc` (the concentration flag's label) only
+  counts while that flag exists (`activeEffects`), `until:"turn"` ends with New turn, a Long Rest
+  ends all. Actions carry `effect` (library spells: Longstrider, Shield, Shield of Faith, Mage Armor,
+  Pass without Trace, Bless/Heroism as notes); `actionEffect()` falls back to the library spell for
+  old actions, `effect: null` = none. The Use dialog's "Effect on me" (`sel.applyEffect`) decides;
+  `commitSelection` adds it.
   0 HP adds Unconscious (`syncUnconscious`), Incapacitated breaks Concentration.
   `statBreakdown(ch, target)` explains any number (hold a number on the sheet); when adding a
   new base part to `statBase`, add it to `statBaseParts` too — a test checks they add up. `applies.mode:"none"` = sheet-only option
