@@ -1,0 +1,6 @@
+# Rulebook PDFs: local reference only, never committed (copyright)
+*.pdf
+# Raw rulebook text extracts (local cache, see ROADMAP / CLAUDE.md)
+rules/
+# Personal character exports
+*_.json

@@ -15,6 +15,7 @@ node --check .app.extracted.js && echo "syntax OK"
 node .engine.combined.js
 if [ -d node_modules/jsdom ]; then
   node ui.test.js
+  node sheet-fixture.js   # "nothing changed" guard — docs/plan-effects.md
 else
   echo "(ui.test.js skipped — run 'npm install' in tests/ to get jsdom)"
 fi

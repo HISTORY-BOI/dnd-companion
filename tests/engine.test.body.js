@@ -136,16 +136,400 @@ const itemRogue = seedRogue();
 const ibow = itemRogue.actions.find(a => a.name === "Shortbow");
 const stealthBefore = skillMod(itemRogue, "Stealth");
 const ppBefore = passivePerception(itemRogue);
-const acBefore = itemRogue.ac + acBonus(itemRogue);
+const acBefore = computeStat(itemRogue, "ac").total;
 const cloak = makeOption(JSON.parse(JSON.stringify(ITEM_TEMPLATES.find(t => /Stealth/.test(t.label)).o)));
-cloak.effects.skills.push({ skill: "Perception", roll: "adv", bonus: 1 });
+cloak.modifiers.push({ target: "skill.Perception", op: "advantage" }, { target: "skill.Perception", op: "add", value: 1 });
 const ring = makeOption(JSON.parse(JSON.stringify(ITEM_TEMPLATES.find(t => /AC/.test(t.label)).o)));
 itemRogue.options.push(cloak, ring);
 check("cloak: Stealth advantage", skillEffects(itemRogue, "Stealth").roll === 1);
 check("cloak: Stealth modifier unchanged", skillMod(itemRogue, "Stealth") === stealthBefore);
 check("Perception +1 bonus and adv => passive +6", passivePerception(itemRogue) === ppBefore + 6, passivePerception(itemRogue));
-check("ring: +1 AC", itemRogue.ac + acBonus(itemRogue) === acBefore + 1);
+check("ring: +1 AC", computeStat(itemRogue, "ac").total === acBefore + 1);
 check("sheet-only option never on an action", !optionApplies(cloak, ibow));
+// --- number breakdown (#22) ---
+{
+  const targets = ["ac", "speed", "init", "passive.Perception", ...ABILITIES.map(a => "save." + a), ...ABILITIES.map(a => "check." + a), ...Object.keys(SKILLS).map(n => "skill." + n)];
+  const shown = (ch, t) => t === "passive.Perception" ? passivePerception(ch) : computeStat(ch, t).total;
+  let bad = [];
+  const chars = seedCharacters();
+  const extra = seedRogue();
+  extra.options.push(makeOption({ name: "Cloak", applies: { mode: "none", tags: [], actionIds: [] }, modifiers: [{ target: "skill.Stealth", op: "advantage" }, { target: "save.all", op: "add", value: 1 }] }));
+  extra.state.exhaustion = 1; extra.state.conditions = ["Poisoned"];
+  for (const ch of chars.concat(extra)) for (const t of targets) {
+    const b = statBreakdown(ch, t);
+    const sum = b.rows.reduce((n, r) => n + (r.value || 0), 0) + (t === "passive.Perception" ? 5 * computeStat(ch, "skill.Perception", { skipD20: true }).roll : 0);
+    if (b.total !== shown(ch, t) || sum !== b.total) bad.push(`${ch.name} ${t}: rows ${sum}, total ${b.total}, sheet ${shown(ch, t)}`);
+  }
+  check("breakdown: every number's parts add up to what the sheet shows", bad.length === 0, bad.slice(0, 5));
+  const st = statBreakdown(extra, "skill.Stealth");
+  check("breakdown: Stealth lists DEX, Expertise, Exhaustion −2, Cloak ADV, Poisoned DIS",
+    ["DEX modifier", "Expertise (2 × Proficiency)", "Exhaustion 1"].every(l => st.rows.some(r => r.label === l)) &&
+    st.rows.some(r => r.label === "Cloak" && r.note === "Advantage") && st.rows.some(r => r.label === "Poisoned" && r.note === "Disadvantage") && st.roll === 0, st.rows);
+  const ac = statBreakdown((r => (migrateCharacterV9(r), r))(seedRogue()), "ac");
+  check("breakdown: AC = Leather Armor 11 + DEX 4", ac.rows[0].label === "Leather Armor" && ac.rows[0].value === 11 && ac.rows[1].value === 4 && ac.total === 15, ac.rows);
+  extra.state.conditions = ["Stunned"];
+  check("breakdown: auto-fail shown as such", statBreakdown(extra, "save.dex").totalText === "automatic failure");
+}
+
+// --- armor penalties (PHB p. 219) ---
+{
+  const ch = seedRogue(); migrateCharacterV9(ch);
+  const wear = name => { ch.equipment.forEach(e => { if (armorEntry(e.name)) e.equipped = false; }); if (name) ch.equipment.push({ id: uid(), name, qty: 1, equipped: true }); };
+  const speed = computeStat(ch, "speed").total;
+  check("Leather Armor: no penalties", skillEffects(ch, "Stealth").roll >= 0 && computeStat(ch, "speed").total === speed);
+  wear("Plate Armor"); ch.abilities.str = 10;    // Plate: Stealth DIS, needs STR 15
+  check("Plate: Stealth Disadvantage, named in the breakdown", computeStat(ch, "skill.Stealth").disFrom.includes("Plate Armor") &&
+    statBreakdown(ch, "skill.Stealth").rows.some(r => r.label === "Plate Armor" && r.note === "Disadvantage"));
+  check("Plate without STR 15: Speed −10", computeStat(ch, "speed").total === speed - 10 &&
+    statBreakdown(ch, "speed").rows.some(r => /needs STR 15/.test(r.label) && r.value === -10));
+  ch.abilities.str = 15;
+  check("Plate with STR 15: no Speed penalty", computeStat(ch, "speed").total === speed);
+  wear("");
+  check("no armor: no penalties", !computeStat(ch, "skill.Stealth").disFrom.length);
+}
+
+// --- armor in the inventory (v9) ---
+{
+  const old = Object.assign(blankCharacter("Old"), { classes: [{ cls: "Rogue", subclass: "", level: 3 }], ac: 15, armorName: "Leather Armor", shield: false });
+  old.abilities.dex = 18;
+  migrateCharacterV9(old);
+  check("v9: Leather row worn, no ac/armorName fields, AC 15, no adjustment", wornArmor(old).name === "Leather Armor" && !("ac" in old) && !("armorName" in old)
+    && computeStat(old, "ac").total === 15 && !old.options.length);
+  const typo = Object.assign(blankCharacter("Typed"), { classes: [{ cls: "Fighter", subclass: "", level: 3 }], ac: 19, armorName: "Chain Mail", shield: true });
+  migrateCharacterV9(typo);
+  check("v9: typed 19 vs Chain Mail + Shield 18 → 'AC adjustment' +1, number kept", computeAC(typo) === 18 && computeStat(typo, "ac").total === 19 && typo.options[0].name === "AC adjustment");
+  migrateCharacterV9(typo);
+  check("v9: idempotent", typo.options.length === 1);
+  const unarmored = (cls, abil, extra) => { const c = Object.assign(blankCharacter(cls), { classes: [{ cls, subclass: "", level: 1 }] }); Object.assign(c.abilities, abil); (extra || []).forEach(n => c.equipment.push({ id: uid(), name: n, qty: 1, equipped: true })); return c; };
+  check("Unarmored Defense: Barbarian 10+DEX+CON (+Shield), Monk 10+DEX+WIS (not with a Shield)",
+    computeAC(unarmored("Barbarian", { dex: 14, con: 16 })) === 15 && computeAC(unarmored("Barbarian", { dex: 14, con: 16 }, ["Shield"])) === 17
+    && computeAC(unarmored("Monk", { dex: 16, wis: 14 })) === 15 && computeAC(unarmored("Monk", { dex: 16, wis: 14 }, ["Shield"])) === 13);
+  const wiz = unarmored("Wizard", { dex: 14, str: 10 }, ["Chain Mail"]);
+  const strCheck = computeStat(wiz, "check.str");
+  check("untrained armor (Wizard in Chain Mail): DIS on STR/DEX tests, named", strCheck.disFrom.includes("Chain Mail (no training)") && computeStat(wiz, "save.dex").roll === -1 && computeStat(wiz, "check.int").roll === 0);
+  const wizShield = unarmored("Wizard", { dex: 14 }, ["Shield"]);
+  check("untrained Shield gives no AC", computeAC(wizShield) === 12 && statBreakdown(wizShield, "ac").rows.some(r => r.label === "Shield (no training)" && r.value === 0));
+  const cleric = unarmored("Cleric", { dex: 10 }, ["Chain Mail", "Shield"]);
+  check("Cleric in Chain Mail, order unknown: benefit of the doubt (no DIS)", !computeStat(cleric, "check.str").disFrom.length && computeAC(cleric) === 18);
+  cleric.origin = { choices: { "Divine Order": "Thaumaturge" } };
+  check("…but a Thaumaturge in Chain Mail is untrained", computeStat(cleric, "check.str").disFrom.length === 1);
+  const ma = unarmored("Wizard", { dex: 16 });
+  ma.options.push(makeOption({ name: "Mage Armor", applies: { mode: "none", tags: [], actionIds: [] }, modifiers: [{ target: "ac", op: "base", value: "13+DEX" }] }));
+  const maB = statBreakdown(ma, "ac");
+  check("base op: Mage Armor 13 + DEX 3 = 16 replaces Unarmored 13", computeStat(ma, "ac").total === 16 && maB.rows[0].label === "Mage Armor" && maB.total === 16, maB.rows);
+  ma.equipment.push({ id: uid(), name: "Leather Armor", qty: 1, equipped: true });
+  check("base op: ignored while wearing armor (Leather 14)", computeStat(ma, "ac").total === 14 && statBreakdown(ma, "ac").rows.some(r => r.label === "Mage Armor" && /not while wearing armor/.test(r.note)));
+  ma.options[0].modifiers.push({ target: "ac", op: "add", value: 1 });
+  check("adds still stack on top", computeStat(ma, "ac").total === 15);
+}
+
+// --- items as hubs (v10, docs/plan-items.md) ---
+{
+  const syl = seedRogue(); migrateCharacterV9(syl); migrateCharacterV10(syl);
+  const bow = syl.actions.find(a => a.name === "Shortbow"), row = itemOf(syl, bow);
+  check("v10: weapon actions linked to equipped rows", row && row.name === "Shortbow" && row.equipped && syl.actions.filter(a => a.kind === "weapon").every(a => itemOf(syl, a)));
+  const n = syl.equipment.length; migrateCharacterV10(syl);
+  check("v10: idempotent", syl.equipment.length === n);
+  check("library weapon from a renamed attack", weaponBaseOf(syl, { name: "Shortbow (very nice)" }).name === "Shortbow" && weaponBaseOf(syl, { name: "+1 Hand Crossbow" }).name === "Hand Crossbow");
+  const sel = () => ({ opts: new Set(), slotLevel: null, optSlots: {}, useFree: false });
+  check("equipped bow: no warning", !resolveSelection(syl, bow, sel()).warnings.some(w => /not equipped/.test(w)));
+  row.equipped = false;
+  check("unequipped bow: greyed (partActive false) and a warning on use", !partActive(syl, bow) && resolveSelection(syl, bow, sel()).warnings.some(w => /Shortbow is not equipped/.test(w)));
+  row.equipped = true;
+  // a magic ring: sheet bonus counts only while equipped and attuned
+  const ring = { id: uid(), name: "Ring of Protection", qty: 1, equipped: true, attunement: true };
+  syl.equipment.push(ring);
+  syl.options.push(makeOption({ name: "Ring of Protection", applies: { mode: "none", tags: [], actionIds: [] }, modifiers: [{ target: "ac", op: "add", value: 1 }], source: { type: "item", name: ring.name, itemId: ring.id } }));
+  const ac0 = computeAC(syl);
+  check("attunement item not attuned: no AC", computeStat(syl, "ac").total === ac0 && !alwaysOnOptions(syl).some(o => o.name === "Ring of Protection"));
+  ring.attuned = true;
+  check("attuned: +1 AC", computeStat(syl, "ac").total === ac0 + 1);
+  ring.equipped = false;
+  check("attuned but taken off: no AC", computeStat(syl, "ac").total === ac0);
+  // a Fire Spear: one item, two parts reach every attack of the item
+  const sp = addWeaponItem(syl, "Spear", { name: "Fire Spear" });
+  const spRow = itemOf(syl, sp);
+  const flames = makeOption({ name: "Fire Spear: extra damage", applies: { mode: "item", tags: [], actionIds: [], itemId: spRow.id }, requires: "attack", defaultOn: true,
+    effects: { dice: [{ expr: "1d6", type: "fire" }] }, source: { type: "item", name: "Fire Spear", itemId: spRow.id } });
+  syl.options.push(flames);
+  check("Fire Spear row: base Spear, attack linked", spRow.base === "Spear" && sp.name === "Fire Spear" && sp.weapon === "Spear");
+  check("'item' options apply to that item's attacks only", optionApplies(flames, sp) && !optionApplies(flames, bow));
+  const burst = featureAction({ name: "Fire Spear: power", kind: "weapon", attack: "save", saveAbility: "dex", saveHalf: true, dcFixed: 15, damage: [{ expr: "3d6", type: "fire" }],
+    source: { type: "item", name: "Fire Spear", itemId: spRow.id } });
+  syl.actions.push(burst);
+  const rb = resolveSelection(syl, burst, sel());
+  check("fixed DC 15 on the item power; extra damage (needs an attack roll) doesn't apply", rb.save.dc === 15 && !optionApplies(flames, burst));
+  check("item parts listed", itemParts(syl, spRow).actions.length === 2 && itemParts(syl, spRow).options.length === 1);
+}
+
+// --- v11: one place for a magic +N ---
+{
+  const c = seedRogue(); migrateCharacterV9(c); migrateCharacterV10(c);
+  const bow = c.actions.find(a => a.name === "Shortbow"), row = itemOf(c, bow);
+  bow.attackExtra = 1; bow.damage.push({ expr: "1", type: "piercing" });
+  const arrows = makeOption({ name: "Silver Arrows", applies: { mode: "actions", tags: [], actionIds: [bow.id] }, requires: "attack", effects: { note: "silvered" }, source: { type: "custom", name: "" } });
+  c.options.push(arrows);
+  const sel = { opts: new Set(), slotLevel: null, optSlots: {}, useFree: false };
+  const look = () => { const r = resolveSelection(c, bow, sel); return `${r.attackBonus} ${r.stats.min}-${r.stats.max}`; };
+  const before = look();
+  migrateCharacterV11(c);
+  check("v11: attackExtra 1 + damage row '1' → the item's Magic bonus +1, numbers unchanged", row.bonus === 1 && bow.attackExtra === 0 && bow.damage.length === 1 && look() === before, look() + " vs " + before);
+  check("v11: an option ticked only onto the bow becomes a part of it", arrows.source.itemId === row.id && arrows.applies.mode === "item" && optionApplies(arrows, bow));
+  migrateCharacterV11(c);
+  check("v11: idempotent", row.bonus === 1 && look() === before);
+  const dg = c.actions.find(a => a.name === "Dagger"); dg.attackExtra = 2; dg.damage[0].expr = "1d4+MOD+2";
+  const dBefore = resolveSelection(c, dg, sel).stats.max;
+  migrateCharacterV11(c);
+  check("v11: '1d4+MOD+2' with +2 to hit → Magic bonus +2", itemOf(c, dg).bonus === 2 && dg.damage[0].expr === "1d4+MOD" && resolveSelection(c, dg, sel).stats.max === dBefore);
+  // a "+1 bonus" option made by the old item panel folds in too
+  const ls = addWeaponItem(c, "Longsword"), lrow = itemOf(c, ls);
+  c.options.push(makeOption({ name: "Longsword +1", applies: { mode: "item", tags: [], actionIds: [], itemId: lrow.id }, requires: "attack", defaultOn: true,
+    effects: { attackBonus: 1, dice: [{ expr: "1", type: "" }] }, source: { type: "item", name: "Longsword", itemId: lrow.id } }));
+  const lBefore = (() => { const s2 = { opts: new Set(c.options.filter(o => o.name === "Longsword +1").map(o => o.id)), slotLevel: null, optSlots: {}, useFree: false }; const r = resolveSelection(c, ls, s2); return `${r.attackBonus} ${r.stats.max}`; })();
+  migrateCharacterV11(c);
+  check("v11: a pure '+1' item option becomes the Magic bonus (same numbers, option gone)", lrow.bonus === 1 && !c.options.some(o => o.name === "Longsword +1")
+    && (r => `${r.attackBonus} ${r.stats.max}`)(resolveSelection(c, ls, sel)) === lBefore);
+  check("magic bonus only while equipped; not on a save mode", (lrow.equipped = false, resolveSelection(c, ls, sel).attackBonus === resolveSelection(c, ls, sel).ctx.mod + resolveSelection(c, ls, sel).ctx.pb)
+    && (lrow.equipped = true, ls.modes = [{ name: "Shock", attack: "save", saveAbility: "con", damage: [{ expr: "2d6", type: "thunder" }] }], resolveSelection(c, effectiveAction(c, ls, actionModes(c, ls).length - 1), sel).stats.max === 12));
+  // armor and shield +N
+  const fz = Object.assign(blankCharacter("F"), { classes: [{ cls: "Fighter", subclass: "", level: 3 }] }); fz.abilities.dex = 10;
+  fz.equipment.push({ id: uid(), name: "Plate Armor", qty: 1, equipped: true, bonus: 1 }, { id: uid(), name: "Shield", qty: 1, equipped: true, bonus: 1 });
+  check("+1 Plate and a +1 Shield: AC 18 + 1 + 3 = 22, both in the breakdown", computeAC(fz) === 22 && statBreakdown(fz, "ac").rows.some(r => /magic \+1/.test(r.label)) && statBreakdown(fz, "ac").rows.some(r => r.label === "Shield +1" && r.value === 3));
+  check("audit: an extra +1 option on a +1 item weapon is flagged", (() => { c.options.push(makeOption({ name: "Lucky +1", applies: { mode: "actions", tags: [], actionIds: [bow.id] }, requires: "attack", effects: { attackBonus: 1 }, source: { type: "custom", name: "" } }));
+    return auditCharacter(c).some(x => x.area === "Items" && /Lucky \+1/.test(x.text)); })());
+}
+
+// --- attack modes and item charges (docs/plan-items.md) ---
+{
+  const c = seedRogue(); migrateCharacterV9(c); migrateCharacterV10(c);
+  const spear = addWeaponItem(c, "Spear", { name: "Fire Spear" }), row = itemOf(c, spear);
+  const names = a => actionModes(c, a).map(m => m.name).join(" | ");
+  check("Spear modes from the library: one-handed, two-handed 1d8, thrown", names(spear) === "One-handed | Two-handed (1d8) | Thrown (20/60 ft)", names(spear));
+  check("Dagger: melee / thrown; Longbow: no modes", names(c.actions.find(a => a.name === "Dagger")) === "Melee | Thrown (20/60 ft)" && actionModes(c, addWeaponItem(c, "Longbow")).length === 1);
+  const sel = mode => ({ opts: new Set(), slotLevel: null, optSlots: {}, useFree: false, mode });
+  const two = effectiveAction(c, spear, 1);
+  check("two-handed: 1d8 + MOD, same id, mode in the name", two.damage[0].expr === "1d8+MOD" && two.id === spear.id && /Two-handed/.test(two.name)
+    && resolveSelection(c, two, sel(1)).damage[0].terms.some(x => x.size === 8));
+  check("thrown: the note says so", resolveSelection(c, effectiveAction(c, spear, 2), sel(2)).notes.some(n => /Thrown: a ranged attack/.test(n)));
+  row.charges = { max: 3, reset: "dawn", regain: "2" };
+  spear.modes = [{ name: "Flame Burst", attack: "save", saveAbility: "dex", saveHalf: true, dcFixed: 15, damage: [{ expr: "3d6", type: "fire" }], charges: 1 }];
+  const flames = makeOption({ name: "Fire Spear: extra damage", applies: { mode: "item", tags: [], actionIds: [], itemId: row.id }, requires: "attack", defaultOn: true,
+    effects: { dice: [{ expr: "1d6", type: "fire" }] }, source: { type: "item", name: "Fire Spear", itemId: row.id } });
+  c.options.push(flames);
+  const burst = effectiveAction(c, spear, 3), rb = resolveSelection(c, burst, sel(3));
+  check("custom mode Flame Burst: DEX save DC 15, 3d6 fire, costs 1 charge; the hit-only extra damage drops out",
+    rb.save && rb.save.dc === 15 && rb.damage[0].type === "fire" && rb.costs.some(x => x.kind === "charges" && x.amount === 1) && !optionApplies(flames, burst) && optionApplies(flames, spear));
+  for (let k = 0; k < 3; k++) commitSelection(c, burst, sel(3), resolveSelection(c, burst, sel(3)));
+  check("three bursts spend all charges; the next one warns", chargesLeft(c, row) === 0 && resolveSelection(c, burst, sel(3)).warnings.some(w => /Not enough charges/.test(w)));
+  shortRest(c);
+  check("dawn charges don't come back on a Short Rest", chargesLeft(c, row) === 0);
+  longRest(c);
+  check("…at dawn (Long Rest) they regain 2", chargesLeft(c, row) === 2);
+  row.charges.reset = "short"; c.state.charges[row.id] = 3; shortRest(c);
+  check("short-rest charges refill on a Short Rest", chargesLeft(c, row) === 3);
+}
+
+// --- what you need on the d20 (DC / AC) ---
+{
+  const n = d20Need(15, 5, 0, false);
+  check("DC 15 with +5: 10+ on the d20, 55%; Advantage 80%, Disadvantage 30%", n.need === 10 && Math.abs(n.p - 0.55) < 1e-9
+    && Math.abs(d20Need(15, 5, 1, false).p - 0.7975) < 1e-9 && Math.abs(d20Need(15, 5, -1, false).p - 0.3025) < 1e-9);
+  check("meeting the DC is enough: DC 12 with +2 needs a 10 (total 12 succeeds)", d20Need(12, 2, 0, false).need === 10);
+  check("attacks: a natural 1 misses even vs AC 5 (95%), a 20 hits AC 30 (5%); saves have no automatic results",
+    d20Need(5, 7, 0, true).need === 2 && Math.abs(d20Need(5, 7, 0, true).p - 0.95) < 1e-9 && Math.abs(d20Need(30, 3, 0, true).p - 0.05) < 1e-9
+    && d20Need(5, 7, 0, false).text === "any roll" && d20Need(30, 3, 0, false).p === 0);
+  const c = seedRogue(); migrateCharacterV9(c); migrateCharacterV10(c);
+  const blind = featureAction({ name: "Blinding Shot", kind: "weapon", attack: "save", saveAbility: "con", dcFixed: 12 });
+  check("save step: 'a total of 12 or higher succeeds (meeting the DC is enough)'", resolveSelection(c, blind, { opts: new Set(), slotLevel: null, optSlots: {}, useFree: false })
+    .steps.some(s => /DC 12<\/b>: a total of <b>12 or higher<\/b> succeeds \(meeting the DC is enough\)/.test(s)));
+}
+
+// --- QoL: dice roller (#21), blocked actions (#11) ---
+{
+  let ok = true;
+  for (let k = 0; k < 200; k++) {
+    const a = rollFreeform("4d6kh3"), b = rollFreeform("2d20kh1 + 5"), c = rollFreeform("3d8-2"), d = rollFreeform("d20");
+    ok = ok && a.total >= 3 && a.total <= 18 && (a.detail.match(/~/g) || []).length === 2 && b.total >= 6 && b.total <= 25 && c.total >= 1 && c.total <= 22 && d.total >= 1 && d.total <= 20;
+  }
+  check("dice roller: 4d6kh3, 2d20kh1+5, 3d8-2, d20 within range; the dropped die marked", ok);
+  check("dice roller: errors for nonsense and too many dice", !!rollFreeform("4x6").error && !!rollFreeform("1000d6").error && rollFreeform("") === null);
+  const c = seedRogue(); migrateCharacterV9(c); migrateCharacterV10(c);
+  const bow = c.actions.find(a => a.name === "Shortbow");
+  check("actions not blocked at the start", actionBlocked(c, bow) === "");
+  c.state.econ.action = true;
+  check("Action used → blocked", actionBlocked(c, bow) === "Action used");
+  const wz = seedWizard(); migrateCharacterV9(wz);
+  const mm = wz.actions.find(a => a.kind === "spell" && a.spellLevel >= 1);
+  wz.state.slotsUsed = slotsFor(wz).slice();
+  check("leveled spell with no slot left → blocked; a free cast unblocks it", actionBlocked(wz, mm) === "no slot left"
+    && (mm.freeCast = { uses: 1, reset: "long" }, actionBlocked(wz, mm) === ""));
+}
+
+// --- inventory sorting: where does a dragged row land? ---
+{
+  const rows = [0, 1, 2, 3].map(i => ({ i, top: i * 40, height: 40 }));   // mids 20, 60, 100, 140
+  const others = f => rows.filter(r => r.i !== f);
+  check("drag row 3 up to y=50 → lands at 1; to y=5 → at 0; row 0 down to y=105 → at 2; a small wiggle stays",
+    sortDropIndex(others(3), 50, 3) === 1 && sortDropIndex(others(3), 5, 3) === 0 && sortDropIndex(others(0), 105, 0) === 2 && sortDropIndex(others(1), 62, 1) === 1);
+}
+
+// --- temporary effects (roadmap #41) ---
+{
+  const w = seedWizard(); migrateCharacterV9(w);
+  const use = (name, patch) => {
+    let a = w.actions.find(x => x.name === name);
+    if (!a) { a = spellFromLibrary(name, w); w.actions.push(a); }
+    const sel = Object.assign({ opts: new Set(), slotLevel: a.spellLevel || null, optSlots: {}, useFree: false, applyEffect: true }, patch || {});
+    commitSelection(w, a, sel, resolveSelection(w, a, sel));
+    return a;
+  };
+  const speed0 = computeStat(w, "speed").total, ac0 = computeStat(w, "ac").total;
+  use("Longstrider");
+  check("Longstrider on me: Speed +10, named in the breakdown", computeStat(w, "speed").total === speed0 + 10 && statBreakdown(w, "speed").rows.some(r => r.label === "Longstrider" && r.value === 10));
+  use("Longstrider");
+  check("re-cast replaces, doesn't stack", activeEffects(w).filter(e => e.name === "Longstrider").length === 1 && computeStat(w, "speed").total === speed0 + 10);
+  w.state.effects = [];
+  use("Longstrider", { applyEffect: false });
+  check("cast on someone else: no effect on me", computeStat(w, "speed").total === speed0);
+  use("Shield");
+  check("Shield: +5 AC until New turn", computeStat(w, "ac").total === ac0 + 5);
+  newTurn(w);
+  check("…gone after New turn", computeStat(w, "ac").total === ac0);
+  const mira = seedCleric(); migrateCharacterV9(mira);
+  const useM = name => { const a = spellFromLibrary(name, mira); mira.actions.push(a); const sel = { opts: new Set(), slotLevel: a.spellLevel, optSlots: {}, useFree: false, applyEffect: true }; commitSelection(mira, a, sel, resolveSelection(mira, a, sel)); };
+  const mAc = computeStat(mira, "ac").total;
+  useM("Shield of Faith");
+  check("Shield of Faith (Concentration): +2 AC", computeStat(mira, "ac").total === mAc + 2 && activeEffects(mira)[0].conc === "Concentration: Shield of Faith");
+  useM("Bless");
+  check("Bless takes over Concentration → Shield of Faith ends, Bless note shows", computeStat(mira, "ac").total === mAc && activeEffects(mira).map(e => e.name).join() === "Bless");
+  mira.state.flags = [];
+  check("Concentration gone → Bless gone", activeEffects(mira).length === 0);
+  const old = spellFromLibrary("Mage Armor", w); delete old.effect; w.actions.push(old);
+  check("old spell action without an effect field: library effect used", actionEffect(old) && actionEffect(old).modifiers[0].op === "base");
+  use("Mage Armor");
+  check("Mage Armor via effect: base 13 + DEX", computeStat(w, "ac").total === 13 + mod(w.abilities.dex), computeStat(w, "ac").total);
+  use("Bless");
+  check("Bless: +1d4 die on saves (not summed) and on the to-hit step", computeStat(w, "save.wis").dice.some(x => x.label === "Bless" && x.expr === "1d4")
+    && computeStat(w, "save.wis").total === saveMod(w, "wis") && statBreakdown(w, "save.wis").rows.some(r => r.label === "Bless" && /\+1d4/.test(r.note)));
+  const fb = w.actions.find(a => a.attack === "attack") || spellFromLibrary("Fire Bolt", w);
+  check("Bless on the attack step: '1d20 +N + 1d4 (Bless)'", resolveSelection(w, fb, { opts: new Set(), slotLevel: null, optSlots: {}, useFree: false }).steps.some(s => /1d20 [+-]\d+ \+ 1d4<\/b> <span class="muted">\(Bless\)/.test(s)));
+  addEffect(w, { name: "Aid (5)", modifiers: [], hpMax: 5 }); w.state.hp = w.maxHp + 5;
+  check("Aid: Hit Point maximum +5", hpMax(w) === w.maxHp + 5);
+  w.state.effects = w.state.effects.filter(e => e.name !== "Aid (5)"); clampHp(w);
+  check("Aid ends: HP back to the normal maximum", w.state.hp === w.maxHp && hpMax(w) === w.maxHp);
+  longRest(w);
+  check("Long Rest ends every effect", activeEffects(w).length === 0 && computeStat(w, "ac").total === ac0);
+  const off = w.actions.find(x => x.name === "Longstrider"); off.effect = null;
+  use("Longstrider");
+  check("effect: null switches it off", computeStat(w, "speed").total === speed0);
+}
+
+// --- conditions (PHB appendix C) ---
+{
+  const ch = seedRogue();
+  const bow = ch.actions.find(a => a.name === "Shortbow");
+  const noSel = { opts: new Set(), slotLevel: null, optSlots: {} };
+  const base = { pp: passivePerception(ch), speed: computeStat(ch, "speed").total };
+  ch.state.conditions = ["Poisoned"];
+  let r = resolveSelection(ch, bow, noSel);
+  check("Poisoned: Disadvantage on attacks, with the source named", r.advState === -1 && r.notes.some(n => n.includes("Disadvantage from Poisoned")), r.notes);
+  check("Poisoned: Disadvantage on checks (Stealth DIS, passive −5)", skillEffects(ch, "Stealth").roll === -1 && passivePerception(ch) === base.pp - 5);
+  check("Poisoned: saves untouched", computeStat(ch, "save.dex").roll === 0);
+  ch.state.conditions = ["Poisoned", "Invisible"];
+  check("Invisible + Poisoned cancel on attacks", resolveSelection(ch, bow, noSel).advState === 0);
+  ch.state.conditions = ["Restrained"];
+  check("Restrained: Speed 0, DEX saves DIS", computeStat(ch, "speed").total === 0 && computeStat(ch, "save.dex").roll === -1);
+  ch.state.conditions = ["Paralyzed"];
+  check("Paralyzed implies Incapacitated", hasCondition(ch, "Incapacitated") && activeConditions(ch).find(c => c.name === "Incapacitated").via === "Paralyzed");
+  check("Paralyzed: STR/DEX saves auto-fail, CON doesn't", computeStat(ch, "save.str").fail && computeStat(ch, "save.dex").fail && !computeStat(ch, "save.con").fail);
+  check("Incapacitated: Initiative DIS + warning on actions", computeStat(ch, "init").roll === -1 &&
+    resolveSelection(ch, bow, noSel).warnings.some(w => /Incapacitated \(Paralyzed\)/.test(w)));
+  ch.state.conditions = ["Unconscious"];
+  check("Unconscious implies Incapacitated + Prone", hasCondition(ch, "Incapacitated") && hasCondition(ch, "Prone"));
+  ch.state.conditions = ["Grappled"];
+  check("Grappled: Speed 0 and a note on attacks", computeStat(ch, "speed").total === 0 && resolveSelection(ch, bow, noSel).notes.some(n => /Grappled/.test(n)));
+  ch.state.conditions = [];
+  check("no conditions: back to normal", computeStat(ch, "speed").total === base.speed && passivePerception(ch) === base.pp);
+}
+
+// --- free casts (Elven Lineage, Magic Initiate, Favored Enemy) ---
+{
+  const ch = seedRogue();                                   // no spell slots at all
+  const ls = spellFromLibrary("Longstrider", ch); ls.freeCast = { uses: 1, reset: "long" }; ch.actions.push(ls);
+  const free = { opts: new Set(), slotLevel: 1, optSlots: {}, useFree: true };
+  let r = resolveSelection(ch, ls, free);
+  check("free cast: no slot cost, no slot warning", r.costs.some(c => c.kind === "free") && !r.costs.some(c => c.kind === "slot") && !r.warnings.length, r.warnings);
+  commitSelection(ch, ls, free, r);
+  check("free cast: spent (0 left)", freeCastLeft(ch, ls) === 0);
+  r = resolveSelection(ch, ls, free);
+  check("free cast used up → warning", r.warnings.some(w => /No free cast/.test(w)));
+  const slot = resolveSelection(ch, ls, { opts: new Set(), slotLevel: 1, optSlots: {}, useFree: false });
+  check("choosing a slot instead → slot cost (and no slot left for a Rogue)", slot.costs.some(c => c.kind === "slot") && slot.warnings.some(w => /slot/.test(w)));
+  shortRest(ch);
+  check("short rest doesn't restore a long-rest free cast", freeCastLeft(ch, ls) === 0);
+  longRest(ch);
+  check("long rest restores it", freeCastLeft(ch, ls) === 1);
+  ls.freeCast = { uses: "PB", reset: "short" };
+  check("uses as an expression (PB = 3)", freeCastMax(ch, ls) === 3);
+  ch.classes.push({ cls: "Ranger", subclass: "", level: 5 });
+  const hm = spellFromLibrary("Hunter's Mark", ch); hm.freeCast = { uses: "ceil(RANGER/4)+1", reset: "long" };
+  check("Favored Enemy scaling: Ranger 5 → 3 free casts", freeCastMax(ch, hm) === 3);
+}
+
+// --- Exhaustion (condition, PHB p. 366) ---
+{
+  const ch = seedRogue();
+  const bow = ch.actions.find(a => a.name === "Shortbow");
+  const noSel = { opts: new Set(), slotLevel: null, optSlots: {} };
+  const before = { stealth: skillMod(ch, "Stealth"), dex: saveMod(ch, "dex"), init: computeStat(ch, "init").total,
+    pp: passivePerception(ch), hit: resolveSelection(ch, bow, noSel).attackBonus };
+  ch.state.exhaustion = 2;
+  check("exhaustion 2: checks/skills −4", skillMod(ch, "Stealth") === before.stealth - 4);
+  check("exhaustion 2: saves −4", saveMod(ch, "dex") === before.dex - 4);
+  check("exhaustion 2: initiative −4", computeStat(ch, "init").total === before.init - 4);
+  check("exhaustion 2: speed −10", computeStat(ch, "speed").total === ch.speed - 10);
+  check("exhaustion 2: passive Perception unchanged (not a d20 Test)", passivePerception(ch) === before.pp);
+  const r = resolveSelection(ch, bow, noSel);
+  check("exhaustion 2: attack roll −4, with a note", r.attackBonus === before.hit - 4 && r.notes.some(n => n.includes("Exhaustion 2")), r.notes);
+  check("exhaustion 2: death saves −4", computeStat(ch, "save.death").total === -4);
+  ch.state.exhaustion = 9;
+  check("exhaustion clamps at 6; speed never below 0", exhaustionLevel(ch) === 6 && computeStat(ch, "speed").total === 0);
+  ch.state.exhaustion = 2; longRest(ch);
+  check("long rest removes one level", ch.state.exhaustion === 1);
+  ch.state.exhaustion = 6; longRest(ch);
+  check("long rest doesn't undo death (level 6 stays)", ch.state.exhaustion === 6);
+}
+
+// --- generic modifiers (v7, docs/plan-effects.md) ---
+{
+  const ch = seedRogue();          // DEX 18, CHA 8, WIS 13, Stealth expertise
+  const opt = (name, ...modifiers) => makeOption({ name, applies: { mode: "none", tags: [], actionIds: [] }, modifiers });
+  const base = { stealth: skillMod(ch, "Stealth"), init: computeStat(ch, "init").total, wisSave: saveMod(ch, "wis"), speed: computeStat(ch, "speed").total };
+  ch.options.push(opt("Two adds", { target: "skill.Stealth", op: "add", value: 1 }, { target: "skill.Stealth", op: "add", value: 2 }));
+  check("mods: adds stack", skillMod(ch, "Stealth") === base.stealth + 3);
+  ch.options.push(opt("DEX checks", { target: "check.dex", op: "add", value: 1 }, { target: "check.dex", op: "advantage" }));
+  check("mods: check.dex reaches Stealth (+1, ADV)", skillMod(ch, "Stealth") === base.stealth + 4 && skillEffects(ch, "Stealth").roll === 1);
+  check("mods: check.dex reaches Initiative (a DEX check)", computeStat(ch, "init").total === base.init + 1 && computeStat(ch, "init").roll === 1);
+  ch.options.push(opt("Clumsy", { target: "d20.all", op: "disadvantage" }));
+  check("mods: ADV + DIS cancel", skillEffects(ch, "Stealth").roll === 0);
+  ch.options.push(opt("Aura", { target: "save.all", op: "add", value: "max(1,CHA)" }));
+  check("mods: flat expression max(1,CHA) with CHA −1 → +1", saveMod(ch, "wis") === base.wisSave + 1, saveMod(ch, "wis"));
+  check("mods: save total keeps its parts", computeStat(ch, "save.wis").parts.some(p => p.label === "Aura" && p.value === 1));
+  ch.options.push(opt("Exhaustion-ish", { target: "speed", op: "add", value: -5 }));
+  check("mods: speed add", computeStat(ch, "speed").total === base.speed - 5);
+  ch.options.push(opt("Grappled", { target: "speed", op: "set", value: 0 }));
+  check("mods: set beats add", computeStat(ch, "speed").total === 0);
+  check("mods: PB symbol", modValue(ch, "PB") === 3 && modValue(ch, "1d6") === 0);
+
+  const legacy = { name: "Old", options: [ { name: "Old cloak", effects: { acBonus: 1, saveBonus: 2,
+    skills: [{ skill: "Stealth", roll: "adv", bonus: 1 }, { skill: "Athletics", roll: "dis", bonus: 0 }] } } ] };
+  migrateCharacterV7(legacy);
+  const once = JSON.stringify(legacy);
+  migrateCharacterV7(legacy);
+  check("v7 migration: converts all three old fields", legacy.options[0].modifiers.length === 5 && !("acBonus" in legacy.options[0].effects) && !("skills" in legacy.options[0].effects), JSON.stringify(legacy.options[0]));
+  check("v7 migration: idempotent", JSON.stringify(legacy) === once);
+}
+
 const plus1 = makeOption(JSON.parse(JSON.stringify(ITEM_TEMPLATES[0].o)));
 plus1.applies.actionIds.push(ibow.id);
 itemRogue.options.push(plus1);
@@ -248,6 +632,288 @@ check("Ranger class library present", CLASS_LIBRARY.Ranger.features.length >= 15
 const rangerL1 = ["Alarm","Animal Friendship","Cure Wounds","Detect Magic","Detect Poison and Disease","Ensnaring Strike","Entangle","Fog Cloud","Goodberry","Hail of Thorns","Hunter's Mark","Jump","Longstrider","Speak with Animals"];
 const onList = SPELL_LIBRARY.filter(s => s.level === 1 && s.classes.includes("ranger")).map(s => s.name).sort();
 check("all 14 level-1 Ranger spells tagged", JSON.stringify(onList) === JSON.stringify(rangerL1.slice().sort()), JSON.stringify(onList));
+}
+
+// Character-creation data (roadmap #37, phase 1): every reference must resolve.
+{
+const classNames = Object.keys(CLASSES);
+check("CLASS_CORE covers all 12 classes", classNames.every(c => CLASS_CORE[c] && CLASS_INFO[c] && STANDARD_ARRAY_BY_CLASS[c]));
+const badSkills = [];
+for (const [c, core] of Object.entries(CLASS_CORE)) {
+  if (core.skills.from !== "any") core.skills.from.forEach(s => { if (!SKILLS[s]) badSkills.push(c + ": " + s); });
+  if (core.skills.from !== "any" && core.skills.from.length <= core.skills.choose) badSkills.push(c + ": list too short");
+}
+for (const [sp, ch] of Object.entries(SPECIES_CHOICES))
+  if (ch.skill && ch.skill.from !== "any") ch.skill.from.forEach(s => { if (!SKILLS[s]) badSkills.push(sp + ": " + s); });
+check("every class/species skill exists", badSkills.length === 0, badSkills.join(", "));
+const sorted = a => a.slice().sort((x, y) => x - y).join(",");
+check("every class array is the standard array", Object.values(STANDARD_ARRAY_BY_CLASS).every(a => sorted(a) === sorted(STANDARD_ARRAY)));
+check("standard array costs exactly 27 points", STANDARD_ARRAY.reduce((s, v) => s + POINT_COSTS[v], 0) === POINT_BUDGET);
+// Equipment: anything that sounds like a weapon or armor must hit the libraries exactly.
+const known = new Set([...WEAPON_LIBRARY, ...ARMOR_LIBRARY].map(x => x.name).concat("Shield"));
+const gear = Object.entries(CLASS_CORE).flatMap(([c, core]) => core.equipment.flatMap(o => o.items.map(i => [c, i[0]])));
+const looksLikeWeaponOrArmor = n => /Armor|Mail|Shirt|axe|sword|bow|Dagger|Spear|Javelin|Mace|Sickle|Flail|Scimitar|Shield/i.test(n) && !/Focus|Pack/.test(n);
+const missing = gear.filter(([, n]) => looksLikeWeaponOrArmor(n) && !known.has(n));
+check("starting weapons/armor match the libraries", missing.length === 0, JSON.stringify(missing));
+check("every class has an all-gold option", Object.values(CLASS_CORE).every(core => core.equipment.some(o => !o.items.length && o.gp > 0)));
+const spellNames = new Set(SPELL_LIBRARY.map(s => s.name));
+const lineageSpells = Object.values(SPECIES_CHOICES).flatMap(ch => [
+  ...(ch.cantrips || []),
+  ...((ch.lineage && ch.lineage.options) || []).flatMap(o => [...(o.cantrips || []), ...Object.values(o.spells || {}), ...(o.freeSpells || []).map(f => f.name)])]);
+const noSpell = lineageSpells.filter(n => !spellNames.has(n));
+check("every species/lineage spell is in SPELL_LIBRARY", noSpell.length === 0, JSON.stringify(noSpell));
+check("every species has a choices entry", SPECIES_LIBRARY.every(s => SPECIES_CHOICES[s.name]));
+check("Dragonborn ancestry: 10 dragons", SPECIES_CHOICES.Dragonborn.lineage.options.length === 10 && SPECIES_CHOICES.Dragonborn.lineage.options.every(o => DAMAGE_TYPES.includes(o.damage)));
+check("Wood Elf: Speed 35, Druidcraft, Longstrider at 3", (o => o.speed === 35 && o.cantrips[0] === "Druidcraft" && o.spells[3] === "Longstrider")(SPECIES_CHOICES.Elf.lineage.options.find(o => o.name === "Wood Elf")));
+check("Faerie Fire and Hellish Rebuke added", spellNames.has("Faerie Fire") && spellNames.has("Hellish Rebuke"));
+const hr = SPELL_LIBRARY.find(s => s.name === "Hellish Rebuke");
+check("Hellish Rebuke: reaction, DEX half, 2d10 fire", hr.time === "reaction" && hr.saveAbility === "dex" && hr.saveHalf && hr.damage[0].expr === "2d10");
+check("Rogue level 1: Thieves' Cant + 1 language, 2 Expertise", CLASS_CORE.Rogue.level1.languages[0] === "Thieves' Cant" && CLASS_CORE.Rogue.extraLanguages[1] === 1 && CLASS_CORE.Rogue.expertise[1] === 2);
+check("9 alignments", ALIGNMENTS.length === 9);
+}
+
+// v8: the Initiative bonus field becomes an option modifier — same number, named source.
+{
+const c8 = blankCharacter("Init"); c8.abilities.dex = 14; c8.initExtra = 4;
+const before8 = mod(c8.abilities.dex) + 4;
+migrateCharacterV8(c8);
+check("v8: initExtra gone, option added", !("initExtra" in c8) && c8.options.length === 1 && c8.options[0].modifiers[0].target === "init");
+check("v8: Initiative unchanged (+6), breakdown names it", computeStat(c8, "init").total === before8 && statBreakdown(c8, "init").rows.some(r => /Initiative bonus/.test(r.label)), JSON.stringify(statBreakdown(c8, "init").rows));
+migrateCharacterV8(c8);
+check("v8: idempotent", c8.options.length === 1);
+const c0 = blankCharacter("Zero"); migrateCharacterV8(c0);
+check("v8: no field, no option", c0.options.length === 0);
+}
+
+// Character creation, phase 2: validateDraft + buildCharacter (pure).
+{
+const empty = validateDraft(emptyDraft());
+check("empty draft: problems in start/class/background/species", !empty.ok && ["start", "class", "background", "species"].every(s => empty.steps[s].length), JSON.stringify(empty.steps));
+
+// A Wood Elf Rogue 5 Assassin, built the way the book says (same choices as the user's real character).
+const elf = () => Object.assign(emptyDraft(), {
+  name: "Wood Elf Assassin", level: 5, cls: "Rogue", subclass: "Assassin",
+  skills: ["Acrobatics", "Athletics", "Deception", "Investigation"], expertise: ["Stealth", "Sleight of Hand"],
+  equipment: "A", background: "Criminal", bgEquipment: "A", bonus: { dex: 2, int: 1 },
+  species: "Elf", lineage: "Wood Elf", spellAbility: "wis", speciesSkills: ["Insight"],
+  languages: ["Common", "Elvish", "Dwarvish", "Halfling"],
+  method: "points", base: { str: 12, dex: 15, con: 13, int: 12, wis: 10, cha: 8 },
+  levels: [{ level: 4, feat: "Sharpshooter", abilities: { dex: 1 } }], masteries: ["Shortbow", "Dagger"], alignment: "Chaotic Good" });
+const v = validateDraft(elf());
+check("Wood Elf Assassin draft is valid", v.ok, JSON.stringify(v.problems));
+const ch = buildCharacter(elf());
+check("built: abilities 12/18/13/13/10/8", JSON.stringify(ABILITIES.map(a => ch.abilities[a])) === "[12,18,13,13,10,8]", JSON.stringify(ch.abilities));
+check("built: skills + Expertise", ch.skills.Stealth === 2 && ch.skills["Sleight of Hand"] === 2 && ["Acrobatics", "Athletics", "Deception", "Investigation", "Insight"].every(s => ch.skills[s] === 1) && Object.keys(ch.skills).length === 7, JSON.stringify(ch.skills));
+check("built: Wood Elf Speed 35, Leather worn, AC 15", ch.speed === 35 && wornArmor(ch).name === "Leather Armor" && computeAC(ch) === 15);
+check("built: HP 8+1 then 4 × (5+1) = 33", ch.maxHp === 33 && ch.state.hp === 33, ch.maxHp);
+check("built: Alert puts +PB into Initiative (+7)", computeStat(ch, "init").total === 7, computeStat(ch, "init").total);
+check("built: languages incl. Thieves' Cant", JSON.stringify(ch.languages) === JSON.stringify(["Common", "Elvish", "Dwarvish", "Halfling", "Thieves' Cant"]), JSON.stringify(ch.languages));
+const act = n => ch.actions.find(a => a.name === n);
+check("built: lineage spells — Druidcraft, Longstrider + Pass without Trace free 1/LR",
+  act("Druidcraft") && act("Longstrider").freeCast.uses === 1 && act("Pass without Trace").freeCast.reset === "long" && act("Longstrider").source.type === "species" && act("Longstrider").source.sub === "Wood Elf");
+check("built: Rogue weapons, all proficient", ["Shortsword", "Dagger", "Shortbow"].every(n => act(n) && act(n).proficient) && ch.actions.filter(a => a.name === "Dagger").length === 1);
+check("built: weapons linked to their rows (Dagger ×4 = one row, one attack)", ["Shortsword", "Dagger", "Shortbow"].every(n => itemOf(ch, act(n)) && itemOf(ch, act(n)).name === n && itemOf(ch, act(n)).equipped)
+  && itemOf(ch, act("Dagger")).qty === 4);
+check("built: Thieves' Tools proficient (class + background, qty 2)", (t => t && t.prof && t.qty === 2)(ch.equipment.find(e => e.name === "Thieves' Tools")));
+check("built: Dagger ×4 in the pack (class 2 + background 2)", ch.equipment.find(e => e.name === "Dagger").qty === 4);
+check("built: Assassin's Tools adds proficient Disguise + Poisoner's Kit", ["Disguise Kit", "Poisoner's Kit"].every(n => (e => e && e.prof && e.qty === 1)(ch.equipment.find(e => e.name === n))));
+check("built: coins 8 + 16 GP", ch.coins.gp === 24, ch.coins.gp);
+check("built: Alert via Criminal, Sharpshooter via Rogue 4", ch.options.some(o => o.name === "Alert (feat)" && o.source.via === "Criminal") && ch.options.some(o => o.name === "Sharpshooter (feat)" && o.source.via === "Rogue 4"));
+check("built: Rogue + Assassin features up to 5", ["Sneak Attack", "Steady Aim", "Assassinate"].every(n => ch.options.some(o => o.name === n || o.name.startsWith(n))) && act("Uncanny Dodge (5)"));
+check("built: origin recorded", ch.origin.lineage === "Wood Elf" && ch.origin.background === "Criminal" && ch.origin.alignment === "Chaotic Good");
+check("built: saves DEX/INT", saveMod(ch, "dex") === 7 && saveMod(ch, "int") === 4);
+
+const bad = (patch, step, re) => {
+  const d = Object.assign(elf(), patch), r = validateDraft(d);
+  return !r.ok && r.steps[step].some(p => re.test(p)) || (console.log("   got:", JSON.stringify(r.steps[step])), false);
+};
+check("rule: point buy over 27", bad({ base: { str: 15, dex: 15, con: 15, int: 12, wis: 10, cha: 8 } }, "abilities", /points spent/));
+check("rule: point buy above 15", bad({ base: { str: 16, dex: 15, con: 8, int: 8, wis: 8, cha: 8 } }, "abilities", /8 to 15/));
+check("rule: standard array used once", bad({ method: "standard", base: { str: 15, dex: 15, con: 13, int: 12, wis: 10, cha: 8 } }, "abilities", /Standard Array/));
+check("rule: bonus only on the background's abilities", bad({ bonus: { str: 2, dex: 1 } }, "abilities", /raises only/));
+check("rule: bonus is +2/+1 or +1/+1/+1", bad({ bonus: { dex: 2, int: 2 } }, "abilities", /\+2 and \+1/));
+check("rule: skill count", bad({ skills: ["Acrobatics"] }, "class", /Choose 4/));
+check("rule: skill off the class list", bad({ skills: ["Acrobatics", "Athletics", "Deception", "Arcana"] }, "class", /isn't on the Rogue/));
+check("rule: class skill already from the background", bad({ skills: ["Acrobatics", "Athletics", "Deception", "Stealth"] }, "class", /already comes from the Criminal/));
+check("rule: Expertise count at Rogue 6", bad({ level: 6 }, "class", /Choose 4 skills for Expertise/));
+check("rule: Expertise needs proficiency", bad({ expertise: ["Stealth", "Arcana"] }, "class", /Arcana isn't one of your skills/));
+check("rule: subclass at level 3+", bad({ subclass: "" }, "class", /subclass/));
+check("rule: Keen Senses from its list only", bad({ speciesSkills: ["Arcana"] }, "species", /Insight, Perception, Survival/));
+check("rule: lineage required", bad({ lineage: "" }, "species", /Elven Lineage/));
+check("rule: languages = Common + 2 + Rogue's 1", bad({ languages: ["Common", "Elvish"] }, "languages", /Choose 3 languages/));
+check("rule: origin languages are Standard", bad({ languages: ["Common", "Abyssal", "Infernal", "Elvish"] }, "languages", /Standard Languages/));
+check("rule: ASI or feat at level 4", bad({ levels: [] }, "levels", /Level 4/));
+check("rule: ASI is +2 or +1/+1", bad({ levels: [{ level: 4, feat: "Ability Score Improvement", abilities: { dex: 1 } }] }, "levels", /\+2 to one score/));
+check("rule: no feat at a level without one", bad({ levels: [{ level: 4, feat: "Sharpshooter", abilities: { dex: 1 } }, { level: 5, feat: "Tough" }] }, "levels", /Level 5 grants no feat/));
+check("rule: scores max 20", bad({ level: 8, levels: [{ level: 4, feat: "Ability Score Improvement", abilities: { dex: 2 } }, { level: 8, feat: "Ability Score Improvement", abilities: { dex: 2 } }] }, "levels", /Dexterity would be 21/));
+check("rule: rolled scores must be the rolls", bad({ method: "roll", rolls: [16, 14, 12, 11, 9, 7] }, "abilities", /rolled totals/));
+check("rule: rolled scores ok", validateDraft(Object.assign(elf(), { method: "roll", rolls: [12, 15, 13, 12, 10, 8] })).steps.abilities.length === 0);
+check("background gold: 50 GP, no gear, tool still proficient", (c => c.coins.gp === 58 && !c.equipment.some(e => e.name === "Crowbar"))(buildCharacter(Object.assign(elf(), { bgEquipment: "gold" }))));
+
+// Phase 4: higher starting levels — feats with prerequisites, ability choices, HP rolls, spells.
+check("feat data: 43 General + 12 Epic Boon carry req/asi", FEAT_LIBRARY.filter(f => f.req).length === 55 && FEAT_LIBRARY.filter(f => f.cat === "General").every(f => f.req.level === 4 && f.asi));
+check("Sharpshooter: DEX 13+, raises DEX; Boon of Spell Recall: Spellcasting", (f => f.req.abilities.join() === "dex" && f.asi.join() === "dex")(findFeat("Sharpshooter")) && findFeat("Boon of Spell Recall").req.other === "Spellcasting Feature");
+check("rule: feat ability prerequisite", bad({ base: { str: 12, dex: 11, con: 13, int: 14, wis: 10, cha: 8 }, method: "points", bonus: { int: 2, con: 1 } }, "levels", /needs Dexterity 13\+/));
+check("rule: feat raises only its scores", bad({ levels: [{ level: 4, feat: "Sharpshooter", abilities: { str: 1 } }] }, "levels", /can't raise Strength/));
+check("rule: feat needs its one +1", bad({ levels: [{ level: 4, feat: "Alert", abilities: { dex: 1 } }] }, "levels", /raises no ability score/));
+check("rule: armor-training prerequisite", bad({ levels: [{ level: 4, feat: "Heavy Armor Master", abilities: { str: 1 } }] }, "levels", /needs Heavy Armor Training/));
+check("rule: casting prerequisite", bad({ levels: [{ level: 4, feat: "War Caster", abilities: { int: 1 } }] }, "levels", /Spellcasting or Pact Magic/));
+check("rule: Epic Boon needs level 19", featProblems(elf(), findFeat("Boon of Fate"), 16, { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, []).some(p => /level 19/.test(p)));
+check("rule: no feat twice (ASI may repeat)", bad({ level: 8, expertise: ["Stealth", "Sleight of Hand", "Acrobatics", "Athletics"], levels: [{ level: 4, feat: "Sharpshooter", abilities: { dex: 1 } }, { level: 8, feat: "Sharpshooter", abilities: { dex: 1 } }] }, "levels", /already taken/)
+  && validateDraft(Object.assign(elf(), { level: 8, expertise: ["Stealth", "Sleight of Hand", "Acrobatics", "Athletics"], levels: [{ level: 4, feat: "Ability Score Improvement", abilities: { str: 1, con: 1 } }, { level: 8, feat: "Ability Score Improvement", abilities: { con: 2 } }] })).ok);
+check("rule: Resilient only on a save you lack", bad({ levels: [{ level: 4, feat: "Resilient", abilities: { dex: 1 } }] }, "levels", /can't raise Dexterity/));
+const resil = buildCharacter(Object.assign(elf(), { levels: [{ level: 4, feat: "Resilient", abilities: { con: 1 } }] }));
+check("built: Resilient (CON) adds the save", saveProfs(resil).join() === "dex,int,con" && resil.abilities.con === 14);
+check("rule: rolled HP within the die", bad({ hp: [9, 3, 4, 5] }, "levels", /Level 2: the Hit Point roll must be 1–8/));
+const rolledHp = buildCharacter(Object.assign(elf(), { hp: [1, 8, 4, 5] }));
+check("built: rolled HP 9 + (1+1)+(8+1)+(4+1)+(5+1) = 31", rolledHp.maxHp === 31, rolledHp.maxHp);
+check("rule: subclass text for a class without library subclasses", bad({ cls: "Ranger", subclass: "", level: 3 }, "class", /Ranger subclass/) && !validateDraft(Object.assign(elf(), { cls: "Ranger", subclass: "Hunter", level: 3 })).steps.class.some(p => /subclass/.test(p)));
+const caster = (cls, level, subclass) => draftMaxSpellLevel({ cls, level, subclass: subclass || "" });
+check("max spell level: Cleric 5 → 3, Paladin 5 → 2, Warlock 5 → 3, Rogue 5 → 0, Arcane Trickster 7 → 2",
+  caster("Cleric", 5) === 3 && caster("Paladin", 5) === 2 && caster("Warlock", 5) === 3 && caster("Rogue", 5) === 0 && caster("Rogue", 7, "Arcane Trickster") === 2);
+const clericHi = d => validateDraft(Object.assign(emptyDraft(), { name: "C", level: 3, cls: "Cleric", subclass: "Life Domain", spells: d })).steps.spells;
+check("rule: spell level capped by the class table", clericHi(["Animate Dead"]).some(p => /casts up to level 2/.test(p)) && clericHi(["Bless", "Aid"]).length === 0, JSON.stringify(clericHi(["Bless", "Aid"])));
+
+// Phase 5: spell tables (roadmap #6) and the audit.
+check("spell tables: 8 casting classes × 20 levels, never decreasing", Object.values(SPELL_COUNTS).every(t => t.prepared.length === 20 && (!t.cantrips || t.cantrips.length === 20)
+  && t.prepared.every((n, i) => !i || n >= t.prepared[i - 1]) && (!t.cantrips || t.cantrips.every((n, i) => !i || n >= t.cantrips[i - 1]))));
+check("spell tables agree with CLASS_CORE level 1", Object.entries(SPELL_COUNTS).every(([c, t]) => t.prepared[0] === CLASS_CORE[c].level1.prepared && (t.cantrips ? t.cantrips[0] : 0) === (CLASS_CORE[c].level1.cantrips || 0)));
+check("spellCounts: Wizard 16 prepares 21, spellbook 36; Thaumaturge +1 cantrip", (w => w.prepared === 21 && w.spellbook === 36)(spellCounts("Wizard", 16)) && spellCounts("Cleric", 1, { "Divine Order": "Thaumaturge" }).cantrips === 4);
+check("rule: too many prepared spells at level 3", (() => {
+  const d = Object.assign(emptyDraft(), { name: "C", level: 3, cls: "Paladin", subclass: "Oath of Devotion",
+    spells: SPELL_LIBRARY.filter(s => s.classes.includes("paladin") && s.level >= 1 && s.level <= 1).slice(0, 5).map(s => s.name) });
+  return validateDraft(d).steps.spells.some(p => /5 spells chosen — a level-3 Paladin prepares 4/.test(p));
+})());
+const elfAudit = auditCharacter(buildCharacter(elf()));
+check("audit: a built character has no warnings", !elfAudit.some(f => f.level === "warn"), JSON.stringify(elfAudit.filter(f => f.level === "warn")));
+const worse = buildCharacter(elf());
+worse.languages = ["Common"]; worse.skills.Stealth = 1; worse.equipment.find(e => e.name === "Thieves' Tools").prof = false; worse.maxHp = 99; worse.abilities.dex = 22;
+worse.actions = worse.actions.filter(a => !/^Uncanny Dodge/.test(a.name));
+const wf = auditCharacter(worse).filter(f => f.level === "warn").map(f => f.area + ": " + f.text).join(" | ");
+check("audit: catches languages, Expertise, tool PROF, HP, a score > 20, a missing feature",
+  /Languages: 1 languages/.test(wf) && /Expertise; your class levels give 2/.test(wf) && /Thieves' Tools isn't marked/.test(wf) && /99 is outside/.test(wf) && /Dexterity 22/.test(wf) && /Uncanny Dodge/.test(wf), wf);
+const cl = buildCharacter(Object.assign(emptyDraft(), { name: "C", level: 1, cls: "Cleric", skills: ["History", "Medicine"], choices: { "Divine Order": "Protector" },
+  background: "Soldier", bonus: { str: 2, dex: 1 }, species: "Dwarf", languages: ["Common", "Dwarvish", "Giant"], base: crSuggestedForTest("Cleric"),
+  spells: ["Guidance", "Bless", "Cure Wounds"] }));
+check("prepared summary: Cleric 1 — 2/4 prepared, 1/3 cantrips", (r => r.prepared === 2 && r.wantPrepared === 4 && r.cantrips === 1 && r.wantCantrips === 3)(preparedSummary(cl)[0]), JSON.stringify(preparedSummary(cl)));
+const ranger = Object.assign(blankCharacter("R"), { classes: [{ cls: "Ranger", subclass: "", level: 1 }] });
+applyClassFeatures(ranger, "Ranger", "", 1);
+check("prepared summary: Hunter's Mark from Favored Enemy doesn't count", preparedSummary(ranger)[0].prepared === 0 && ranger.actions.some(a => a.name === "Hunter's Mark"));
+function crSuggestedForTest(cls) { return Object.fromEntries(ABILITIES.map((ab, i) => [ab, STANDARD_ARRAY_BY_CLASS[cls][i]])); }
+
+// Phase 6: level-up dialog on the creation pieces (roadmap #39).
+{
+const lu = patch => Object.assign(emptyLevelUp(), patch || {});
+const r5 = buildCharacter(elf());                                     // Rogue 5 Assassin, Wood Elf
+const v6 = validateLevelUp(r5, "Rogue", lu());
+check("Rogue 6: two more Expertise, no feat", v6.ctx.expertise === 2 && !v6.ctx.asi && v6.problems.some(p => /Choose 2 skills for Expertise/.test(p.text)));
+check("Rogue 6 with Expertise picks is valid", validateLevelUp(r5, "Rogue", lu({ expertise: ["Acrobatics", "Deception"] })).ok);
+check("Expertise twice is refused", validateLevelUp(r5, "Rogue", lu({ expertise: ["Stealth", "Deception"] })).problems.some(p => /Stealth already has Expertise/.test(p.text)));
+check("HP: fixed 5 + CON 1 = 6", levelUpHp(r5, v6.ctx, lu()).gain === 6);
+const r7 = buildCharacter(Object.assign(elf(), { level: 7, expertise: ["Stealth", "Sleight of Hand", "Acrobatics", "Deception"] }));
+const v8 = f => validateLevelUp(r7, "Rogue", lu(f));
+check("Rogue 8: feat level", v8().ctx.asi && v8().problems.some(p => /choose an Ability Score Improvement/.test(p.text)));
+check("level-up feat: no repeat, training checked", v8({ feat: "Sharpshooter", abilities: { dex: 1 } }).problems.some(p => /already taken/.test(p.text))
+  && v8({ feat: "Heavy Armor Master", abilities: { str: 1 } }).problems.some(p => /Heavy Armor Training/.test(p.text)));
+check("level-up ASI: +2 DEX valid at 18, refused past 20", v8({ feat: "Ability Score Improvement", abilities: { dex: 2 } }).ok
+  && (() => { const c = JSON.parse(JSON.stringify(r7)); c.abilities.dex = 19; return validateLevelUp(c, "Rogue", lu({ feat: "Ability Score Improvement", abilities: { dex: 2 } })).problems.some(p => /would be 21/.test(p.text)); })());
+const conUp = v8({ feat: "Ability Score Improvement", abilities: { con: 1, dex: 1 } });
+check("HP: CON 13→14 raises the earlier 7 levels too: 5+2 + 7 = 14", levelUpHp(r7, conUp.ctx, lu({ feat: "Ability Score Improvement", abilities: { con: 1, dex: 1 } })).gain === 14);
+check("HP: Tough newly taken = +2 × 8", levelUpHp(r7, v8().ctx, lu({ feat: "Tough" })).parts.some(([l, x]) => /Tough \(new\)/.test(l) && x === 16));
+check("HP: rolled value must fit the die", validateLevelUp(r5, "Rogue", lu({ expertise: ["Acrobatics", "Deception"], hp: 9 })).problems.some(p => /1–8/.test(p.text)));
+check("DM rules: a bonus feat at Rogue 6 is refused normally, accepted with DM rules",
+  validateLevelUp(r5, "Rogue", lu({ expertise: ["Acrobatics", "Deception"], feat: "Lucky" })).problems.some(p => /grants no feat/.test(p.text))
+  && validateLevelUp(r5, "Rogue", lu({ expertise: ["Acrobatics", "Deception"], feat: "Lucky", dm: true })).ok);
+check("DM rules: Tough as a bonus feat counts its HP (+2 × 6)", (v => v.ok)(validateLevelUp(r5, "Rogue", lu({ expertise: ["Acrobatics", "Deception"], feat: "Tough", dm: true })))
+  && levelUpHp(r5, v6.ctx, lu({ feat: "Tough", dm: true })).gain === 6 + 12);
+// lineage spells on an old-style sheet: inferred from Druidcraft
+const r2 = buildCharacter(Object.assign(elf(), { level: 2, levels: [] }));
+delete r2.origin; r2.actions = r2.actions.filter(a => a.name !== "Longstrider");
+const v3 = validateLevelUp(r2, "Rogue", lu({ subclass: "Assassin" }));
+check("old sheet: Wood Elf inferred, Longstrider due at character level 3", v3.ctx.lin && v3.ctx.lin.name === "Wood Elf" && v3.ctx.lineageSpells.map(x => x.name).join() === "Longstrider");
+check("subclass required at 3", validateLevelUp(r2, "Rogue", lu()).problems.some(p => /choose a subclass/.test(p.text)) && v3.ok, JSON.stringify(v3.problems));
+const hi = JSON.parse(JSON.stringify(r2)); hi.actions = hi.actions.filter(a => a.name !== "Druidcraft");
+check("lineage unknown → asked once", validateLevelUp(hi, "Rogue", lu({ subclass: "Assassin" })).problems.some(p => /Which Elven Lineage/.test(p.text))
+  && validateLevelUp(hi, "Rogue", lu({ subclass: "Assassin", lineage: "High Elf" })).ctx.lineageSpells[0].name === "Detect Magic");
+// spells: Cleric 1 → 2 can prepare one more; level-2 spells only from Cleric 3
+const c1 = buildCharacter(Object.assign(emptyDraft(), { name: "C", level: 1, cls: "Cleric", skills: ["History", "Medicine"], choices: { "Divine Order": "Thaumaturge" },
+  background: "Soldier", bonus: { str: 2, dex: 1 }, species: "Dwarf", languages: ["Common", "Dwarvish", "Giant"], base: crSuggestedForTest("Cleric"),
+  spells: ["Guidance", "Sacred Flame", "Thaumaturgy", "Light", "Bless", "Cure Wounds", "Guiding Bolt", "Shield of Faith"] }));
+const vc = validateLevelUp(c1, "Cleric", lu());
+check("Cleric 2: one more prepared spell, no new cantrip (Thaumaturge counted)", vc.ctx.newPrepared === 1 && vc.ctx.newCantrips === 0 && vc.ctx.maxSpell === 1, JSON.stringify([vc.ctx.newPrepared, vc.ctx.newCantrips, vc.ctx.have]));
+check("Cleric 2: Aid (level 2) refused, two new spells refused", validateLevelUp(c1, "Cleric", lu({ spells: ["Aid"] })).problems.some(p => /casts up to level 1/.test(p.text))
+  && validateLevelUp(c1, "Cleric", lu({ spells: ["Command", "Sanctuary"] })).problems.some(p => /2 new spells — you can prepare 1 more/.test(p.text)));
+check("Hunter's Mark (Favored Enemy) is never a pick: level-up and creation",
+  validateLevelUp(r5, "Ranger", lu({ skills: ["Survival"], spells: ["Hunter's Mark"] })).problems.some(p => /comes with this level's features/.test(p.text))
+  && validateDraft(Object.assign(emptyDraft(), { name: "R", level: 1, cls: "Ranger", spells: ["Hunter's Mark"] })).steps.spells.some(p => /comes with a Ranger feature/.test(p)));
+check("Ranger multiclass: 2 new prepared spells for a sheet whose lineage spells were added by hand",
+  (() => { const c = JSON.parse(JSON.stringify(r5)); c.actions.forEach(a => { if (a.kind === "spell" && a.source && a.source.type === "species") { a.source = { type: "spell", name: a.name }; delete a.freeCast; } }); delete c.origin;
+    return validateLevelUp(c, "Ranger", lu()).ctx.newPrepared === 2; })());
+// multiclass into Rogue: one Rogue skill, Expertise at Rogue 1, Thieves' Cant + 1 language
+const vm = validateLevelUp(c1, "Rogue", lu());
+check("multiclass Rogue 1: skill, 2 Expertise, Thieves' Cant + 1 language", vm.ctx.mc && vm.ctx.expertise === 2 && vm.ctx.fixedLanguages.join() === "Thieves' Cant" && vm.ctx.languages === 1
+  && ["Multiclassing into Rogue", "Expertise", "language"].every(w => vm.problems.some(p => p.text.includes(w))));
+}
+
+// --- Weapon Mastery ---
+{
+  const mk = (cls, level, abil) => { const c = Object.assign(blankCharacter(cls), { classes: [{ cls, subclass: "", level }] }); Object.assign(c.abilities, abil || {}); return c; };
+  check("mastery counts: Barbarian 2/3/4 at 1/4/10, Fighter 6 at 16, Rogue 2, Wizard 0",
+    [1, 4, 10].map(l => masteryCount(mk("Barbarian", l))).join() === "2,3,4" && masteryCount(mk("Fighter", 16)) === 6 && masteryCount(mk("Rogue", 9)) === 2 && masteryCount(mk("Wizard", 5)) === 0);
+  const wm = mk("Rogue", 4); wm.actions.push(featFeature("Weapon Master"));
+  check("Weapon Master feat: +1", masteryCount(wm) === 3);
+  const names = c => masteryEligible(c).map(w => w.name);
+  check("who may master what: Barbarian melee only, Rogue finesse/light, Rogue+Ranger martial",
+    !names(mk("Barbarian", 1)).includes("Longbow") && names(mk("Barbarian", 1)).includes("Greataxe")
+    && names(mk("Rogue", 1)).includes("Rapier") && !names(mk("Rogue", 1)).includes("Longsword")
+    && names(Object.assign(mk("Rogue", 5), { classes: [{ cls: "Rogue", subclass: "", level: 5 }, { cls: "Ranger", subclass: "", level: 1 }] })).includes("Longsword"));
+  const r = buildCharacter(elf());
+  const sel0 = { opts: new Set(), slotLevel: null, optSlots: {}, useFree: false };
+  const notes = (c, a) => resolveSelection(c, a, sel0).notes.join(" | ");
+  const bow = r.actions.find(a => a.name === "Shortbow"), sword = r.actions.find(a => a.name === "Shortsword");
+  check("mastered Shortbow: Vex note (once, not the old procedure too); Shortsword not mastered: none",
+    /Mastery \(Vex\)/.test(notes(r, bow)) && notes(r, bow).split("Vex").length === 2 && !/Mastery/.test(notes(r, sword)));
+  const f = mk("Fighter", 5, { str: 16, dex: 10 }); f.masteries = ["Quarterstaff", "Greatsword"];
+  const qs = addWeaponItem(f, "Quarterstaff"), gs = addWeaponItem(f, "Greatsword");
+  check("Topple DC worked out (8 + STR 3 + PB 3 = 14); Graze damage (3 slashing)", /DC 14/.test(notes(f, qs)) && /3 slashing damage/.test(notes(f, gs)), notes(f, qs));
+  delete f.masteries;
+  check("not chosen yet: the property shows with a reminder", /if you chose Quarterstaff/.test(notes(f, qs)));
+  f.masteries = ["Quarterstaff"]; qs.modes = [{ name: "Shockwave", attack: "save", saveAbility: "con", damage: [{ expr: "2d6", type: "thunder" }] }];
+  check("no mastery in a save mode", !/Mastery/.test(notes(f, effectiveAction(f, qs, actionModes(f, qs).findIndex(m => m.name === "Shockwave")))));
+  check("creation: mastery count and eligibility", (v => v.steps.class.some(p => /Choose 2 weapon kinds/.test(p)))(validateDraft(Object.assign(elf(), { masteries: [] })))
+    && validateDraft(Object.assign(emptyDraft(), { name: "B", cls: "Barbarian", masteries: ["Longbow", "Greataxe"] })).steps.class.some(p => /aren't trained with Longbow \(Barbarians master melee weapons\)/.test(p)));
+  check("built: masteries on the sheet", r.masteries.join() === "Shortbow,Dagger");
+  const f3 = mk("Fighter", 3); f3.masteries = ["Longsword", "Shortbow", "Greatsword"];
+  check("level-up Fighter 4: one more mastery", validateLevelUp(f3, "Fighter", Object.assign(emptyLevelUp(), { feat: "Ability Score Improvement", abilities: { str: 2 } })).ctx.masteryNeed === 1);
+  check("audit: masteries not chosen → warning", auditCharacter(mk("Rogue", 3)).some(x => x.area === "Weapon Mastery" && x.level === "warn"));
+}
+
+// Every class at level 1: standard array by class, option A, a Dwarf Soldier.
+const results = [];
+for (const cls of Object.keys(CLASS_CORE)) {
+  const core = CLASS_CORE[cls], bg = BACKGROUND_LIBRARY.find(b => b.name === "Soldier");
+  const from = core.skills.from === "any" ? Object.keys(SKILLS) : core.skills.from;
+  const arr = STANDARD_ARRAY_BY_CLASS[cls];
+  const d = Object.assign(emptyDraft(), { name: cls + " test", level: 1, cls, equipment: "A",
+    skills: from.filter(s => !bg.skills.includes(s)).slice(0, core.skills.choose),
+    tools: core.tools.choose ? ["Lute", "Flute", "Drum"].slice(0, core.tools.choose) : [],
+    choices: Object.fromEntries((core.level1.choices || []).map(c => [c.name, c.options ? c.options[0].name : c.feat ? "Defense" : "Pact of the Tome"])),
+    background: "Soldier", bonus: { str: 2, dex: 1 }, species: "Dwarf",
+    languages: ["Common", "Dwarvish", "Giant"].concat(countUpTo(core.extraLanguages, 1) ? ["Orc"] : []),
+    method: "standard", base: Object.fromEntries(ABILITIES.map((a, i) => [a, arr[i]])) });
+  d.expertise = d.skills.slice(0, countUpTo(core.expertise, 1));
+  d.masteries = draftMasteryEligible(d).slice(0, draftMasteryCount(d)).map(w => w.name);
+  const r = validateDraft(d);
+  if (!r.ok) { results.push(cls + ": " + r.problems.join("; ")); continue; }
+  const c = buildCharacter(d);
+  const die = +CLASS_INFO[cls].hitDie.slice(1);
+  if (c.maxHp !== die + mod(c.abilities.con) + 1) results.push(`${cls}: HP ${c.maxHp}`);
+  results.push(`${cls}=${computeAC(c)}`);
+}
+const acs = Object.fromEntries(results.filter(r => /=/.test(r)).map(r => r.split("=")).map(([k, v]) => [k, +v]));
+check("all 12 classes build at level 1", Object.keys(acs).length === 12, results.filter(r => !/=/.test(r)).join(" | "));
+check("level-1 AC: Fighter 16, Cleric 14, Barbarian 14, Monk 15, Wizard 11, Paladin 18",
+  acs.Fighter === 16 && acs.Cleric === 14 && acs.Barbarian === 14 && acs.Monk === 15 && acs.Wizard === 11 && acs.Paladin === 18, JSON.stringify(acs));
 }
 
 console.log(fails ? `\n${fails} FAILURES` : "\nALL TESTS PASSED");

@@ -1,0 +1,394 @@
+[
+  {
+    "name": "Aasimar",
+    "page": 186,
+    "size": "Medium or Small",
+    "speed": 30,
+    "traits": [
+      {
+        "name": "Celestial Resistance",
+        "as": "feature",
+        "time": "none",
+        "description": "Resistance to Necrotic and Radiant damage.",
+        "procedure": "Halve all Necrotic and Radiant damage you take."
+      },
+      {
+        "name": "Darkvision (60 ft)",
+        "as": "feature",
+        "time": "none",
+        "description": "You see in Dim Light as Bright Light, and in Darkness as Dim Light, out to 60 ft.",
+        "procedure": "Darkness is greyscale for you — you can't discern colour in it."
+      },
+      {
+        "name": "Healing Hands",
+        "as": "feature",
+        "time": "action",
+        "description": "Magic action: touch a creature and heal PB d4s. Once per Long Rest.",
+        "procedure": "Touch a creature and roll {PB}d4 — it regains that many Hit Points. Once per Long Rest.",
+        "damage": [
+          {
+            "expr": "PBd4",
+            "type": "healing"
+          }
+        ]
+      },
+      {
+        "name": "Light Bearer",
+        "as": "feature",
+        "time": "none",
+        "description": "You know the Light cantrip; Charisma is your spellcasting ability for it.",
+        "procedure": "Add Light as its own action if you want it on the sheet."
+      },
+      {
+        "name": "Celestial Revelation (level 3)",
+        "as": "option",
+        "description": "Bonus Action transformation for 1 minute: Heavenly Wings, Inner Radiance, or Necrotic Shroud. Once per turn it adds PB damage to one target.",
+        "applies": {
+          "mode": "all",
+          "tags": [],
+          "actionIds": []
+        },
+        "requires": "any",
+        "defaultOn": false,
+        "effects": {
+          "dice": [
+            {
+              "expr": "PB",
+              "type": ""
+            }
+          ],
+          "oncePerTurn": true,
+          "note": "Only while transformed (Bonus Action, 1 minute, once per Long Rest). Damage type is Radiant (Heavenly Wings / Inner Radiance) or Necrotic (Necrotic Shroud). Necrotic Shroud also forces a CHA save DC {DC-CHA} against Frightened; Inner Radiance deals {PB} Radiant to creatures within 10 ft at the end of each of your turns."
+        }
+      }
+    ]
+  },
+  {
+    "name": "Dragonborn",
+    "page": 187,
+    "size": "Medium",
+    "speed": 30,
+    "traits": [
+      {
+        "name": "Draconic Ancestry",
+        "as": "feature",
+        "time": "none",
+        "description": "Choose a dragon: Black/Copper (Acid), Blue/Bronze (Lightning), Brass/Gold/Red (Fire), Green (Poison), Silver/White (Cold). It sets your Breath Weapon and Resistance.",
+        "procedure": "Set the damage type on your Breath Weapon action to match."
+      },
+      {
+        "name": "Breath Weapon",
+        "as": "action",
+        "time": "action",
+        "attack": "save",
+        "saveAbility": "dex",
+        "saveHalf": true,
+        "dcAbility": "con",
+        "damage": [
+          {
+            "expr": "1d10",
+            "type": "fire"
+          }
+        ],
+        "damageScale": "cantrip",
+        "description": "Replace one attack of the Attack action with a 15-ft Cone or 30-ft Line (5 ft wide). DEX save for half. Scales at levels 5/11/17. PB uses per Long Rest.",
+        "procedure": "Replaces one attack of your Attack action. Choose a 15-ft Cone or a 30-ft Line 5 ft wide. Change the damage type to your Draconic Ancestry's. You get {PB} uses per Long Rest."
+      },
+      {
+        "name": "Damage Resistance",
+        "as": "feature",
+        "time": "none",
+        "description": "Resistance to the damage type of your Draconic Ancestry.",
+        "procedure": "Halve that damage type."
+      },
+      {
+        "name": "Darkvision (60 ft)",
+        "as": "feature",
+        "time": "none",
+        "description": "Darkvision out to 60 ft.",
+        "procedure": "Dim Light counts as Bright Light, Darkness as Dim Light."
+      },
+      {
+        "name": "Draconic Flight (level 5)",
+        "as": "feature",
+        "time": "bonus",
+        "description": "Bonus Action: spectral wings, Fly Speed equal to your Speed for 10 minutes. Once per Long Rest.",
+        "procedure": "Ends early if you retract the wings or become Incapacitated."
+      }
+    ]
+  },
+  {
+    "name": "Dwarf",
+    "page": 188,
+    "size": "Medium",
+    "speed": 30,
+    "traits": [
+      {
+        "name": "Darkvision (120 ft)",
+        "as": "feature",
+        "time": "none",
+        "description": "Darkvision out to 120 ft.",
+        "procedure": "Dim Light counts as Bright Light, Darkness as Dim Light."
+      },
+      {
+        "name": "Dwarven Resilience",
+        "as": "feature",
+        "time": "none",
+        "description": "Resistance to Poison damage and Advantage on saves against the Poisoned condition.",
+        "procedure": "Halve Poison damage; roll saves to avoid or end Poisoned with Advantage."
+      },
+      {
+        "name": "Dwarven Toughness",
+        "as": "feature",
+        "time": "none",
+        "description": "Hit Point maximum +1, and +1 again at every level.",
+        "procedure": "Add your character level to Max HP in Edit → Character (at level {L}: +{L})."
+      },
+      {
+        "name": "Stonecunning",
+        "as": "feature",
+        "time": "bonus",
+        "description": "Bonus Action: Tremorsense 60 ft for 10 minutes while on or touching stone. PB uses per Long Rest.",
+        "procedure": "{PB} uses per Long Rest. The stone may be natural or worked."
+      }
+    ]
+  },
+  {
+    "name": "Elf",
+    "page": 189,
+    "size": "Medium",
+    "speed": 30,
+    "traits": [
+      {
+        "name": "Darkvision (60 ft)",
+        "as": "feature",
+        "time": "none",
+        "description": "Darkvision out to 60 ft (120 ft if your lineage is Drow).",
+        "procedure": "Dim Light counts as Bright Light, Darkness as Dim Light."
+      },
+      {
+        "name": "Elven Lineage",
+        "as": "feature",
+        "time": "none",
+        "description": "Drow: Darkvision 120 ft + Dancing Lights; 3 Faerie Fire, 5 Darkness. High Elf: Prestidigitation (swappable on a Long Rest); 3 Detect Magic, 5 Misty Step. Wood Elf: Speed 35 + Druidcraft; 3 Longstrider, 5 Pass without Trace.",
+        "procedure": "Each lineage spell is free once per Long Rest, or cast it with a slot. INT, WIS, or CHA is the spellcasting ability (your choice)."
+      },
+      {
+        "name": "Fey Ancestry",
+        "as": "feature",
+        "time": "none",
+        "description": "Advantage on saves to avoid or end the Charmed condition.",
+        "procedure": "Roll those saves with Advantage."
+      },
+      {
+        "name": "Keen Senses",
+        "as": "feature",
+        "time": "none",
+        "description": "Proficiency in Insight, Perception, or Survival.",
+        "procedure": "Tick the chosen skill in the sheet's skill list."
+      },
+      {
+        "name": "Trance",
+        "as": "feature",
+        "time": "none",
+        "description": "You don't sleep and can't be magically put to sleep; a Long Rest takes you 4 hours.",
+        "procedure": "You stay conscious during the trance."
+      }
+    ]
+  },
+  {
+    "name": "Gnome",
+    "page": 191,
+    "size": "Small",
+    "speed": 30,
+    "traits": [
+      {
+        "name": "Darkvision (60 ft)",
+        "as": "feature",
+        "time": "none",
+        "description": "Darkvision out to 60 ft.",
+        "procedure": "Dim Light counts as Bright Light, Darkness as Dim Light."
+      },
+      {
+        "name": "Gnomish Cunning",
+        "as": "feature",
+        "time": "none",
+        "description": "Advantage on Intelligence, Wisdom, and Charisma saving throws.",
+        "procedure": "Roll all INT/WIS/CHA saves with Advantage."
+      },
+      {
+        "name": "Gnomish Lineage",
+        "as": "feature",
+        "time": "none",
+        "description": "Forest Gnome: Minor Illusion, plus Speak with Animals free PB times per Long Rest. Rock Gnome: Mending and Prestidigitation, plus clockwork devices.",
+        "procedure": "INT, WIS, or CHA is the spellcasting ability (your choice). Rock Gnome: 10 minutes of Prestidigitation makes a Tiny device (AC 5, 1 HP) with one Prestidigitation effect; up to three at a time, each lasting 8 hours."
+      }
+    ]
+  },
+  {
+    "name": "Goliath",
+    "page": 192,
+    "size": "Medium",
+    "speed": 35,
+    "traits": [
+      {
+        "name": "Giant Ancestry",
+        "as": "option",
+        "description": "Choose one giant boon, usable PB times per Long Rest. Fire's Burn: +1d10 Fire on a hit. Frost's Chill: +1d6 Cold and −10 ft Speed. Hill's Tumble: knock a Large or smaller target Prone. Cloud's Jaunt, Stone's Endurance and Storm's Thunder are listed in the note.",
+        "applies": {
+          "mode": "all",
+          "tags": [],
+          "actionIds": []
+        },
+        "requires": "attack",
+        "defaultOn": false,
+        "effects": {
+          "dice": [
+            {
+              "expr": "1d10",
+              "type": "fire"
+            }
+          ],
+          "note": "Fire's Burn as set up here (+1d10 Fire). Swap the dice for your own ancestry: Frost's Chill = 1d6 Cold and −10 ft Speed until your next turn; Hill's Tumble = the target falls Prone (Large or smaller), no extra dice. Non-attack boons: Cloud's Jaunt (Bonus Action, teleport 30 ft), Stone's Endurance (Reaction, reduce damage by 1d12 + {CON}), Storm's Thunder (Reaction, 1d8 Thunder to a creature within 60 ft that damaged you). {PB} uses per Long Rest."
+        }
+      },
+      {
+        "name": "Large Form (level 5)",
+        "as": "feature",
+        "time": "bonus",
+        "description": "Bonus Action: become Large for 10 minutes — Advantage on Strength checks and Speed +10 ft. Once per Long Rest.",
+        "procedure": "You need a big enough space. Ends early when you choose (no action)."
+      },
+      {
+        "name": "Powerful Build",
+        "as": "feature",
+        "time": "none",
+        "description": "Advantage on saves to end the Grappled condition; you count as one size larger for carrying capacity.",
+        "procedure": "Also applies to pushing, dragging and lifting."
+      }
+    ]
+  },
+  {
+    "name": "Halfling",
+    "page": 193,
+    "size": "Small",
+    "speed": 30,
+    "traits": [
+      {
+        "name": "Brave",
+        "as": "feature",
+        "time": "none",
+        "description": "Advantage on saves to avoid or end the Frightened condition.",
+        "procedure": "Roll those saves with Advantage."
+      },
+      {
+        "name": "Halfling Nimbleness",
+        "as": "feature",
+        "time": "none",
+        "description": "Move through the space of any creature one size larger than you.",
+        "procedure": "You can't end your movement in their space."
+      },
+      {
+        "name": "Luck",
+        "as": "feature",
+        "time": "none",
+        "description": "When you roll a 1 on a d20 test, reroll the die and use the new roll.",
+        "procedure": "Applies to attack rolls, ability checks and saving throws alike."
+      },
+      {
+        "name": "Naturally Stealthy",
+        "as": "feature",
+        "time": "none",
+        "description": "You can Hide while obscured only by a creature at least one size larger than you.",
+        "procedure": "Normally you'd need proper cover or heavy obscurement."
+      }
+    ]
+  },
+  {
+    "name": "Human",
+    "page": 194,
+    "size": "Medium or Small",
+    "speed": 30,
+    "traits": [
+      {
+        "name": "Resourceful",
+        "as": "feature",
+        "time": "none",
+        "description": "You gain Heroic Inspiration whenever you finish a Long Rest.",
+        "procedure": "Heroic Inspiration lets you reroll any d20 once."
+      },
+      {
+        "name": "Skillful",
+        "as": "feature",
+        "time": "none",
+        "description": "Proficiency in one skill of your choice.",
+        "procedure": "Tick it in the sheet's skill list."
+      },
+      {
+        "name": "Versatile",
+        "as": "feature",
+        "time": "none",
+        "description": "You gain an Origin feat of your choice (Skilled is recommended).",
+        "procedure": "Add it with the feat quick-pick in Edit → Options."
+      }
+    ]
+  },
+  {
+    "name": "Orc",
+    "page": 195,
+    "size": "Medium",
+    "speed": 30,
+    "traits": [
+      {
+        "name": "Adrenaline Rush",
+        "as": "feature",
+        "time": "bonus",
+        "description": "Dash as a Bonus Action and gain PB Temporary Hit Points. PB uses per Short or Long Rest.",
+        "procedure": "Bonus Action Dash, and gain {PB} Temporary HP. {PB} uses, back on a Short or Long Rest."
+      },
+      {
+        "name": "Darkvision (120 ft)",
+        "as": "feature",
+        "time": "none",
+        "description": "Darkvision out to 120 ft.",
+        "procedure": "Dim Light counts as Bright Light, Darkness as Dim Light."
+      },
+      {
+        "name": "Relentless Endurance",
+        "as": "feature",
+        "time": "none",
+        "description": "When reduced to 0 Hit Points without being killed outright, drop to 1 instead. Once per Long Rest.",
+        "procedure": "Set your HP back to 1 on the sheet instead of 0."
+      }
+    ]
+  },
+  {
+    "name": "Tiefling",
+    "page": 196,
+    "size": "Medium or Small",
+    "speed": 30,
+    "traits": [
+      {
+        "name": "Darkvision (60 ft)",
+        "as": "feature",
+        "time": "none",
+        "description": "Darkvision out to 60 ft.",
+        "procedure": "Dim Light counts as Bright Light, Darkness as Dim Light."
+      },
+      {
+        "name": "Fiendish Legacy",
+        "as": "feature",
+        "time": "none",
+        "description": "Abyssal: Poison Resistance + Poison Spray; 3 Ray of Sickness, 5 Hold Person. Chthonic: Necrotic Resistance + Chill Touch; 3 False Life, 5 Ray of Enfeeblement. Infernal: Fire Resistance + Fire Bolt; 3 Hellish Rebuke, 5 Darkness.",
+        "procedure": "Each legacy spell is free once per Long Rest, or cast it with a slot. INT, WIS, or CHA is the spellcasting ability (your choice)."
+      },
+      {
+        "name": "Otherworldly Presence",
+        "as": "feature",
+        "time": "none",
+        "description": "You know the Thaumaturgy cantrip, cast with your Fiendish Legacy ability.",
+        "procedure": "Add Thaumaturgy as its own action if you want it on the sheet."
+      }
+    ]
+  }
+]

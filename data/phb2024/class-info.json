@@ -1,0 +1,152 @@
+{
+  "Barbarian": {
+    "hitDie": "d12",
+    "saves": [
+      "str",
+      "con"
+    ],
+    "primary": [
+      "str"
+    ],
+    "spellAbility": null,
+    "multiProfs": "Martial weapons; Shields"
+  },
+  "Bard": {
+    "hitDie": "d8",
+    "saves": [
+      "dex",
+      "cha"
+    ],
+    "primary": [
+      "cha"
+    ],
+    "spellAbility": "cha",
+    "multiProfs": "one skill of your choice; one Musical Instrument; Light armor"
+  },
+  "Cleric": {
+    "hitDie": "d8",
+    "saves": [
+      "wis",
+      "cha"
+    ],
+    "primary": [
+      "wis"
+    ],
+    "spellAbility": "wis",
+    "multiProfs": "Light and Medium armor; Shields"
+  },
+  "Druid": {
+    "hitDie": "d8",
+    "saves": [
+      "int",
+      "wis"
+    ],
+    "primary": [
+      "wis"
+    ],
+    "spellAbility": "wis",
+    "multiProfs": "Light armor; Shields"
+  },
+  "Fighter": {
+    "hitDie": "d10",
+    "saves": [
+      "str",
+      "con"
+    ],
+    "primary": [
+      [
+        "str",
+        "dex"
+      ]
+    ],
+    "spellAbility": null,
+    "multiProfs": "Martial weapons; Light and Medium armor; Shields"
+  },
+  "Monk": {
+    "hitDie": "d8",
+    "saves": [
+      "str",
+      "dex"
+    ],
+    "primary": [
+      "dex",
+      "wis"
+    ],
+    "spellAbility": null,
+    "multiProfs": "Hit Point Die only"
+  },
+  "Paladin": {
+    "hitDie": "d10",
+    "saves": [
+      "wis",
+      "cha"
+    ],
+    "primary": [
+      "str",
+      "cha"
+    ],
+    "spellAbility": "cha",
+    "multiProfs": "Martial weapons; Light and Medium armor; Shields"
+  },
+  "Ranger": {
+    "hitDie": "d10",
+    "saves": [
+      "str",
+      "dex"
+    ],
+    "primary": [
+      "dex",
+      "wis"
+    ],
+    "spellAbility": "wis",
+    "multiProfs": "Martial weapons; one skill from Animal Handling, Athletics, Insight, Investigation, Nature, Perception, Stealth or Survival; Light and Medium armor; Shields"
+  },
+  "Rogue": {
+    "hitDie": "d8",
+    "saves": [
+      "dex",
+      "int"
+    ],
+    "primary": [
+      "dex"
+    ],
+    "spellAbility": null,
+    "multiProfs": "one skill from the Rogue list (Acrobatics, Athletics, Deception, Insight, Intimidation, Investigation, Perception, Persuasion, Sleight of Hand, Stealth); Thieves' Tools; Light armor"
+  },
+  "Sorcerer": {
+    "hitDie": "d6",
+    "saves": [
+      "con",
+      "cha"
+    ],
+    "primary": [
+      "cha"
+    ],
+    "spellAbility": "cha",
+    "multiProfs": "Hit Point Die only"
+  },
+  "Warlock": {
+    "hitDie": "d8",
+    "saves": [
+      "wis",
+      "cha"
+    ],
+    "primary": [
+      "cha"
+    ],
+    "spellAbility": "cha",
+    "multiProfs": "Light armor"
+  },
+  "Wizard": {
+    "hitDie": "d6",
+    "saves": [
+      "int",
+      "wis"
+    ],
+    "primary": [
+      "int"
+    ],
+    "spellAbility": "int",
+    "multiProfs": "Hit Point Die only"
+  }
+}

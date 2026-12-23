@@ -1,0 +1,882 @@
+{
+  "Barbarian": {
+    "page": 51,
+    "skills": {
+      "choose": 2,
+      "from": [
+        "Animal Handling",
+        "Athletics",
+        "Intimidation",
+        "Nature",
+        "Perception",
+        "Survival"
+      ]
+    },
+    "weapons": {
+      "simple": true,
+      "martial": true
+    },
+    "armor": [
+      "light",
+      "medium",
+      "shield"
+    ],
+    "tools": [],
+    "equipment": [
+      {
+        "id": "A",
+        "items": [
+          [
+            "Greataxe",
+            1
+          ],
+          [
+            "Handaxe",
+            4
+          ],
+          [
+            "Explorer's Pack",
+            1
+          ]
+        ],
+        "gp": 15
+      },
+      {
+        "id": "B",
+        "items": [],
+        "gp": 75
+      }
+    ],
+    "mastery": {
+      "1": 2,
+      "4": 1,
+      "10": 1
+    },
+    "masteryMelee": true,
+    "level1": {}
+  },
+  "Bard": {
+    "page": 59,
+    "expertise": {
+      "2": 2,
+      "9": 2
+    },
+    "skills": {
+      "choose": 3,
+      "from": "any"
+    },
+    "weapons": {
+      "simple": true
+    },
+    "armor": [
+      "light"
+    ],
+    "tools": {
+      "choose": 3,
+      "kind": "Musical Instrument"
+    },
+    "equipment": [
+      {
+        "id": "A",
+        "items": [
+          [
+            "Leather Armor",
+            1
+          ],
+          [
+            "Dagger",
+            2
+          ],
+          [
+            "Musical Instrument",
+            1,
+            "choice"
+          ],
+          [
+            "Entertainer's Pack",
+            1
+          ]
+        ],
+        "gp": 19
+      },
+      {
+        "id": "B",
+        "items": [],
+        "gp": 90
+      }
+    ],
+    "level1": {
+      "cantrips": 2,
+      "prepared": 4
+    }
+  },
+  "Cleric": {
+    "page": 69,
+    "skills": {
+      "choose": 2,
+      "from": [
+        "History",
+        "Insight",
+        "Medicine",
+        "Persuasion",
+        "Religion"
+      ]
+    },
+    "weapons": {
+      "simple": true
+    },
+    "armor": [
+      "light",
+      "medium",
+      "shield"
+    ],
+    "tools": [],
+    "equipment": [
+      {
+        "id": "A",
+        "items": [
+          [
+            "Chain Shirt",
+            1
+          ],
+          [
+            "Shield",
+            1
+          ],
+          [
+            "Mace",
+            1
+          ],
+          [
+            "Holy Symbol",
+            1
+          ],
+          [
+            "Priest's Pack",
+            1
+          ]
+        ],
+        "gp": 7
+      },
+      {
+        "id": "B",
+        "items": [],
+        "gp": 110
+      }
+    ],
+    "level1": {
+      "cantrips": 3,
+      "prepared": 4,
+      "choices": [
+        {
+          "name": "Divine Order",
+          "page": 70,
+          "options": [
+            {
+              "name": "Protector",
+              "text": "Proficiency with Martial weapons and training with Heavy armor."
+            },
+            {
+              "name": "Thaumaturge",
+              "text": "One extra Cleric cantrip; INT (Arcana or Religion) checks + WIS modifier (min +1)."
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "Druid": {
+    "page": 79,
+    "skills": {
+      "choose": 2,
+      "from": [
+        "Arcana",
+        "Animal Handling",
+        "Insight",
+        "Medicine",
+        "Nature",
+        "Perception",
+        "Religion",
+        "Survival"
+      ]
+    },
+    "weapons": {
+      "simple": true
+    },
+    "armor": [
+      "light",
+      "shield"
+    ],
+    "tools": [
+      "Herbalism Kit"
+    ],
+    "equipment": [
+      {
+        "id": "A",
+        "items": [
+          [
+            "Leather Armor",
+            1
+          ],
+          [
+            "Shield",
+            1
+          ],
+          [
+            "Sickle",
+            1
+          ],
+          [
+            "Druidic Focus (Quarterstaff)",
+            1
+          ],
+          [
+            "Explorer's Pack",
+            1
+          ],
+          [
+            "Herbalism Kit",
+            1
+          ]
+        ],
+        "gp": 9
+      },
+      {
+        "id": "B",
+        "items": [],
+        "gp": 50
+      }
+    ],
+    "level1": {
+      "cantrips": 2,
+      "prepared": 4,
+      "languages": [
+        "Druidic"
+      ],
+      "choices": [
+        {
+          "name": "Primal Order",
+          "page": 80,
+          "options": [
+            {
+              "name": "Magician",
+              "text": "One extra Druid cantrip; INT (Arcana or Nature) checks + WIS modifier (min +1)."
+            },
+            {
+              "name": "Warden",
+              "text": "Proficiency with Martial weapons and training with Medium armor."
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "Fighter": {
+    "page": 91,
+    "asi": [
+      4,
+      6,
+      8,
+      12,
+      14,
+      16
+    ],
+    "skills": {
+      "choose": 2,
+      "from": [
+        "Acrobatics",
+        "Animal Handling",
+        "Athletics",
+        "History",
+        "Insight",
+        "Intimidation",
+        "Persuasion",
+        "Perception",
+        "Survival"
+      ]
+    },
+    "weapons": {
+      "simple": true,
+      "martial": true
+    },
+    "armor": [
+      "light",
+      "medium",
+      "heavy",
+      "shield"
+    ],
+    "tools": [],
+    "equipment": [
+      {
+        "id": "A",
+        "items": [
+          [
+            "Chain Mail",
+            1
+          ],
+          [
+            "Greatsword",
+            1
+          ],
+          [
+            "Flail",
+            1
+          ],
+          [
+            "Javelin",
+            8
+          ],
+          [
+            "Dungeoneer's Pack",
+            1
+          ]
+        ],
+        "gp": 4
+      },
+      {
+        "id": "B",
+        "items": [
+          [
+            "Studded Leather Armor",
+            1
+          ],
+          [
+            "Scimitar",
+            1
+          ],
+          [
+            "Shortsword",
+            1
+          ],
+          [
+            "Longbow",
+            1
+          ],
+          [
+            "Arrows",
+            20
+          ],
+          [
+            "Quiver",
+            1
+          ],
+          [
+            "Dungeoneer's Pack",
+            1
+          ]
+        ],
+        "gp": 11
+      },
+      {
+        "id": "C",
+        "items": [],
+        "gp": 155
+      }
+    ],
+    "mastery": {
+      "1": 3,
+      "4": 1,
+      "10": 1,
+      "16": 1
+    },
+    "level1": {
+      "choices": [
+        {
+          "name": "Fighting Style",
+          "page": 91,
+          "feat": "Fighting Style",
+          "text": "A Fighting Style feat of your choice (Defense is recommended)."
+        }
+      ]
+    }
+  },
+  "Monk": {
+    "page": 101,
+    "skills": {
+      "choose": 2,
+      "from": [
+        "Acrobatics",
+        "Athletics",
+        "History",
+        "Insight",
+        "Religion",
+        "Stealth"
+      ]
+    },
+    "weapons": {
+      "simple": true,
+      "martial": [
+        "light"
+      ]
+    },
+    "armor": [],
+    "tools": {
+      "choose": 1,
+      "kind": "Artisan's Tools or Musical Instrument"
+    },
+    "equipment": [
+      {
+        "id": "A",
+        "items": [
+          [
+            "Spear",
+            1
+          ],
+          [
+            "Dagger",
+            5
+          ],
+          [
+            "Artisan's Tools or Musical Instrument",
+            1,
+            "tool"
+          ],
+          [
+            "Explorer's Pack",
+            1
+          ]
+        ],
+        "gp": 11
+      },
+      {
+        "id": "B",
+        "items": [],
+        "gp": 50
+      }
+    ],
+    "level1": {}
+  },
+  "Paladin": {
+    "page": 109,
+    "skills": {
+      "choose": 2,
+      "from": [
+        "Athletics",
+        "Insight",
+        "Intimidation",
+        "Medicine",
+        "Persuasion",
+        "Religion"
+      ]
+    },
+    "weapons": {
+      "simple": true,
+      "martial": true
+    },
+    "armor": [
+      "light",
+      "medium",
+      "heavy",
+      "shield"
+    ],
+    "tools": [],
+    "equipment": [
+      {
+        "id": "A",
+        "items": [
+          [
+            "Chain Mail",
+            1
+          ],
+          [
+            "Shield",
+            1
+          ],
+          [
+            "Longsword",
+            1
+          ],
+          [
+            "Javelin",
+            6
+          ],
+          [
+            "Holy Symbol",
+            1
+          ],
+          [
+            "Priest's Pack",
+            1
+          ]
+        ],
+        "gp": 9
+      },
+      {
+        "id": "B",
+        "items": [],
+        "gp": 150
+      }
+    ],
+    "mastery": {
+      "1": 2
+    },
+    "level1": {
+      "prepared": 2
+    }
+  },
+  "Ranger": {
+    "page": 119,
+    "expertise": {
+      "2": 1,
+      "9": 2
+    },
+    "extraLanguages": {
+      "2": 2
+    },
+    "skills": {
+      "choose": 3,
+      "from": [
+        "Animal Handling",
+        "Athletics",
+        "Insight",
+        "Investigation",
+        "Nature",
+        "Perception",
+        "Stealth",
+        "Survival"
+      ]
+    },
+    "weapons": {
+      "simple": true,
+      "martial": true
+    },
+    "armor": [
+      "light",
+      "medium",
+      "shield"
+    ],
+    "tools": [],
+    "equipment": [
+      {
+        "id": "A",
+        "items": [
+          [
+            "Studded Leather Armor",
+            1
+          ],
+          [
+            "Scimitar",
+            1
+          ],
+          [
+            "Shortsword",
+            1
+          ],
+          [
+            "Longbow",
+            1
+          ],
+          [
+            "Arrows",
+            20
+          ],
+          [
+            "Quiver",
+            1
+          ],
+          [
+            "Druidic Focus (sprig of mistletoe)",
+            1
+          ],
+          [
+            "Explorer's Pack",
+            1
+          ]
+        ],
+        "gp": 7
+      },
+      {
+        "id": "B",
+        "items": [],
+        "gp": 150
+      }
+    ],
+    "mastery": {
+      "1": 2
+    },
+    "level1": {
+      "prepared": 2
+    }
+  },
+  "Rogue": {
+    "page": 129,
+    "asi": [
+      4,
+      8,
+      10,
+      12,
+      16
+    ],
+    "expertise": {
+      "1": 2,
+      "6": 2
+    },
+    "extraLanguages": {
+      "1": 1
+    },
+    "skills": {
+      "choose": 4,
+      "from": [
+        "Acrobatics",
+        "Athletics",
+        "Deception",
+        "Insight",
+        "Intimidation",
+        "Investigation",
+        "Perception",
+        "Persuasion",
+        "Sleight of Hand",
+        "Stealth"
+      ]
+    },
+    "weapons": {
+      "simple": true,
+      "martial": [
+        "finesse",
+        "light"
+      ]
+    },
+    "armor": [
+      "light"
+    ],
+    "tools": [
+      "Thieves' Tools"
+    ],
+    "equipment": [
+      {
+        "id": "A",
+        "items": [
+          [
+            "Leather Armor",
+            1
+          ],
+          [
+            "Dagger",
+            2
+          ],
+          [
+            "Shortsword",
+            1
+          ],
+          [
+            "Shortbow",
+            1
+          ],
+          [
+            "Arrows",
+            20
+          ],
+          [
+            "Quiver",
+            1
+          ],
+          [
+            "Thieves' Tools",
+            1
+          ],
+          [
+            "Burglar's Pack",
+            1
+          ]
+        ],
+        "gp": 8
+      },
+      {
+        "id": "B",
+        "items": [],
+        "gp": 100
+      }
+    ],
+    "mastery": {
+      "1": 2
+    },
+    "level1": {
+      "languages": [
+        "Thieves' Cant"
+      ]
+    }
+  },
+  "Sorcerer": {
+    "page": 139,
+    "skills": {
+      "choose": 2,
+      "from": [
+        "Arcana",
+        "Deception",
+        "Insight",
+        "Intimidation",
+        "Persuasion",
+        "Religion"
+      ]
+    },
+    "weapons": {
+      "simple": true
+    },
+    "armor": [],
+    "tools": [],
+    "equipment": [
+      {
+        "id": "A",
+        "items": [
+          [
+            "Spear",
+            1
+          ],
+          [
+            "Dagger",
+            2
+          ],
+          [
+            "Arcane Focus (crystal)",
+            1
+          ],
+          [
+            "Dungeoneer's Pack",
+            1
+          ]
+        ],
+        "gp": 28
+      },
+      {
+        "id": "B",
+        "items": [],
+        "gp": 50
+      }
+    ],
+    "level1": {
+      "cantrips": 4,
+      "prepared": 2
+    }
+  },
+  "Warlock": {
+    "page": 153,
+    "skills": {
+      "choose": 2,
+      "from": [
+        "Arcana",
+        "Deception",
+        "History",
+        "Intimidation",
+        "Investigation",
+        "Nature",
+        "Religion"
+      ]
+    },
+    "weapons": {
+      "simple": true
+    },
+    "armor": [
+      "light"
+    ],
+    "tools": [],
+    "equipment": [
+      {
+        "id": "A",
+        "items": [
+          [
+            "Leather Armor",
+            1
+          ],
+          [
+            "Sickle",
+            1
+          ],
+          [
+            "Dagger",
+            2
+          ],
+          [
+            "Arcane Focus (orb)",
+            1
+          ],
+          [
+            "Book (occult lore)",
+            1
+          ],
+          [
+            "Scholar's Pack",
+            1
+          ]
+        ],
+        "gp": 15
+      },
+      {
+        "id": "B",
+        "items": [],
+        "gp": 100
+      }
+    ],
+    "level1": {
+      "cantrips": 2,
+      "prepared": 2,
+      "choices": [
+        {
+          "name": "Eldritch Invocations",
+          "page": 153,
+          "text": "One invocation of your choice, such as Pact of the Tome."
+        }
+      ]
+    }
+  },
+  "Wizard": {
+    "page": 165,
+    "expertise": {
+      "2": 1
+    },
+    "skills": {
+      "choose": 2,
+      "from": [
+        "Arcana",
+        "History",
+        "Insight",
+        "Investigation",
+        "Medicine",
+        "Nature",
+        "Religion"
+      ]
+    },
+    "weapons": {
+      "simple": true
+    },
+    "armor": [],
+    "tools": [],
+    "equipment": [
+      {
+        "id": "A",
+        "items": [
+          [
+            "Dagger",
+            2
+          ],
+          [
+            "Arcane Focus (Quarterstaff)",
+            1
+          ],
+          [
+            "Robe",
+            1
+          ],
+          [
+            "Spellbook",
+            1
+          ],
+          [
+            "Scholar's Pack",
+            1
+          ]
+        ],
+        "gp": 5
+      },
+      {
+        "id": "B",
+        "items": [],
+        "gp": 55
+      }
+    ],
+    "level1": {
+      "cantrips": 3,
+      "prepared": 4,
+      "spellbook": 6
+    }
+  }
+}

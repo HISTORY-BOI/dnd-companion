@@ -1,0 +1,687 @@
+{
+ "Sylas (Rogue Assassin)": {
+  "ac": 15,
+  "initiative": 4,
+  "speed": 30,
+  "passivePerception": 14,
+  "saves": {
+   "str": {
+    "mod": 0,
+    "prof": false
+   },
+   "dex": {
+    "mod": 7,
+    "prof": true
+   },
+   "con": {
+    "mod": 2,
+    "prof": false
+   },
+   "int": {
+    "mod": 4,
+    "prof": true
+   },
+   "wis": {
+    "mod": 1,
+    "prof": false
+   },
+   "cha": {
+    "mod": -1,
+    "prof": false
+   }
+  },
+  "skills": {
+   "Acrobatics": {
+    "mod": 7,
+    "roll": 0
+   },
+   "Animal Handling": {
+    "mod": 1,
+    "roll": 0
+   },
+   "Arcana": {
+    "mod": 1,
+    "roll": 0
+   },
+   "Athletics": {
+    "mod": 0,
+    "roll": 0
+   },
+   "Deception": {
+    "mod": 2,
+    "roll": 0
+   },
+   "History": {
+    "mod": 1,
+    "roll": 0
+   },
+   "Insight": {
+    "mod": 4,
+    "roll": 0
+   },
+   "Intimidation": {
+    "mod": -1,
+    "roll": 0
+   },
+   "Investigation": {
+    "mod": 1,
+    "roll": 0
+   },
+   "Medicine": {
+    "mod": 1,
+    "roll": 0
+   },
+   "Nature": {
+    "mod": 1,
+    "roll": 0
+   },
+   "Perception": {
+    "mod": 4,
+    "roll": 0
+   },
+   "Performance": {
+    "mod": -1,
+    "roll": 0
+   },
+   "Persuasion": {
+    "mod": -1,
+    "roll": 0
+   },
+   "Religion": {
+    "mod": 1,
+    "roll": 0
+   },
+   "Sleight of Hand": {
+    "mod": 10,
+    "roll": 0
+   },
+   "Stealth": {
+    "mod": 10,
+    "roll": 0
+   },
+   "Survival": {
+    "mod": 1,
+    "roll": 0
+   }
+  },
+  "features": [],
+  "alwaysOn": [
+   "feat | Sharpshooter (feat)"
+  ]
+ },
+ "Mira (Life Cleric)": {
+  "ac": 18,
+  "initiative": 0,
+  "speed": 30,
+  "passivePerception": 13,
+  "saves": {
+   "str": {
+    "mod": 2,
+    "prof": false
+   },
+   "dex": {
+    "mod": 0,
+    "prof": false
+   },
+   "con": {
+    "mod": 2,
+    "prof": false
+   },
+   "int": {
+    "mod": 0,
+    "prof": false
+   },
+   "wis": {
+    "mod": 6,
+    "prof": true
+   },
+   "cha": {
+    "mod": 4,
+    "prof": true
+   }
+  },
+  "skills": {
+   "Acrobatics": {
+    "mod": 0,
+    "roll": 0
+   },
+   "Animal Handling": {
+    "mod": 3,
+    "roll": 0
+   },
+   "Arcana": {
+    "mod": 0,
+    "roll": 0
+   },
+   "Athletics": {
+    "mod": 2,
+    "roll": 0
+   },
+   "Deception": {
+    "mod": 1,
+    "roll": 0
+   },
+   "History": {
+    "mod": 0,
+    "roll": 0
+   },
+   "Insight": {
+    "mod": 6,
+    "roll": 0
+   },
+   "Intimidation": {
+    "mod": 1,
+    "roll": 0
+   },
+   "Investigation": {
+    "mod": 0,
+    "roll": 0
+   },
+   "Medicine": {
+    "mod": 6,
+    "roll": 0
+   },
+   "Nature": {
+    "mod": 0,
+    "roll": 0
+   },
+   "Perception": {
+    "mod": 3,
+    "roll": 0
+   },
+   "Performance": {
+    "mod": 1,
+    "roll": 0
+   },
+   "Persuasion": {
+    "mod": 4,
+    "roll": 0
+   },
+   "Religion": {
+    "mod": 3,
+    "roll": 0
+   },
+   "Sleight of Hand": {
+    "mod": 0,
+    "roll": 0
+   },
+   "Stealth": {
+    "mod": 0,
+    "roll": -1
+   },
+   "Survival": {
+    "mod": 3,
+    "roll": 0
+   }
+  },
+  "features": [],
+  "alwaysOn": []
+ },
+ "Eldrin (Wizard)": {
+  "ac": 12,
+  "initiative": 2,
+  "speed": 30,
+  "passivePerception": 11,
+  "saves": {
+   "str": {
+    "mod": -1,
+    "prof": false
+   },
+   "dex": {
+    "mod": 2,
+    "prof": false
+   },
+   "con": {
+    "mod": 2,
+    "prof": false
+   },
+   "int": {
+    "mod": 6,
+    "prof": true
+   },
+   "wis": {
+    "mod": 4,
+    "prof": true
+   },
+   "cha": {
+    "mod": 0,
+    "prof": false
+   }
+  },
+  "skills": {
+   "Acrobatics": {
+    "mod": 2,
+    "roll": 0
+   },
+   "Animal Handling": {
+    "mod": 1,
+    "roll": 0
+   },
+   "Arcana": {
+    "mod": 6,
+    "roll": 0
+   },
+   "Athletics": {
+    "mod": -1,
+    "roll": 0
+   },
+   "Deception": {
+    "mod": 0,
+    "roll": 0
+   },
+   "History": {
+    "mod": 6,
+    "roll": 0
+   },
+   "Insight": {
+    "mod": 4,
+    "roll": 0
+   },
+   "Intimidation": {
+    "mod": 0,
+    "roll": 0
+   },
+   "Investigation": {
+    "mod": 6,
+    "roll": 0
+   },
+   "Medicine": {
+    "mod": 1,
+    "roll": 0
+   },
+   "Nature": {
+    "mod": 3,
+    "roll": 0
+   },
+   "Perception": {
+    "mod": 1,
+    "roll": 0
+   },
+   "Performance": {
+    "mod": 0,
+    "roll": 0
+   },
+   "Persuasion": {
+    "mod": 0,
+    "roll": 0
+   },
+   "Religion": {
+    "mod": 3,
+    "roll": 0
+   },
+   "Sleight of Hand": {
+    "mod": 2,
+    "roll": 0
+   },
+   "Stealth": {
+    "mod": 2,
+    "roll": 0
+   },
+   "Survival": {
+    "mod": 1,
+    "roll": 0
+   }
+  },
+  "features": [],
+  "alwaysOn": []
+ },
+ "Serra (Paladin)": {
+  "ac": 20,
+  "initiative": 0,
+  "speed": 30,
+  "passivePerception": 11,
+  "saves": {
+   "str": {
+    "mod": 3,
+    "prof": false
+   },
+   "dex": {
+    "mod": 0,
+    "prof": false
+   },
+   "con": {
+    "mod": 2,
+    "prof": false
+   },
+   "int": {
+    "mod": -1,
+    "prof": false
+   },
+   "wis": {
+    "mod": 4,
+    "prof": true
+   },
+   "cha": {
+    "mod": 6,
+    "prof": true
+   }
+  },
+  "skills": {
+   "Acrobatics": {
+    "mod": 0,
+    "roll": 0
+   },
+   "Animal Handling": {
+    "mod": 1,
+    "roll": 0
+   },
+   "Arcana": {
+    "mod": -1,
+    "roll": 0
+   },
+   "Athletics": {
+    "mod": 6,
+    "roll": 0
+   },
+   "Deception": {
+    "mod": 3,
+    "roll": 0
+   },
+   "History": {
+    "mod": -1,
+    "roll": 0
+   },
+   "Insight": {
+    "mod": 1,
+    "roll": 0
+   },
+   "Intimidation": {
+    "mod": 6,
+    "roll": 0
+   },
+   "Investigation": {
+    "mod": -1,
+    "roll": 0
+   },
+   "Medicine": {
+    "mod": 1,
+    "roll": 0
+   },
+   "Nature": {
+    "mod": -1,
+    "roll": 0
+   },
+   "Perception": {
+    "mod": 1,
+    "roll": 0
+   },
+   "Performance": {
+    "mod": 3,
+    "roll": 0
+   },
+   "Persuasion": {
+    "mod": 6,
+    "roll": 0
+   },
+   "Religion": {
+    "mod": 2,
+    "roll": 0
+   },
+   "Sleight of Hand": {
+    "mod": 0,
+    "roll": 0
+   },
+   "Stealth": {
+    "mod": 0,
+    "roll": -1
+   },
+   "Survival": {
+    "mod": 1,
+    "roll": 0
+   }
+  },
+  "features": [],
+  "alwaysOn": []
+ },
+ "Fixture Elf Assassin": {
+  "ac": 15,
+  "initiative": 5,
+  "speed": 30,
+  "passivePerception": 20,
+  "saves": {
+   "str": {
+    "mod": 0,
+    "prof": false
+   },
+   "dex": {
+    "mod": 8,
+    "prof": true
+   },
+   "con": {
+    "mod": 3,
+    "prof": false
+   },
+   "int": {
+    "mod": 5,
+    "prof": true
+   },
+   "wis": {
+    "mod": 3,
+    "prof": false
+   },
+   "cha": {
+    "mod": 1,
+    "prof": false
+   }
+  },
+  "skills": {
+   "Acrobatics": {
+    "mod": 7,
+    "roll": 0
+   },
+   "Animal Handling": {
+    "mod": 2,
+    "roll": 0
+   },
+   "Arcana": {
+    "mod": 1,
+    "roll": 0
+   },
+   "Athletics": {
+    "mod": 1,
+    "roll": -1
+   },
+   "Deception": {
+    "mod": 0,
+    "roll": 0
+   },
+   "History": {
+    "mod": 1,
+    "roll": 0
+   },
+   "Insight": {
+    "mod": 5,
+    "roll": 0
+   },
+   "Intimidation": {
+    "mod": 0,
+    "roll": 0
+   },
+   "Investigation": {
+    "mod": 1,
+    "roll": 0
+   },
+   "Medicine": {
+    "mod": 2,
+    "roll": 0
+   },
+   "Nature": {
+    "mod": 1,
+    "roll": 0
+   },
+   "Perception": {
+    "mod": 5,
+    "roll": 1
+   },
+   "Performance": {
+    "mod": 0,
+    "roll": 0
+   },
+   "Persuasion": {
+    "mod": 0,
+    "roll": 0
+   },
+   "Religion": {
+    "mod": 4,
+    "roll": 0
+   },
+   "Sleight of Hand": {
+    "mod": 10,
+    "roll": 0
+   },
+   "Stealth": {
+    "mod": 11,
+    "roll": 0
+   },
+   "Survival": {
+    "mod": 2,
+    "roll": 0
+   }
+  },
+  "features": [
+   "class:Rogue | Assassin's Tools (3)",
+   "class:Rogue | Cunning Action (2)",
+   "class:Rogue | Expertise (1)",
+   "class:Rogue | Reliable Talent (7)",
+   "class:Rogue | Thieves' Cant (1)",
+   "class:Rogue | Weapon Mastery (Rogue) (1)",
+   "feat | Magic Initiate (feat)",
+   "species | Darkvision (60 ft) (Elf)",
+   "species | Elven Lineage (Elf)",
+   "species | Fey Ancestry (Elf)",
+   "species | Keen Senses (Elf)",
+   "species | Trance (Elf)"
+  ],
+  "alwaysOn": [
+   "feat | Sharpshooter (feat)",
+   "other | Boots of Clumsiness",
+   "other | Cloak",
+   "other | Initiative bonus",
+   "other | Protection item"
+  ]
+ },
+ "Fixture Human Paladin": {
+  "ac": 20,
+  "initiative": 0,
+  "speed": 30,
+  "passivePerception": 11,
+  "saves": {
+   "str": {
+    "mod": 5,
+    "prof": false
+   },
+   "dex": {
+    "mod": 2,
+    "prof": false
+   },
+   "con": {
+    "mod": 7,
+    "prof": true
+   },
+   "int": {
+    "mod": 1,
+    "prof": false
+   },
+   "wis": {
+    "mod": 6,
+    "prof": true
+   },
+   "cha": {
+    "mod": 8,
+    "prof": true
+   }
+  },
+  "skills": {
+   "Acrobatics": {
+    "mod": 0,
+    "roll": 0
+   },
+   "Animal Handling": {
+    "mod": 1,
+    "roll": 0
+   },
+   "Arcana": {
+    "mod": -1,
+    "roll": 0
+   },
+   "Athletics": {
+    "mod": 6,
+    "roll": 0
+   },
+   "Deception": {
+    "mod": 3,
+    "roll": 0
+   },
+   "History": {
+    "mod": -1,
+    "roll": 0
+   },
+   "Insight": {
+    "mod": 1,
+    "roll": 0
+   },
+   "Intimidation": {
+    "mod": 3,
+    "roll": 0
+   },
+   "Investigation": {
+    "mod": -1,
+    "roll": 0
+   },
+   "Medicine": {
+    "mod": 1,
+    "roll": 0
+   },
+   "Nature": {
+    "mod": -1,
+    "roll": 0
+   },
+   "Perception": {
+    "mod": 1,
+    "roll": 0
+   },
+   "Performance": {
+    "mod": 3,
+    "roll": 0
+   },
+   "Persuasion": {
+    "mod": 6,
+    "roll": 0
+   },
+   "Religion": {
+    "mod": -1,
+    "roll": 0
+   },
+   "Sleight of Hand": {
+    "mod": 0,
+    "roll": 0
+   },
+   "Stealth": {
+    "mod": 0,
+    "roll": 0
+   },
+   "Survival": {
+    "mod": 1,
+    "roll": 0
+   }
+  },
+  "features": [
+   "class:Paladin | Aura of Protection (6)",
+   "class:Paladin | Extra Attack (5)",
+   "class:Paladin | Faithful Steed (5)",
+   "class:Paladin | Fighting Style (Paladin) (2)",
+   "class:Paladin | Oath of Devotion Spells (3)",
+   "class:Paladin | Paladin's Smite (2)",
+   "class:Paladin | Spellcasting (Paladin) (1)",
+   "class:Paladin | Weapon Mastery (Paladin) (1)",
+   "species | Resourceful (Human)",
+   "species | Skillful (Human)",
+   "species | Versatile (Human)"
+  ],
+  "alwaysOn": [
+   "feat | Great Weapon Master (feat)",
+   "other | AC adjustment",
+   "other | Ring of Protection +2"
+  ]
+ }
+}

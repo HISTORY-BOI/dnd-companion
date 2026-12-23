@@ -38,7 +38,7 @@ setTimeout(() => {
     const rogue = w.currentChar();
     const shortbow = rogue.actions.find(a => a.name === "Shortbow");
     w.openAction(shortbow.id);
-    check("modal opened", d.querySelector(".modal h2") && d.querySelector(".modal h2").textContent === "Shortbow");
+    check("modal opened", d.querySelector(".modal h2") && d.querySelector(".modal h2").textContent.replace(/[☆★]/, "").trim() === "Shortbow");
     check("7 options shown (incl. Sharpshooter feat)", d.querySelectorAll(".optrow input").length === 7, d.querySelectorAll(".optrow input").length);
     check("Sharpshooter pre-checked (defaultOn)", [...d.querySelectorAll(".optrow")].some(r => r.textContent.includes("Sharpshooter") && r.querySelector("input").checked));
     check("Sharpshooter note in instructions", d.querySelector(".instructions").textContent.includes("Ignore Half/Three-Quarters Cover"));
@@ -86,10 +86,15 @@ setTimeout(() => {
     const firstAction = w.currentChar().actions[0].id;
     w.eval(`UI.editTab="actions";UI.editActionId=null;renderEdit()`);
     check("drag handles present", d.querySelector("#view-edit .draghandle") !== null);
-    w.moveItem("actions", 0, 1);
-    check("arrow sorting moved first action down", w.currentChar().actions[1].id === firstAction);
-    w.moveItem("actions", 1, -1);
-    check("moved back up", w.currentChar().actions[0].id === firstAction);
+    // ▲▼ move within the item's edit group: "down" passes the next item of the SAME group
+    const pair = G(`(() => { const ch = currentChar(), k = a => editGroup(ch, "actions", a).key;
+      for (let i = 0; i < ch.actions.length; i++) { const j = ch.actions.findIndex((a, n) => n > i && k(a) === k(ch.actions[i])); if (j > 0) return [i, j]; }
+      return null; })()`);
+    const movedId = w.currentChar().actions[pair[0]].id;
+    w.moveItem("actions", pair[0], 1);
+    check("arrow sorting moved an action down within its group", w.currentChar().actions[pair[1]].id === movedId, pair);
+    w.moveItem("actions", pair[1], -1);
+    check("moved back up", w.currentChar().actions[pair[0]].id === movedId);
     w.eval(`UI.editTab="options";renderEdit()`);
     const optCountBefore = w.currentChar().options.length;
     const gwmIdx = G(`FEAT_LIBRARY.findIndex(f => f.name.startsWith("Great Weapon Master"))`);
@@ -114,7 +119,7 @@ setTimeout(() => {
     w.eval(`DB.currentId = DB.characters.find(c => c.name.startsWith("Sylas")).id; UI.tab="edit"; UI.editTab="character"; render()`);
     const editHtml = () => d.querySelector("#view-edit").innerHTML;
     check("single class: no multiclass UI", !/Hit Die<\/span>|Multiclass requirements|Cast as/.test(editHtml()) && /Hit die <select/.test(editHtml()));
-    check("preview button present", /Preview level-up/.test(editHtml()));
+    check("level-up button present", /Level up…/.test(editHtml()));
     const sylBefore = JSON.stringify(w.currentChar());
     w.openLevelUp();
     w.eval(`UI.modal.cls = "Ranger"; renderLevelUpModal()`);
@@ -122,6 +127,11 @@ setTimeout(() => {
     check("preview modal shows Ranger features + slots", /Favored Enemy/.test(lv) && /2×L1/.test(lv) && /Martial weapons/.test(lv), lv.slice(0, 300));
     check("preview modal warns about WIS 13 (Sylas has 13 — ok)", /Requirements met/.test(lv));
     check("preview changes nothing", JSON.stringify(w.currentChar()) === sylBefore);
+    check("Apply locked until the multiclass skill is picked", d.querySelector("#modalRoot button.primary").disabled && /choose 1 skill/.test(d.querySelector("#modalRoot").textContent));
+    w.luToggle("skills", "Survival", 1);
+    check("Rogue 2 + Ranger 2 = 4 mastery picks asked (none chosen yet)", /Weapon Mastery/.test(d.querySelector("#modalRoot").textContent) && w.eval("validateLevelUp(currentChar(),'Ranger',UI.modal.lu).ctx.masteryNeed") === 4);
+    w.eval("validateLevelUp(currentChar(),'Ranger',UI.modal.lu).ctx.masteryPool.slice(0, 4).forEach(x => luToggle('masteries', x.name, 4))");
+    check("…then unlocked", !d.querySelector("#modalRoot button.primary").disabled, w.eval("JSON.stringify(validateLevelUp(currentChar(), 'Ranger', UI.modal.lu).problems)"));
     w.applyLevelUp();
     const syl = w.currentChar();
     check("apply: Rogue 5 / Ranger 1", syl.classes.length === 2 && syl.classes[1].cls === "Ranger" && syl.classes[1].level === 1);
@@ -132,7 +142,8 @@ setTimeout(() => {
     check("multiclass UI appears", /d10 Hit Die/.test(editHtml()) && /Spell slots of a level-1 Ranger/.test(editHtml()) && !/Hit die <select/.test(editHtml()));
     w.eval(`UI.tab="sheet"; render()`);
     const sheet = d.querySelector("#view-sheet").textContent;
-    check("sheet: split Hit Dice + 2 slot pips", /Hit dice \(d8\): 5 \/ 5/.test(sheet) && /Hit dice \(d10\): 1 \/ 1/.test(sheet) && d.querySelectorAll("#view-sheet .slotrow .pip").length === 2, sheet.match(/Hit dice[^\n]*/g));
+    check("sheet: split Hit Dice + 2 slot pips", /Hit dice \(d8\): 5 \/ 5/.test(sheet) && /Hit dice \(d10\): 1 \/ 1/.test(sheet) && [...d.querySelectorAll("#view-sheet .slotrow")].filter(r => r.querySelector(".lvl")).reduce((n, r) => n + r.querySelectorAll(".pip").length, 0) === 2, sheet.match(/Hit dice[^\n]*/g));
+    check("Favored Enemy: Hunter's Mark has 2 free casts on the sheet", [...d.querySelectorAll("#view-sheet .slotrow")].some(r => r.textContent.includes("Hunter's Mark") && r.querySelectorAll(".pip").length === 2));
     const hm = syl.actions.find(a => a.name === "Hunter's Mark");
     const rHm = G(`resolveSelection(currentChar(), currentChar().actions.find(a => a.name === "Hunter's Mark"), { opts: new Set(), slotLevel: 1, optSlots: {} })`);
     check("Hunter's Mark: bonus action + level-1 slot", rHm.costs.some(c => c.kind === "slot" && c.level === 1) && rHm.costs.some(c => c.time === "bonus"));
@@ -147,7 +158,7 @@ setTimeout(() => {
     check("single-class UI restored", /Hit die <select/.test(editHtml()) && !/d10 Hit Die/.test(editHtml()));
 
     // Features card: passive features by default, "Show on sheet" overrides, expand state survives re-render
-    w.menuAction("new");
+    w.menuAction("new"); w.crBlank();
     G(`currentChar().classes=[{cls:"Rogue",subclass:"",level:7}]; addClassFeatures("Rogue","",7,currentChar()); addSpecies("Elf"); UI.tab="sheet"; render()`);
     const featNames = () => [...d.querySelectorAll("#view-sheet .featrow summary b")].map(b => b.textContent);
     const nSpecies = G(`currentChar().actions.length + currentChar().options.length`);
@@ -195,6 +206,213 @@ setTimeout(() => {
     check("Human Resourceful: inspiration on long rest", G("currentChar().state.inspiration") === true);
     w.menuAction("delete");
 
+    // ---- Roadmap 1/2/4/7/8: saves, death saves, concentration, tap-to-roll, undo ----
+    const realRandom = w.Math.random;
+    const dice = (...d20s) => { const q = d20s.map(n => (n - 1) / 20 + 0.001); w.Math.random = () => q.length ? q.shift() : 0.5; };
+    G(`DB.currentId=DB.characters.find(c=>c.name.startsWith("Sylas")).id; UI.tab="sheet"; UI.undo=null; render()`);
+    const saveTile = ab => [...d.querySelectorAll("#view-sheet .save")].find(b => b.textContent.includes(ab));
+    check("saves: Rogue proficient in DEX/INT (DEX +7, INT +4, STR +0)", saveTile("DEX").classList.contains("trained") &&
+      saveTile("DEX").textContent.includes("+7") && saveTile("INT").textContent.includes("+4") && !saveTile("STR").classList.contains("trained"));
+    dice(11); w.rollSave("dex");
+    check("tap-to-roll save: 11 + 7 = 18 in the log", G("currentChar().state.log[0].msg").includes("Dexterity save: 18"), G("currentChar().state.log[0].msg"));
+    dice(5, 17); w.setNextRoll(1); w.rollSkill("Stealth");
+    check("next-roll ADV takes the higher d20 (17 + 10 = 27), then resets", G("currentChar().state.log[0].msg").includes("Stealth: 27") && G("UI.nextRoll") === 0, G("currentChar().state.log[0].msg"));
+    dice(20); w.rollInitiative();
+    check("initiative roll + natural 20 note", /Initiative: 24 .*natural 20/.test(G("currentChar().state.log[0].msg")), G("currentChar().state.log[0].msg"));
+    check("rolling doesn't create an undo step", G("UI.undo") === null && d.querySelector("#undoBtn").classList.contains("hidden"));
+    G(`UI.tab="edit"; UI.editTab="character"; render()`);
+    w.toggleSaveProf("con", true);
+    check("edit: extra save proficiency (Resilient)", JSON.stringify(G("saveProfs(currentChar())")) === JSON.stringify(["dex", "con", "int"]));
+    G("updChar('saveProfs', undefined)");
+    check("edit: reset save proficiencies to class default", JSON.stringify(G("saveProfs(currentChar())")) === JSON.stringify(["dex", "int"]));
+    G(`UI.tab="sheet"; render()`);
+    check("protection template adds +1 to saves", G(`(() => { const t = ITEM_TEMPLATES.find(t => t.label.startsWith("Protection")); return t.o.modifiers.some(m => m.target === "save.all" && m.op === "add" && m.value === 1); })()`) === true);
+
+    // undo
+    G("doLongRest(); UI.undo = null");
+    const fullHp = G("currentChar().state.hp");
+    w.adjustHp(-5);
+    check("undo button appears after a change", !d.querySelector("#undoBtn").classList.contains("hidden") && G("currentChar().state.hp") === fullHp - 5);
+    w.undoLast();
+    check("undo restores HP, logs it, hides the button", G("currentChar().state.hp") === fullHp && G("currentChar().state.log[0].msg").includes("Undone: 5 damage") &&
+      G("currentChar().state.log").some(l => l.msg.includes("Initiative")) && d.querySelector("#undoBtn").classList.contains("hidden"));
+    G("toggleEcon('bonus'); doNewTurn(); undoLast()");
+    check("undo New turn brings the spent bonus action back", G("currentChar().state.econ.bonus") === true);
+    G("doNewTurn()");
+
+    // concentration
+    G(`currentChar().state.flags.push({ id: "c1", label: "Concentration: Bless", clear: "manual" }); renderSheet()`);
+    w.adjustHp(-5); w.adjustHp(-17);
+    check("damage while concentrating → CON save DC 11 (22 damage)", d.querySelector("#view-sheet .alertbox") && d.querySelector("#view-sheet .alertbox").textContent.includes("DC 11"));
+    dice(3); w.rollConcentration();   // 3 + CON save +2 = 5 < 11
+    check("failed concentration roll ends the spell", !G("currentChar().state.flags").some(f => f.label.startsWith("Concentration")) && !d.querySelector("#view-sheet .alertbox"));
+    w.undoLast();
+    check("undo brings the concentration back", G("currentChar().state.flags").some(f => f.label === "Concentration: Bless") && G("currentChar().state.concCheck.damage") === 22);
+    w.resolveConcentration(true);
+    check("'Kept it' clears the prompt, spell stays", G("currentChar().state.concCheck") === null && G("currentChar().state.flags").some(f => f.label === "Concentration: Bless"));
+    G(`(() => { const ch = currentChar(); const sf = spellFromLibrary("Shield of Faith", ch); commitSelection(ch, sf, { opts: new Set(), slotLevel: 1, optSlots: {} }, resolveSelection(ch, sf, { opts: new Set(), slotLevel: 1, optSlots: {} })); })()`);
+    check("a second Concentration spell replaces the first", JSON.stringify(G("concentrationFlags(currentChar()).map(f => f.label)")) === JSON.stringify(["Concentration: Shield of Faith"]));
+
+    // death saves
+    w.adjustHp(-100);
+    check("dropping to 0 HP ends Concentration and shows death saves", G("concentrationFlags(currentChar()).length") === 0 && d.querySelector("#view-sheet .alertbox.death") !== null);
+    dice(12); w.rollDeathSave();
+    dice(1); w.rollDeathSave();
+    check("death saves: 12 = success, natural 1 = two failures", JSON.stringify(G("currentChar().state.death")) === JSON.stringify({ s: 1, f: 2 }), JSON.stringify(G("currentChar().state.death")) + " " + G("currentChar().state.log.slice(0,3).map(l=>l.msg).join(' | ')") + " savestat " + JSON.stringify(G("computeStat(currentChar(),'save.death')")));
+    w.adjustHp(-3);
+    check("damage at 0 HP = third failure → Dead", G("currentChar().state.death.f") === 3 && d.querySelector("#view-sheet .dead") !== null);
+    w.undoLast(); w.setDeathPip("f", 2);
+    check("tapping the last filled pip clears it", G("currentChar().state.death.f") === 1);
+    dice(20); w.rollDeathSave();
+    check("natural 20: back up with 1 HP, death saves reset", G("currentChar().state.hp") === 1 && G("currentChar().state.death.f") === 0 && !d.querySelector("#view-sheet .alertbox.death"));
+    // Exhaustion on the sheet
+    G("doLongRest(); UI.undo = null");
+    w.setExhaustion(1);
+    check("saves hint names Exhaustion as the source (not 'items')", /Includes −2 Exhaustion 1|Includes -2 Exhaustion 1/.test(d.querySelector("#view-sheet").textContent));
+    w.setExhaustion(1);
+    w.setExhaustion(3);
+    const xOn = () => d.querySelectorAll("#view-sheet .xpip.on").length;
+    check("exhaustion: 3 pips, chip in the name card, speed tile reduced", xOn() === 3 &&
+      d.querySelector("#view-sheet .condchip").textContent.includes("Exhaustion 3") &&
+      [...d.querySelectorAll("#view-sheet .stat")].some(t => t.textContent.includes("Speed") && t.textContent.includes(String(G("currentChar().speed") - 15))));
+    w.setExhaustion(3);
+    check("exhaustion: tapping the current level lowers it", G("currentChar().state.exhaustion") === 2 && xOn() === 2);
+    w.undoLast();
+    check("exhaustion: undo", G("currentChar().state.exhaustion") === 3);
+    G("doLongRest()");
+    check("exhaustion: long rest −1 (logged)", G("currentChar().state.exhaustion") === 2 && G("currentChar().state.log").some(l => l.msg.includes("Exhaustion 3 → 2")));
+    w.setExhaustion(6);
+    check("exhaustion 6: death shown", d.querySelector("#view-sheet .condchip.dead") !== null && d.querySelector("#view-sheet .dead") !== null);
+    w.setExhaustion(1); w.setExhaustion(1);
+    check("exhaustion cleared", G("currentChar().state.exhaustion") === 0 && !d.querySelector("#view-sheet .condchip"));
+    // Conditions on the sheet
+    G(`doLongRest(); currentChar().state.conditions = []; UI.undo = null; renderSheet()`);
+    const condBtn = n => [...d.querySelectorAll("#view-sheet .condbtn")].find(b => b.textContent.startsWith(n));
+    check("conditions card lists the 14 toggles", d.querySelectorAll("#view-sheet .condbtn").length === 14);
+    G(`currentChar().state.flags.push({ id: "cc", label: "Concentration: Bless", clear: "manual" })`);
+    condBtn("Stunned").click();
+    check("Stunned: Incapacitated shown 'via Stunned', Concentration broken", condBtn("Incapacitated").classList.contains("implied") &&
+      condBtn("Incapacitated").textContent.includes("via Stunned") && G("concentrationFlags(currentChar()).length") === 0);
+    const dexTile = [...d.querySelectorAll("#view-sheet .save")].find(b => b.textContent.includes("DEX"));
+    check("Stunned: DEX save tile shows 'fail'", dexTile.querySelector(".failtag") !== null);
+    w.rollSave("dex");
+    check("rolling an auto-failed save logs it, no d20", /Dexterity save: automatically fails \(Stunned\)/.test(G("currentChar().state.log[0].msg")));
+    check("combat bar shows the condition", d.querySelector("#view-sheet .combatbar").textContent.includes("Stunned"));
+    w.undoLast(); w.undoLast();
+    check("undo removes it again (and the roll took no undo step)", !G("currentChar().state.conditions").includes("Stunned"));
+    G("currentChar().state.conditions = []; currentChar().state.flags = []; doLongRest()");
+    w.adjustHp(-500);
+    check("0 HP → Unconscious automatically", G("currentChar().state.conditions").includes("Unconscious"));
+    w.adjustHp(3);
+    check("healed → Unconscious ends, still Prone", !G("currentChar().state.conditions").includes("Unconscious") && G("currentChar().state.conditions").includes("Prone"));
+    G("currentChar().state.conditions = []; doLongRest()");
+    w.Math.random = realRandom;
+    G("doLongRest()");
+
+    // ---- coherency fixes found on a real export (Finarfin) ----
+    w.menuAction("new"); w.crBlank();
+    G(`(() => { const ch = currentChar(); ch.classes = [{ cls: "Rogue", subclass: "Assassin", level: 5 }]; ch.speed = 35;
+      ch.options.push(makeOption({ name: "Assassinate (first round)" })); addClassFeatures("Rogue", "Assassin", 5, ch); addSpecies("Elf"); })()`);
+    check("add class features skips a feature already there under another suffix", G(`currentChar().options.filter(o => o.name.startsWith("Assassinate")).length`) === 1);
+    check("adding a species never lowers a hand-set Speed (Wood Elf 35)", G("currentChar().speed") === 35);
+    G(`addSpecies("Goliath")`);
+    check("…but raises a lower one (Goliath 35 stays 35, Human would not lower it)", G("currentChar().speed") === 35);
+    w.menuAction("delete");
+
+    // ---- combat bar (#27), action-economy grouping (#28), slot pips (#29), two columns (#30) ----
+    G(`DB.currentId = DB.characters.find(c => c.name.startsWith("Sylas")).id; UI.tab = "sheet"; doLongRest(); doNewTurn(); render()`);
+    const bar = () => d.querySelector("#view-sheet .combatbar");
+    check("combat bar shows HP and AC", bar() && bar().textContent.includes(String(G("currentChar().state.hp"))) && bar().textContent.includes(String(G("computeStat(currentChar(), \"ac\").total"))));
+    bar().querySelectorAll(".cb-econ button")[1].click();
+    check("combat bar B toggles the bonus action", G("currentChar().state.econ.bonus") === true && bar().querySelectorAll(".cb-econ button")[1].classList.contains("used"));
+    G("doNewTurn()");
+    check("sheet sits in two columns' wrappers (CSS decides the layout)", d.querySelectorAll("#view-sheet .sheetcols > .col").length === 2 && d.querySelector("main").classList.contains("wide"));
+    G(`UI.tab = "actions"; DB.settings.actionsGroupBy = "economy"; toggleEcon("bonus"); render()`);
+    const heads = () => [...d.querySelectorAll("#view-actions .grouphead")].map(h => h.textContent.trim());
+    check("actions grouped by economy, used bonus action flagged", heads()[0].startsWith("Action") && heads().some(h => h.startsWith("Bonus Action") && h.includes("used this turn")), heads());
+    G(`DB.settings.actionsGroupBy = "type"; DB.currentId = DB.characters.find(c => c.name.startsWith("Eldrin")).id; render()`);
+    check("spell-level headings carry slot pips", [...d.querySelectorAll("#view-actions .grouphead")].some(h => /Level 1 Spells/.test(h.textContent) && h.querySelector(".headpips")), heads());
+    check("main drops the wide class outside the sheet", !d.querySelector("main").classList.contains("wide"));
+    G(`DB.currentId = DB.characters.find(c => c.name.startsWith("Sylas")).id; doNewTurn(); UI.tab = "sheet"; render()`);
+
+    // ---- number breakdown (#22) ----
+    G(`DB.currentId = DB.characters.find(c => c.name.startsWith("Sylas")).id; UI.tab = "sheet"; render()`);
+    const stealthBtn = [...d.querySelectorAll("#view-sheet .skill")].find(b => b.textContent.includes("Stealth"));
+    check("skill tooltip carries the breakdown", /Stealth.*DEX modifier \+4/.test(stealthBtn.getAttribute("title")), stealthBtn.getAttribute("title"));
+    stealthBtn.dispatchEvent(new w.MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+    check("right-click / hold opens the breakdown sheet", /How this number is made up/.test(d.querySelector("#modalRoot").textContent) && d.querySelector("#modalRoot .bdtable") !== null);
+    G("closeModal()");
+    G("HOLD.fired = true");
+    const logLen = G("currentChar().state.log.length");
+    stealthBtn.click();
+    check("the click right after a hold doesn't roll", G("currentChar().state.log.length") === logLen && G("HOLD.fired") === false);
+    [...d.querySelectorAll("#view-sheet .stat")].find(b => b.textContent.includes("AC")).click();
+    check("tapping AC opens its breakdown", /Armor Class/.test(d.querySelector("#modalRoot").textContent));
+    G("closeModal()");
+
+    // ---- grouped, searchable Edit lists ----
+    G(`DB.currentId = DB.characters.find(c => c.name.startsWith("Sylas")).id; UI.tab = "edit"; UI.editTab = "actions"; UI.editActionId = null; UI.editQuery = {}; render()`);
+    const groupKeys = () => [...d.querySelectorAll("#view-edit details.editgroup")].map(g => g.dataset.key);
+    check("edit actions grouped: weapons first, then Rogue", groupKeys()[0] === "weapons" && groupKeys().includes("class:Rogue"), groupKeys());
+    const order = () => G("currentChar().actions.map(a => a.name)").join(",");
+    const before = order();
+    const lastWeapon = G(`currentChar().actions.map(a => a.kind).lastIndexOf("weapon")`);
+    w.moveItem("actions", lastWeapon, 1);
+    check("▼ on the last weapon does nothing (no other weapon below)", order() === before);
+    w.filterEditList("actions", "dodge");
+    const visible = [...d.querySelectorAll("#view-edit .actionitem:not(.hidden)")].map(r => r.dataset.name);
+    check("search filters rows and hides empty groups", JSON.stringify(visible) === JSON.stringify(["uncanny dodge"]) &&
+      d.querySelector('#view-edit details.editgroup[data-key="weapons"]').classList.contains("hidden"), visible);
+    w.filterEditList("actions", "");
+    w.toggleEditGroup("actions", "weapons", false); G("renderEdit()");
+    check("folded group stays folded after re-render", !d.querySelector('#view-edit details.editgroup[data-key="weapons"]').open);
+    G(`UI.editActionId = currentChar().actions.find(a => a.kind === "weapon").id; renderEdit()`);
+    check("…but opens when one of its items is being edited", d.querySelector('#view-edit details.editgroup[data-key="weapons"]').open);
+    G(`UI.editActionId = null; UI.closedEditGroups.clear(); UI.editTab = "options"; renderEdit()`);
+    check("edit options grouped (Rogue, Feats)", groupKeys().includes("class:Rogue") && groupKeys().includes("feat"), groupKeys());
+
+    // ---- free casts in the UI ----
+    w.menuAction("new"); w.crBlank();
+    G(`(() => { const ch = currentChar(); ch.actions.push(spellFromLibrary("Longstrider", ch)); UI.tab = "edit"; UI.editTab = "actions"; UI.editActionId = ch.actions[0].id; render(); })()`);
+    const freeBox = () => [...d.querySelectorAll("#view-edit label")].find(l => l.textContent.trim().startsWith("Free cast without a slot"));
+    check("spell editor offers 'Free cast without a slot'", !!freeBox());
+    freeBox().querySelector("input").checked = true; freeBox().querySelector("input").dispatchEvent(new w.Event("change"));
+    check("ticking it sets 1 × per Long Rest", JSON.stringify(G("currentChar().actions[0].freeCast")) === JSON.stringify({ uses: 1, reset: "long" }));
+    G(`UI.editActionId = null; UI.tab = "sheet"; render(); openAction(currentChar().actions[0].id)`);
+    const modalTxt = () => d.querySelector("#modalRoot").textContent;
+    check("Use dialog defaults to the free cast", /Free cast \(1\/1\)/.test(modalTxt()) && !/Cast with slot/.test(modalTxt()));
+    G("doCommit()");
+    check("after Use: free cast spent, pip shown on the sheet, no slot touched",
+      G("freeCastLeft(currentChar(), currentChar().actions[0])") === 0 && d.querySelector("#view-sheet").textContent.includes("Free Casts") &&
+      JSON.stringify(G("currentChar().state.slotsUsed")) === JSON.stringify([0,0,0,0,0,0,0,0,0]));
+    w.undoLast();
+    check("undo gives the free cast back", G("freeCastLeft(currentChar(), currentChar().actions[0])") === 1);
+    w.menuAction("delete");
+
+    // ---- explicit sources (v7, roadmap #33) ----
+    w.menuAction("new"); w.crBlank();
+    G(`(() => { const ch = currentChar(); ch.classes = [{ cls: "Rogue", subclass: "Assassin", level: 5 }];
+      addClassFeatures("Rogue", "Assassin", 5, ch); addSpecies("Elf"); addBackground("Acolyte");
+      ch.options.push(featOption("Sharpshooter")); ch.actions.push(weaponAction("Shortbow")); ch.actions.push(spellFromLibrary("Bless", ch)); })()`);
+    const src = n => G(`(() => { const x = [...currentChar().actions, ...currentChar().options].find(x => x.name.startsWith(${JSON.stringify(n)})); return x && x.source; })()`);
+    check("every created item has a source", G(`[...currentChar().actions, ...currentChar().options].every(x => x.source && x.source.type)`));
+    check("class feature: Rogue, no sub", JSON.stringify(src("Sneak Attack")) === JSON.stringify({ type: "class", name: "Rogue" }), src("Sneak Attack"));
+    check("subclass feature: sub Assassin", JSON.stringify(src("Assassinate")) === JSON.stringify({ type: "class", name: "Rogue", sub: "Assassin" }), src("Assassinate"));
+    check("species trait: Elf", src("Darkvision").type === "species" && src("Darkvision").name === "Elf");
+    check("background feat: via Acolyte", JSON.stringify(src("Magic Initiate")) === JSON.stringify({ type: "feat", name: "Magic Initiate", via: "Acolyte" }), src("Magic Initiate"));
+    check("weapon / spell / feat sources", src("Shortbow").type === "item" && src("Bless").type === "spell" && src("Sharpshooter").type === "feat");
+    check("no fromClass left on new items", !G(`[...currentChar().actions, ...currentChar().options].some(x => "fromClass" in x)`));
+    G(`currentChar().classes.push({ cls: "Ranger", subclass: "", level: 1 }); addClassFeatures("Ranger", "", 1, currentChar())`);
+    check("granted spell is sourced to its class", src("Hunter's Mark").type === "class" && src("Hunter's Mark").name === "Ranger");
+    check("classItems reads source (Ranger items only)", G(`classItems(currentChar(), "Ranger").actions.every(a => a.source.name === "Ranger" || a.spellClass === "Ranger")`) &&
+      G(`classItems(currentChar(), "Ranger").actions.length`) > 0 && !G(`classItems(currentChar(), "Ranger").actions.some(a => a.name.startsWith("Sneak"))`));
+    w.menuAction("delete");
+    const oldRogue = JSON.parse(require("fs").readFileSync(require("path").join(__dirname, "fixtures", "characters-v6.json"), "utf8")).find(c => c.name.startsWith("Sylas"));
+    oldRogue.id = "v6sylas"; oldRogue.name = "Imported Sylas";
+    w.importJson(JSON.stringify(oldRogue));
+    check("v6 import: sources inferred (Sneak Attack → Rogue)", src("Sneak Attack").name === "Rogue" && G(`currentChar().actions.every(a => a.source)`));
+    w.menuAction("delete");
+
     // languages (Edit → Character) and notes (sheet), v6
     G(`DB.currentId=DB.characters.find(c=>c.name.startsWith("Sylas")).id; UI.tab="edit"; UI.editTab="character"; render()`);
     check("Sylas knows Common + Thieves' Cant", JSON.stringify(G("currentChar().languages")) === JSON.stringify(["Common", "Thieves' Cant"]));
@@ -215,10 +433,343 @@ setTimeout(() => {
     check("import of pre-v6 file backfills languages/notes", G(`currentChar().notes === "" && currentChar().languages.includes("Thieves' Cant")`));
     w.menuAction("delete");
 
-    w.menuAction("new");
+    w.menuAction("new"); w.crBlank();
     check("new character created", G("DB.characters.length") === 5);
     w.menuAction("delete");
     check("character deleted again", G("DB.characters.length") === 4);
+
+    { // Character creation dialog (roadmap #37 phases 3-4)
+    const go = k => w.crGo(G(`CR_STEPS.findIndex(s => s.key === "${k}")`));
+    const nBefore = G("DB.characters.length"), dbBefore = G("JSON.stringify(DB.characters)");
+    w.menuAction("new");
+    const modal = () => d.querySelector("#modalRoot .modal-body");
+    check("New opens the creation dialog", G("UI.modal && UI.modal.kind") === "create" && /New character/.test(modal().textContent));
+    check("10 step pills, Create not offered on step 1", modal().querySelectorAll(".crstep").length === 10 && !/Create character/.test(modal().textContent));
+    w.closeModal();
+    check("Cancel leaves the characters untouched", G("DB.characters.length") === nBefore && G("JSON.stringify(DB.characters)") === dbBefore);
+    w.menuAction("new");
+    const input = modal().querySelector("input[type=text]"); input.value = "Ilsa"; input.dispatchEvent(new w.Event("input"));
+    go("class"); w.crPickClass("Cleric");
+    check("class step shows the Cleric traits and skill list", /Wisdom, Charisma/.test(modal().textContent) && modal().querySelectorAll(".crgrid .crcheck").length === 5);
+    ["Insight", "Medicine"].forEach(s => w.crToggle("skills", s, 2));
+    w.crChoice("Divine Order", "Protector");
+    check("class step complete → ✓ pill", modal().querySelectorAll(".crstep")[1].classList.contains("ok"));
+    go("background"); w.crPickBackground("Acolyte");
+    check("background overlap greys the class skill: Insight dropped", G("UI.modal.draft.skills.join()") === "Medicine");
+    go("class");
+    const insight = [...modal().querySelectorAll(".crcheck")].find(l => l.textContent.startsWith("Insight"));
+    check("…and is disabled with the reason", insight.classList.contains("dis") && /from Acolyte/.test(insight.textContent));
+    w.crToggle("skills", "Persuasion", 2);
+    go("species"); w.crPickSpecies("Dwarf");
+    go("languages"); ["Dwarvish", "Giant"].forEach(l => w.crToggle("languages", l, 3));
+    go("abilities");
+    check("abilities preset to the Cleric's array", G("JSON.stringify(UI.modal.draft.base)") === JSON.stringify({ str: 14, dex: 8, con: 13, int: 10, wis: 15, cha: 12 }));
+    w.crSwap("wis", 14);
+    check("picking a score swaps it", G("UI.modal.draft.base.wis") === 14 && G("UI.modal.draft.base.str") === 15);
+    w.crSwap("wis", 15);
+    w.crBonusMode("21"); w.crBonusPick(2, "wis"); w.crBonusPick(1, "cha");
+    check("bonus +2 WIS +1 CHA", G("JSON.stringify(UI.modal.draft.bonus)") === JSON.stringify({ wis: 2, cha: 1 }));
+    w.crPickMethod("points");
+    check("point cost starts at 8s, 0 spent", /0<\/b> \/ 27/.test(modal().innerHTML));
+    for (let i = 0; i < 7; i++) w.crPoint("wis", 1);
+    check("stepper stops at 15", G("UI.modal.draft.base.wis") === 15);
+    w.crPickMethod("standard");
+    w.crBonusMode("21"); w.crBonusPick(2, "wis"); w.crBonusPick(1, "cha");
+    go("spells");
+    check("spells step: 3 cantrips + 4 prepared to pick", /Cantrips/.test(modal().textContent) && /Prepared level-1 spells/.test(modal().textContent));
+    ["Guidance", "Sacred Flame", "Thaumaturgy", "Bless", "Cure Wounds", "Guiding Bolt", "Shield of Faith"].forEach(n => w.crToggle("spells", n, 0));
+    go("review");
+    check("review: everything ✓, Create enabled", !modal().querySelector("button.primary").disabled && /Everything checks out/.test(modal().textContent), [...modal().querySelectorAll(".hint")].map(h => h.textContent).join(" | "));
+    check("review shows HP 9+1 dwarf = 10… (d8 + CON +1 + 1)", /Hit Points\s*10/.test(modal().textContent), modal().textContent.match(/Hit Points[^A]*/));
+    go("background");
+    check("Back keeps the choices", G("UI.modal.draft.background") === "Acolyte" && G("UI.modal.draft.skills.length") === 2);
+    go("review"); w.crCreate();
+    check("Create adds the character and selects it", G("DB.characters.length") === nBefore + 1 && G("currentChar().name") === "Ilsa" && !G("UI.modal"));
+    check("built Cleric: Chain Shirt + Shield, Mace, 5 spells… saved", G(`(() => { const c = currentChar(); return wornArmor(c).name === "Chain Shirt" && shieldWorn(c) && c.actions.some(a => a.name === "Mace" && a.proficient) && c.actions.filter(a => a.kind === "spell").length >= 7; })()`)
+      && JSON.parse(w.localStorage.getItem(G("STORE_KEY"))).characters.some(c => c.name === "Ilsa"));
+    w.menuAction("delete");
+    // phase 4: starting above level 1
+    w.menuAction("new"); w.crSet("level", "5"); go("class"); w.crPickClass("Rogue");
+    check("level 5: subclass chips on the class step", [...modal().querySelectorAll(".crchips")][1].querySelectorAll(".chip").length === 4);
+    go("levels");
+    check("Levels step: one ASI row (Rogue 4) + features list", modal().querySelectorAll(".crlevel").length === 1 && /Uncanny Dodge/.test(modal().textContent));
+    w.crLevelFeat(4, "Sharpshooter");
+    check("one-score feat picks its score itself", G("JSON.stringify(UI.modal.draft.levels)") === JSON.stringify([{ level: 4, feat: "Sharpshooter", abilities: { dex: 1 } }]));
+    w.crLevelFeat(4, "Ability Score Improvement"); w.crLevelAsi(4, 1, "dex"); w.crLevelAsi(4, 2, "dex");
+    check("ASI: same score twice = +2", G("JSON.stringify(UI.modal.draft.levels[0].abilities)") === JSON.stringify({ dex: 2 }));
+    w.crLevelAsi(4, 2, "con");
+    check("ASI: two scores = +1 each", G("JSON.stringify(UI.modal.draft.levels[0].abilities)") === JSON.stringify({ dex: 1, con: 1 }));
+    w.crHpMode("roll"); w.crRollHp();
+    check("HP rolls: one d8 per level 2-5", G("UI.modal.draft.hp.length") === 4 && G("UI.modal.draft.hp.every(r => r >= 1 && r <= 8)") && modal().querySelectorAll(".crgrid input[type=number]").length === 4);
+    w.crSet("level", "3");
+    check("lowering the level drops later picks and rolls", G("UI.modal.draft.levels.length") === 0 && G("UI.modal.draft.hp.length") === 2);
+    w.closeModal();
+    // phase 6: the level-up dialog on a dialog-built character
+    G(`(() => { const c = buildCharacter(Object.assign(emptyDraft(), { name: "LU Elf", level: 5, cls: "Rogue", subclass: "Assassin",
+      skills: ["Acrobatics", "Athletics", "Deception", "Investigation"], expertise: ["Stealth", "Sleight of Hand"], background: "Criminal",
+      bonus: { dex: 2, int: 1 }, species: "Elf", lineage: "Wood Elf", spellAbility: "wis", speciesSkills: ["Insight"],
+      languages: ["Common", "Elvish", "Dwarvish", "Halfling"], method: "points", base: { str: 12, dex: 15, con: 13, int: 12, wis: 10, cha: 8 },
+      levels: [{ level: 4, feat: "Sharpshooter", abilities: { dex: 1 } }], masteries: ["Shortbow", "Dagger"] }));
+      DB.characters.push(c); DB.currentId = c.id; UI.tab = "sheet"; render(); })()`);
+    const hpBefore = G("currentChar().maxHp");
+    w.openLevelUp();
+    const lvm = () => d.querySelector("#modalRoot .modal-body");
+    check("level-up dialog: Expertise section, Apply locked", /Expertise/.test(lvm().textContent) && lvm().querySelector("button.primary").disabled);
+    w.luToggle("expertise", "Acrobatics", 2); w.luToggle("expertise", "Deception", 2);
+    w.luHpMode("roll");
+    check("roll mode waits for a roll", lvm().querySelector("button.primary").disabled && /Roll your d8/.test(lvm().textContent));
+    w.luHpSet("7");
+    check("rolled 7: +8 shown, Apply unlocked", /\+8 max HP/.test(lvm().textContent) && !lvm().querySelector("button.primary").disabled);
+    w.applyLevelUp();
+    check("applied: Rogue 6, Expertise, +8 HP, recorded", G(`(() => { const c = currentChar(); return c.classes[0].level === 6 && c.skills.Acrobatics === 2 && c.skills.Deception === 2
+      && c.maxHp === ${hpBefore} + 8 && c.origin.levels.slice(-1)[0].hp === 7; })()`));
+    check("applied: Rogue 6 features on the sheet, logged", G(`currentChar().state.log.some(l => /Level up: Rogue 6/.test(l.msg))`));
+    w.undoLast();
+    check("↶ undoes the whole level-up", G("currentChar().classes[0].level") === 5 && G("currentChar().skills.Acrobatics") === 1 && G("currentChar().maxHp") === hpBefore);
+    // DM rules: Apply despite an unmet rule (no Expertise picked), after a confirmation; bonus feat recorded
+    w.openLevelUp(); w.luSet("dm", true); w.luFeat(6, "Tough");
+    check("DM rules: Apply enabled despite ⚠", !lvm().querySelector("button.primary").disabled && /DM rules/.test(lvm().querySelector("button.primary").textContent));
+    w.applyLevelUp();
+    check("DM rules: applied with Tough as a bonus feat, flagged in the record", G(`(() => { const c = currentChar(), l = c.origin.levels.slice(-1)[0];
+      return c.classes[0].level === 6 && c.options.concat(c.actions).some(x => x.name === "Tough (feat)") && l.dm && l.deviations.length > 0; })()`));
+    w.menuAction("delete");
+
+    // armor in the inventory: wear one at a time, quick-add, AC follows
+    G(`DB.currentId = DB.characters.find(c => c.name.startsWith("Sylas")).id; UI.tab = "sheet"; render()`);
+    const acNow = () => G(`computeStat(currentChar(), "ac").total`);
+    const ac0 = acNow();
+    w.addArmorItem("Studded Leather Armor");
+    check("added armor isn't worn while other armor is", !G(`currentChar().equipment.find(e => e.name === "Studded Leather Armor").equipped`) && acNow() === ac0);
+    const iStud = G(`currentChar().equipment.findIndex(e => e.name === "Studded Leather Armor")`);
+    w.toggleWorn(iStud);
+    check("wearing Studded Leather takes Leather off, AC +1", G(`currentChar().equipment.filter(e => e.equipped && armorEntry(e.name)).map(e => e.name).join()`) === "Studded Leather Armor" && acNow() === ac0 + 1);
+    check("equipment card shows WORN and the AC line", /WORN/.test(d.querySelector("#view-sheet").textContent) && /AC\s*\d+ — Studded Leather Armor/.test(d.querySelector("#view-sheet .acline").textContent));
+    w.undoLast();
+    check("↶ (one step) puts Leather back on", acNow() === ac0 && !G(`currentChar().equipment.find(e => e.name === "Studded Leather Armor").equipped`));
+    w.removeEquip(G(`currentChar().equipment.findIndex(e => e.name === "Studded Leather Armor")`));
+
+    // temporary effects: Longstrider from the Use dialog, chip in the combat bar, ✕ ends it
+    G(`(() => { const c = DB.characters.find(c => c.name.startsWith("Eldrin")); DB.currentId = c.id;
+      if (!c.actions.some(a => a.name === "Longstrider")) c.actions.push(spellFromLibrary("Longstrider", c)); UI.tab = "sheet"; render(); })()`);
+    const sp0 = G(`computeStat(currentChar(), "speed").total`);
+    w.openAction(G(`currentChar().actions.find(a => a.name === "Longstrider").id`));
+    check("Use dialog offers 'Effect on me' (checked)", /Effect on me:/.test(d.querySelector("#modalRoot").textContent) && d.querySelector("#modalRoot .crcheck input").checked);
+    w.doCommit();
+    check("Longstrider on: Speed +10 on the sheet, ⏳ chip in the combat bar", G(`computeStat(currentChar(), "speed").total`) === sp0 + 10
+      && /⏳ Longstrider/.test(d.querySelector(".combatbar").textContent) && /Effects on you/.test(d.querySelector("#view-sheet").textContent));
+    d.querySelector(".combatbar .cb-tag.fx button").click();
+    check("✕ on the chip ends it", G(`computeStat(currentChar(), "speed").total`) === sp0 && !d.querySelector(".combatbar .cb-tag.fx"));
+    w.eval(`document.querySelector("#fxName").value = "Potion of Speed"; document.querySelector("#fxTarget").value = "ac"; document.querySelector("#fxOp").value = "add"; document.querySelector("#fxValue").value = "2"`);
+    w.addCustomEffect();
+    check("custom effect: +2 AC until ended", G(`activeEffects(currentChar()).some(e => e.name === "Potion of Speed")`) && /Potion of Speed/.test(d.querySelector(".combatbar").textContent));
+    w.endEffect(G(`activeEffects(currentChar())[0].id`));
+    // effects from the party
+    G(`currentChar().state.tempHp = 0`);
+    w.pickSharedEffect("Inspiring Leader");
+    check("Inspiring Leader asks for the number", /Temporary HP \(their level/.test(d.querySelector("#view-sheet .fxask").textContent));
+    w.applySharedEffect("Inspiring Leader", "7"); w.pickSharedEffect("Inspiring Leader"); w.applySharedEffect("Inspiring Leader", "3");
+    check("Temporary HP 7, then 3 doesn't replace it", G(`currentChar().state.tempHp`) === 7 && G(`currentChar().state.log[0].msg`).includes("kept your 7"));
+    w.pickSharedEffect("Bardic Inspiration"); w.applySharedEffect("Bardic Inspiration", "d8");
+    check("Bardic Inspiration (d8) chip", /Bardic Inspiration \(d8\)/.test(d.querySelector(".combatbar").textContent));
+    w.pickSharedEffect("Guidance"); w.applySharedEffect("Guidance", "Stealth");
+    check("Guidance (Stealth): +d4 tag on Stealth", [...d.querySelectorAll("#view-sheet .skill")].some(b => /Stealth/.test(b.textContent) && /\+d4/.test(b.textContent)));
+    w.rollSkill("Stealth");
+    check("rolling Stealth adds the d4", /\+ 1d4 Guidance \(Stealth\) \d/.test(G(`currentChar().state.log[0].msg`)), G(`currentChar().state.log[0].msg`));
+    const hp0 = G(`currentChar().state.hp`), max0 = G(`currentChar().maxHp`), sp1 = G(`computeStat(currentChar(), "speed").total`), ac1 = G(`computeStat(currentChar(), "ac").total`);
+    w.pickSharedEffect("Aid"); w.applySharedEffect("Aid", "5");
+    check("Aid: max HP and HP +5 on the sheet", G(`hpMax(currentChar())`) === max0 + 5 && G(`currentChar().state.hp`) === hp0 + 5 && new RegExp(`/ ${max0 + 5}`).test(d.querySelector("#view-sheet .bignum").textContent));
+    w.pickSharedEffect("Haste");
+    check("Haste: Speed doubled, +2 AC", G(`computeStat(currentChar(), "speed").total`) === 2 * sp1 && G(`computeStat(currentChar(), "ac").total`) === ac1 + 2);
+    w.doLongRest();
+    check("Long Rest clears them; HP back to the normal max", G(`activeEffects(currentChar()).length`) === 0 && G(`currentChar().state.hp`) === max0);
+
+    // items as hubs: unequip greys the attack, the item panel builds a Fire Spear
+    G(`DB.currentId = DB.characters.find(c => c.name.startsWith("Sylas")).id; UI.tab = "sheet"; render()`);
+    const bowRow = () => G(`currentChar().equipment.findIndex(e => e.name === "Shortbow")`);
+    check("Shortbow row: EQUIPPED tag and ⚙", /EQUIPPED/.test(d.querySelectorAll("#view-sheet .equiprow")[bowRow()].textContent) && d.querySelectorAll("#view-sheet .equiprow")[bowRow()].querySelector(".eqgear"));
+    w.toggleWorn(bowRow());
+    G(`UI.tab = "actions"; render()`);
+    check("unequipped: the bow is greyed out in Actions", [...d.querySelectorAll("#view-actions .actionitem.inactive")].some(x => /Shortbow/.test(x.textContent) && /not equipped/.test(x.textContent)));
+    G(`UI.tab = "sheet"; render()`); w.toggleWorn(bowRow());
+    w.openItem(null);
+    const ip = () => d.querySelector("#modalRoot .modal-body");
+    check("＋ Magic item opens the item panel", G("UI.modal.kind") === "item" && /What it does/.test(ip().textContent));
+    w.itemSet("name", "Fire Spear"); w.itemSet("base", "Spear");
+    w.addItemPart("attack"); w.addItemPart("damage"); w.addItemPart("action");
+    w.itemSet("attunement", true); w.itemSet("attuned", true);
+    check("Fire Spear: attack, extra damage, power; attuned", /Fire Spear/.test(ip().textContent) && ip().querySelectorAll(".itempart").length === 3 && G(`attunedCount(currentChar())`) === 1);
+    w.itemSet("notes", "Hidden in a walking cane.\nGlows faintly near fire.");
+    check("item notes: kept, shown under the row", G(`currentChar().equipment.find(e => e.name === "Fire Spear").notes`).startsWith("Hidden")
+      && /Hidden in a walking cane/.test([...d.querySelectorAll("#view-sheet .equiprow")].find(r => /Fire Spear/.test(r.textContent)).querySelector(".eqnote").textContent));
+    w.closeModal();
+    const fsId = G(`currentChar().actions.find(a => a.name === "Fire Spear").id`);
+    w.openAction(fsId);
+    check("Use dialog: the extra damage is pre-ticked", /Fire Spear: extra damage/.test(d.querySelector("#modalRoot").textContent) && G(`UI.modal.sel.opts.size`) >= 1);
+    w.closeModal();
+    // modes + charges on the Fire Spear
+    w.openItem(G(`currentChar().equipment.find(e => e.name === "Fire Spear").id`));
+    w.itemSetCharges("max", 3); w.addItemPart("mode");
+    w.closeModal();
+    w.openAction(fsId);
+    const mt = () => [...d.querySelectorAll("#modalRoot .seg.modes button")].map(b => b.textContent);
+    check("Use dialog: modes One-handed, Two-handed, Thrown, Special", mt().join("|") === "One-handed|Two-handed (1d8)|Thrown (20/60 ft)|Special", mt());
+    w.pickMode(3);
+    check("Special mode: a save, costs 1 charge, the hit-only extra damage is unticked", /Dexterity save vs\. DC 15/.test(d.querySelector("#modalRoot").textContent) && /1 charge of Fire Spear/.test(d.querySelector("#modalRoot").textContent) && G(`UI.modal.sel.opts.size`) === 0);
+    w.doCommit();
+    check("charge spent: ⚡ 2/3 on the Equipment row", /⚡ 2\/3/.test([...d.querySelectorAll("#view-sheet .equiprow")].find(r => /Fire Spear/.test(r.textContent)).textContent));
+    w.removeEquip(G(`currentChar().equipment.findIndex(e => e.name === "Fire Spear")`));
+    check("deleting the item removes its parts (confirmed)", !G(`currentChar().actions.some(a => /^Fire Spear/.test(a.name)) || currentChar().options.some(o => /^Fire Spear/.test(o.name))`));
+
+    // Weapon Mastery picker in Edit → Character, pill in Actions
+    G(`DB.currentId = DB.characters.find(c => c.name.startsWith("Sylas")).id; delete currentChar().masteries; UI.tab = "edit"; UI.editTab = "character"; render()`);
+    check("Edit → Character: Weapon Mastery 0 / 2, not chosen yet", /Weapon Mastery — 0 \/ 2/.test(d.querySelector("#view-edit").textContent) && /Not chosen yet/.test(d.querySelector("#view-edit").textContent));
+    w.toggleMastery("Shortbow");
+    G(`UI.tab = "actions"; render()`);
+    check("mastered Shortbow: Vex pill in Actions", [...d.querySelectorAll("#view-actions .actionitem")].some(x => /Shortbow/.test(x.textContent) && x.querySelector(".pill.mastery")));
+    G(`UI.tab = "sheet"; render()`);
+
+    // what you need: DC on the sheet, AC in the Use dialog
+    G(`DB.currentId = DB.characters.find(c => c.name.startsWith("Sylas")).id; UI.tab = "sheet"; render()`);
+    w.setNextDC("15");
+    const dexBtn = () => [...d.querySelectorAll("#view-sheet .save")].find(b => /DEX/.test(b.textContent));
+    check("vs DC 15: DEX save (+7) shows 8+", dexBtn().querySelector(".needtag").textContent === "8+");
+    w.rollSave("dex");
+    check("the roll reports success/failure vs DC 15, then the DC clears", /vs DC 15: (✓ success|✗ failure)/.test(G(`currentChar().state.log[0].msg`)) && !G("UI.nextDC") && !d.querySelector("#view-sheet .needtag"));
+    w.openAction(G(`currentChar().actions.find(a => a.name === "Shortbow").id`));
+    w.eval(`UI.modal.targetAC = 15; renderActionModal()`);
+    check("Use dialog: target AC 15 → the d20 number needed", /hits on a total of 15\+ → you need \d+\+ on the d20 \(\d+%/.test(d.querySelector("#modalRoot").textContent));
+    w.doAttackRoll();
+    check("rolled: HIT or MISS vs AC 15", /(HIT|MISS) vs AC 15/.test(d.querySelector("#modalRoot .rollout").textContent));
+    w.closeModal();
+
+    // HP input, rest dialog
+    G(`DB.currentId = DB.characters.find(c => c.name.startsWith("Mira")).id; UI.tab = "sheet"; const c = currentChar(); c.state.hp = c.maxHp; c.state.tempHp = 0; render()`);
+    const hpN = () => G(`currentChar().state.hp`), mx = G(`currentChar().maxHp`);
+    w.eval(`document.querySelector("#hpAmount").value = "4"`); w.applyHpInput("temp");
+    w.eval(`document.querySelector("#hpAmount").value = "10"`); w.applyHpInput("damage");
+    check("typed damage: Temp HP 4 absorb first, then 6 from HP", G(`currentChar().state.tempHp`) === 0 && hpN() === mx - 6);
+    w.eval(`document.querySelector("#hpAmount").value = "2"`); w.applyHpInput("heal");
+    check("typed heal +2", hpN() === mx - 4);
+    G(`currentChar().state.slotsUsed[0] = 2`);
+    w.openRest("short");
+    check("short rest dialog: Hit Dice to spend", /Spend Hit Point Dice/.test(d.querySelector("#modalRoot").textContent));
+    const hd0 = G(`hitDicePools(currentChar())[0].used`);
+    w.spendHitDie(G(`hitDicePools(currentChar())[0].die`));
+    check("spending a Hit Die heals at least 1 and uses the die", hpN() > mx - 4 && G(`hitDicePools(currentChar())[0].used`) === hd0 + 1);
+    w.finishRest();
+    check("short rest summary in the Log: '+N HP from 1 Hit Die'", /^Short rest: \+\d+ HP from 1 Hit Die/.test(G(`currentChar().state.log[0].msg`)), G(`currentChar().state.log[0].msg`));
+    G(`currentChar().state.hp = 5`);
+    w.openRest("long");
+    check("long rest preview: HP and the 2 spell slots", new RegExp(`\\+${mx - 5} HP`).test(d.querySelector("#modalRoot").textContent) && /2 spell slots/.test(d.querySelector("#modalRoot").textContent));
+    w.finishRest();
+    check("long rest done: full HP, slots back, summary logged", hpN() === mx && G(`currentChar().state.slotsUsed[0]`) === 0 && /^Long rest: \+\d+ HP/.test(G(`currentChar().state.log[0].msg`)));
+    w.undoLast();
+    check("↶ undoes the whole rest", hpN() === 5 && G(`currentChar().state.slotsUsed[0]`) === 2);
+    // item proficiency in the panel
+    const iTools = G(`currentChar().equipment.findIndex(e => !isArmorItem(e))`);
+    w.openItem(G(`currentChar().equipment[${iTools}].id`)); w.itemSet("prof", true); w.closeModal();
+    check("item panel: Proficient → PROF tag", !!d.querySelectorAll("#view-sheet .equiprow")[iTools].querySelector(".proftag"));
+
+    // QoL: fold cards, favorites, greyed-out actions, dice roller
+    G(`DB.currentId = DB.characters.find(c => c.name.startsWith("Sylas")).id; currentChar().state.econ = { action: false, bonus: false, reaction: false }; UI.tab = "sheet"; render()`);
+    const notesCard = () => [...d.querySelectorAll("#view-sheet .card")].find(c => c.firstElementChild && c.firstElementChild.textContent.trim() === "Notes");
+    notesCard().firstElementChild.click();
+    G("renderSheet()");
+    check("tap a card title: folded, and it stays folded after re-render", notesCard().classList.contains("collapsed") && G(`DB.settings.closedCards.includes("Notes")`));
+    notesCard().firstElementChild.click();
+    check("tap again: open", !notesCard().classList.contains("collapsed"));
+    const sbId = G(`currentChar().actions.find(a => a.name === "Shortbow").id`);
+    w.openAction(sbId); w.toggleFavorite(sbId); w.closeModal();
+    check("★ favorite: Shortbow on the sheet's favorites strip", [...d.querySelectorAll("#view-sheet .favs .fav")].some(f => /Shortbow/.test(f.textContent)));
+    w.openAction(sbId); w.doCommit();
+    G(`UI.tab = "actions"; render()`);
+    check("after using the Action: Shortbow greyed out, 'Action used'", [...d.querySelectorAll("#view-actions .actionitem.inactive")].some(x => /Shortbow/.test(x.textContent) && /Action used/.test(x.textContent)));
+    G(`UI.tab = "sheet"; render()`);
+    w.eval(`document.querySelector("#freeRoll").value = "4d6kh3"`); w.doFreeRoll();
+    check("dice roller: '🎲 4d6kh3: N' in the Log", /^🎲 4d6kh3: \d+/.test(G(`currentChar().state.log[0].msg`)));
+    w.toggleFavorite(sbId); w.closeModal && w.closeModal();
+
+    // #12 arrange the sheet
+    G(`UI.tab = "sheet"; render()`);
+    w.menuAction("arrange");
+    const colKeys = () => G(`currentLayout()`);
+    check("arrange mode: bar and ▲▼⇄ on every card", !!d.querySelector("#view-sheet .arrangebar") && d.querySelectorAll("#view-sheet .sheetcols .card").length === d.querySelectorAll("#view-sheet .cardmove").length);
+    const before = colKeys(), ni = before[1].indexOf("Notes");
+    w.moveCard("Notes", "up");
+    check("▲ moves Notes up one", colKeys()[1].indexOf("Notes") === ni - 1);
+    w.moveCard("Notes", "side");
+    G("renderSheet()");
+    check("⇄ moves it to the other column, kept after re-render", colKeys()[0][0] === "Notes" && !colKeys()[1].includes("Notes"));
+    w.resetLayout();
+    check("Reset: back to the default order", JSON.stringify(colKeys()) === JSON.stringify(before));
+    w.toggleArrange(false);
+    check("Done: controls gone", !d.querySelector("#view-sheet .cardmove") && !d.querySelector("#view-sheet .arrangebar"));
+
+    // magic bonus in the item panel, options attach to items
+    G(`DB.currentId = DB.characters.find(c => c.name.startsWith("Sylas")).id; UI.tab = "sheet"; render()`);
+    const bowRowId = G(`currentChar().equipment.find(e => e.name === "Shortbow").id`), bowAct = G(`currentChar().actions.find(a => a.name === "Shortbow").id`);
+    const hit0 = G(`resolveSelection(currentChar(), currentChar().actions.find(a => a.name === "Shortbow"), { opts: new Set(), slotLevel: null, optSlots: {}, useFree: false }).attackBonus`);
+    w.openItem(bowRowId); w.itemSet("bonus", 1); w.closeModal();
+    check("Magic bonus +1: '+1' tag on the row, +1 to hit", /\+1/.test([...d.querySelectorAll("#view-sheet .equiprow")].find(r => /Shortbow/.test(r.textContent)).querySelector(".proftag.magic").textContent)
+      && G(`resolveSelection(currentChar(), currentChar().actions.find(a => a.name === "Shortbow"), { opts: new Set(), slotLevel: null, optSlots: {}, useFree: false }).attackBonus`) === hit0 + 1);
+    G(`UI.tab = "edit"; UI.editTab = "actions"; UI.editActionId = "${bowAct}"; render()`);
+    check("Edit → Actions: 'Part of Shortbow' with the item's +1, 'Other to-hit bonus'", /Part of Shortbow \(magic \+1/.test(d.querySelector("#view-edit").textContent) && /Other to-hit bonus/.test(d.querySelector("#view-edit").textContent));
+    G(`UI.editTab = "options"; render()`);
+    check("Edit → Options: no template picker any more, a pointer to the item panel", !d.querySelector("#itemPick") && /Magic items .* live in the inventory/.test(d.querySelector("#view-edit").textContent));
+    const optId = G(`(() => { const o = makeOption({ name: "Cloak", applies: { mode: "none", tags: [], actionIds: [] }, modifiers: [{ target: "skill.Stealth", op: "advantage" }], source: { type: "custom", name: "" } }); currentChar().options.push(o); return o.id; })()`);
+    const cloakId = G(`(() => { const e = { id: uid(), name: "Elven Cloak", qty: 1, equipped: true }; currentChar().equipment.push(e); return e.id; })()`);
+    w.attachOptionToItem(optId, cloakId);
+    G(`currentChar().equipment.find(e => e.id === "${cloakId}").equipped = false`);
+    check("an option attached to the cloak switches off when the cloak is off", G(`skillEffects(currentChar(), "Stealth").roll`) <= 0 && G(`currentChar().options.find(o => o.id === "${optId}").source.itemId`) === cloakId);
+    G(`currentChar().options = currentChar().options.filter(o => o.id !== "${optId}"); currentChar().equipment = currentChar().equipment.filter(e => e.id !== "${cloakId}"); currentChar().equipment.find(e => e.id === "${bowRowId}").bonus = 0; UI.tab = "sheet"; render()`);
+
+    // inventory: drag the third row above the first with the ≡ handle
+    G(`DB.currentId = DB.characters.find(c => c.name.startsWith("Sylas")).id; UI.tab = "sheet"; render()`);
+    const names0 = G(`currentChar().equipment.map(e => e.name)`);
+    const rowsEl = [...d.querySelectorAll("#view-sheet .eqlist .equiprow")];
+    rowsEl.forEach((r, k) => { r.getBoundingClientRect = () => ({ top: 100 + k * 40, height: 40, bottom: 140 + k * 40, left: 0, right: 300, width: 300 }); });
+    check("every inventory row has a ≡ handle", rowsEl.every(r => r.querySelector(".draghandle")));
+    const handle = rowsEl[2].querySelector(".draghandle");
+    w.startPointerSort({ button: 0, clientY: 200, preventDefault() {}, target: handle, pointerId: 1 }, rowsEl[2], w.moveEquip);
+    handle.dispatchEvent(new w.MouseEvent("pointermove", { clientY: 105 }));
+    check("while dragging: the row is lifted, the rows it passes slide down to open the gap", rowsEl[2].classList.contains("dragging") && rowsEl[0].style.transform === "translateY(40px)" && rowsEl[1].style.transform === "translateY(40px)");
+    handle.dispatchEvent(new w.MouseEvent("pointerup", { clientY: 105 }));
+    const names1 = G(`currentChar().equipment.map(e => e.name)`);
+    check("dropped: the third item is first now, the rest keep their order", names1[0] === names0[2] && JSON.stringify(names1.slice(1)) === JSON.stringify([names0[0], names0[1], ...names0.slice(3)]));
+    w.undoLast();
+    check("↶ puts it back", JSON.stringify(G(`currentChar().equipment.map(e => e.name)`)) === JSON.stringify(names0));
+
+    // Edit lists: the same pointer sorter, within a group
+    G(`DB.currentId = DB.characters.find(c => c.name.startsWith("Sylas")).id; UI.tab = "edit"; UI.editTab = "actions"; UI.editActionId = null; render()`);
+    const wg = d.querySelector('#view-edit details.editgroup[data-key="weapons"]');
+    const wrows = [...wg.querySelectorAll(":scope > .actionitem")];
+    wrows.forEach((r, k) => { r.getBoundingClientRect = () => ({ top: 100 + k * 50, height: 50, bottom: 150 + k * 50, left: 0, right: 300, width: 300 }); });
+    const acts0 = G(`currentChar().actions.map(a => a.name)`), weap0 = wrows.map(r => r.querySelector(".nm").textContent.replace(/\s*weapon$/, "").trim());
+    const eh = wrows[2].querySelector(".draghandle");
+    eh.click();
+    check("tapping the handle doesn't open the editor", !G("UI.editActionId"));
+    w.startPointerSort({ button: 0, clientY: 220, preventDefault() {}, target: eh, pointerId: 1 }, wrows[2], (f, t) => w.moveItemTo("actions", f, t));
+    eh.dispatchEvent(new w.MouseEvent("pointermove", { clientY: 105 }));
+    check("Edit list: rows slide aside while dragging", wrows[2].classList.contains("dragging") && wrows[0].style.transform === "translateY(50px)");
+    eh.dispatchEvent(new w.MouseEvent("pointerup", { clientY: 105 }));
+    const weap1 = G(`currentChar().actions.filter(a => a.kind === "weapon").map(a => a.name)`);
+    check("dropped: the third weapon is first among the weapons; other actions keep their order",
+      weap1[0] === weap0[2] && JSON.stringify(G(`currentChar().actions.filter(a => a.kind !== "weapon").map(a => a.name)`)) === JSON.stringify(acts0.filter(n => !weap0.includes(n))), JSON.stringify([weap0, weap1]));
+    G(`UI.tab = "sheet"; render()`);
+
+    // phase 5: dice, prepared line, audit
+    w.menuAction("new"); go("abilities"); w.crPickMethod("roll"); w.crRoll();
+    check("4d6: six rolls of four dice, the lowest struck", modal().querySelectorAll(".crroll").length === 6 && modal().querySelectorAll(".die.dropped").length === 6 && modal().querySelector(".crdice.fresh"));
+    w.crSwap("str", G("UI.modal.draft.base.dex"));
+    check("…and no replay on the next re-render", !modal().querySelector(".crdice.fresh"));
+    w.closeModal();
+    G(`DB.currentId = DB.characters.find(c => c.name.startsWith("Mira")).id; UI.tab = "sheet"; render()`);
+    check("sheet: Prepared n / m line in the Spell Slots card", /Prepared \d+ \/ \d+/.test(d.querySelector("#view-sheet .preparedline").textContent));
+    w.menuAction("audit");
+    check("audit opens from the menu with findings", G("UI.modal.kind") === "audit" && modal().querySelectorAll(".audit").length > 5 && /Check against the rules/.test(modal().textContent));
+    w.closeModal();
+    check("no window errors after the dialog", errors.length === 0, errors);
+    }
 
     // export path shouldn't throw (jsdom lacks URL.createObjectURL — stub it)
     w.URL.createObjectURL = () => "blob:x"; w.URL.revokeObjectURL = () => {};
