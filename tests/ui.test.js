@@ -129,6 +129,8 @@ setTimeout(() => {
     check("preview changes nothing", JSON.stringify(w.currentChar()) === sylBefore);
     check("Apply locked until the multiclass skill is picked", d.querySelector("#modalRoot button.primary").disabled && /choose 1 skill/.test(d.querySelector("#modalRoot").textContent));
     w.luToggle("skills", "Survival", 1);
+    check("Rogue 2 + Ranger 2 = 4 mastery picks asked (none chosen yet)", /Weapon Mastery/.test(d.querySelector("#modalRoot").textContent) && w.eval("validateLevelUp(currentChar(),'Ranger',UI.modal.lu).ctx.masteryNeed") === 4);
+    w.eval("validateLevelUp(currentChar(),'Ranger',UI.modal.lu).ctx.masteryPool.slice(0, 4).forEach(x => luToggle('masteries', x.name, 4))");
     check("…then unlocked", !d.querySelector("#modalRoot button.primary").disabled, w.eval("JSON.stringify(validateLevelUp(currentChar(), 'Ranger', UI.modal.lu).problems)"));
     w.applyLevelUp();
     const syl = w.currentChar();
@@ -507,7 +509,7 @@ setTimeout(() => {
       skills: ["Acrobatics", "Athletics", "Deception", "Investigation"], expertise: ["Stealth", "Sleight of Hand"], background: "Criminal",
       bonus: { dex: 2, int: 1 }, species: "Elf", lineage: "Wood Elf", spellAbility: "wis", speciesSkills: ["Insight"],
       languages: ["Common", "Elvish", "Dwarvish", "Halfling"], method: "points", base: { str: 12, dex: 15, con: 13, int: 12, wis: 10, cha: 8 },
-      levels: [{ level: 4, feat: "Sharpshooter", abilities: { dex: 1 } }] }));
+      levels: [{ level: 4, feat: "Sharpshooter", abilities: { dex: 1 } }], masteries: ["Shortbow", "Dagger"] }));
       DB.characters.push(c); DB.currentId = c.id; UI.tab = "sheet"; render(); })()`);
     const hpBefore = G("currentChar().maxHp");
     w.openLevelUp();
@@ -595,6 +597,14 @@ setTimeout(() => {
     check("charge spent: ⚡ 2/3 on the Equipment row", /⚡ 2\/3/.test([...d.querySelectorAll("#view-sheet .equiprow")].find(r => /Fire Spear/.test(r.textContent)).textContent));
     w.removeEquip(G(`currentChar().equipment.findIndex(e => e.name === "Fire Spear")`));
     check("deleting the item removes its parts (confirmed)", !G(`currentChar().actions.some(a => /^Fire Spear/.test(a.name)) || currentChar().options.some(o => /^Fire Spear/.test(o.name))`));
+
+    // Weapon Mastery picker in Edit → Character, pill in Actions
+    G(`DB.currentId = DB.characters.find(c => c.name.startsWith("Sylas")).id; delete currentChar().masteries; UI.tab = "edit"; UI.editTab = "character"; render()`);
+    check("Edit → Character: Weapon Mastery 0 / 2, not chosen yet", /Weapon Mastery — 0 \/ 2/.test(d.querySelector("#view-edit").textContent) && /Not chosen yet/.test(d.querySelector("#view-edit").textContent));
+    w.toggleMastery("Shortbow");
+    G(`UI.tab = "actions"; render()`);
+    check("mastered Shortbow: Vex pill in Actions", [...d.querySelectorAll("#view-actions .actionitem")].some(x => /Shortbow/.test(x.textContent) && x.querySelector(".pill.mastery")));
+    G(`UI.tab = "sheet"; render()`);
 
     // phase 5: dice, prepared line, audit
     w.menuAction("new"); go("abilities"); w.crPickMethod("roll"); w.crRoll();

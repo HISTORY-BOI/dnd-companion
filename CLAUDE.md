@@ -82,7 +82,12 @@ Decisions already made with the user (don't relitigate):
   `itemCharges` (cost from `item.charges {max, reset: long|short|dawn, regain}`, spent in
   `state.charges[itemId]`, `restoreCharges` on rests) and `modes[]`; `actionModes(ch, a)` = "Normal"
   + Versatile/Thrown derived from the library weapon + custom modes, `effectiveAction(ch, a, i)` is
-  what the Use dialog resolves (same id; mode fields override damage/attack/save/DC/time/charges), `coins{pp,gp,ep,sp,cp}`, `languages[]` (strings; quick-pick from
+  what the Use dialog resolves (same id; mode fields override damage/attack/save/DC/time/charges),
+  Weapon Mastery: `ch.masteries` (weapon kinds; unset = not chosen yet → every weapon shows its
+  property with a reminder), `masteryCount` from `CLASS_CORE[cls].mastery` level maps (+ Weapon Master
+  feat), `masteryEligible` (proficiency from any class; Barbarian alone = melee only), `masteryNote`
+  in the Use dialog with Topple's DC / Graze's damage worked out, only on attack-roll modes; picked in
+  Edit → Character, the creation dialog (Class step) and the level-up dialog, `coins{pp,gp,ep,sp,cp}`, `languages[]` (strings; quick-pick from
   `LANGUAGES`, any custom name allowed), `notes` (free text, saved on input without re-render),
   `resources[{id,name,max,reset,style}]`, `actions[]`, `options[]`,
   `portrait` (data-URI or null), `saveProfs` (optional ability list; unset = first class's

@@ -1,6 +1,6 @@
 # Plan: items as hubs (#34, #16, #5) and attack modes
 
-Status: A and C done · weapon mastery next · Decided 2026-12-23: **hub model** (A), unequipped weapons stay **greyed out**,
+Status: done (A, C, charges, Weapon Mastery) · Decided 2026-12-23: **hub model** (A), unequipped weapons stay **greyed out**,
 **attunement** and **attack modes** (C) in the same round; item panel opens from the Equipment card;
 item charges included (a second attack like Flame Burst usually costs one).
 
@@ -69,4 +69,12 @@ Saving an item as a reusable template ("send Mira my Fire Spear"), item rarity (
   options for it, so a hit-only bonus drops out of a save mode. The item panel's "＋ Second way to
   attack" adds a save mode (DC 15, 3d6 fire, 1 charge if the item has charges) to its attack;
   "＋ Another attack or power" stays for powers that aren't a way of swinging the weapon.
+- **Weapon Mastery** (asked for mid-round): `CLASS_CORE[cls].mastery` holds the kinds per level,
+  read off the Barbarian (p. 52: 2/3/4 at 1/4/10, melee only) and Fighter (p. 92: 3/4/5/6 at
+  1/4/10/16) tables; Paladin, Ranger and Rogue stay at 2; the Weapon Master feat adds one.
+  `ch.masteries` holds the chosen weapon kinds (Edit → Character, creation Class step, level-up when
+  the count grows — multiclassing adds the new class's kinds, they don't merge). The Use dialog
+  shows the property only for mastered weapons and only on attack-roll modes, with Topple's DC and
+  Graze's damage worked out; the old "Mastery (…)" procedure text of library weapons is suppressed.
+  Sheets that never chose show every property with a reminder, and the audit asks to choose.
 

@@ -47,9 +47,13 @@
         "gp": 75
       }
     ],
-    "level1": {
-      "weaponMastery": 2
-    }
+    "mastery": {
+      "1": 2,
+      "4": 1,
+      "10": 1
+    },
+    "masteryMelee": true,
+    "level1": {}
   },
   "Bard": {
     "page": 59,
@@ -369,8 +373,13 @@
         "gp": 155
       }
     ],
+    "mastery": {
+      "1": 3,
+      "4": 1,
+      "10": 1,
+      "16": 1
+    },
     "level1": {
-      "weaponMastery": 3,
       "choices": [
         {
           "name": "Fighting Style",
@@ -498,9 +507,11 @@
         "gp": 150
       }
     ],
+    "mastery": {
+      "1": 2
+    },
     "level1": {
-      "prepared": 2,
-      "weaponMastery": 2
+      "prepared": 2
     }
   },
   "Ranger": {
@@ -580,9 +591,11 @@
         "gp": 150
       }
     ],
+    "mastery": {
+      "1": 2
+    },
     "level1": {
-      "prepared": 2,
-      "weaponMastery": 2
+      "prepared": 2
     }
   },
   "Rogue": {
@@ -674,8 +687,10 @@
         "gp": 100
       }
     ],
+    "mastery": {
+      "1": 2
+    },
     "level1": {
-      "weaponMastery": 2,
       "languages": [
         "Thieves' Cant"
       ]

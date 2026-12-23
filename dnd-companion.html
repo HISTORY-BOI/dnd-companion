@@ -593,6 +593,7 @@ details.editgroup > summary .count { font-weight: 500; opacity: .7; }
 .worntag.attune.on { background: #7a4dd8; }
 .partcount { font-size: 11px; }
 .charges { font-size: 13px; color: #b07800; white-space: nowrap; }
+.pill.mastery { background: rgba(122,77,216,.13); color: #6b3fd0; }
 .seg.modes button { white-space: nowrap; }
 .eqgear { font: inherit; background: none; border: none; color: var(--ink-soft); font-size: 15px; padding: 2px 6px; cursor: pointer; }
 .actionitem.inactive { opacity: .5; }
@@ -814,7 +815,9 @@ const CLASS_INFO = {
 //  equipment: the A/B(/C) options. Item = [name, qty] with the book's name (weapons and armor match
 //           WEAPON_LIBRARY / ARMOR_LIBRARY, "Shield" is the shield); a third element "choice" means
 //           "one of your choice of this kind", "tool" means "the tool you chose above".
-//  level1:  cantrips / prepared (level-1 spells to prepare) / spellbook, weaponMastery (kinds),
+//  mastery: { classLevel: kinds } of Weapon Mastery gained (Barbarian/Fighter tables pp. 52, 92;
+//           Paladin/Ranger/Rogue stay at 2); masteryMelee: Barbarian picks melee weapons only.
+//  level1:  cantrips / prepared (level-1 spells to prepare) / spellbook,
 //           languages (fixed), choices (picked once, text for now).
 //  asi:     levels with "Ability Score Improvement or a feat" when not 4/8/12/16 (ASI_LEVELS);
 //           every class also gets an Epic Boon at 19.
@@ -826,7 +829,7 @@ const CLASS_CORE = {
     equipment: [
       { id: "A", items: [["Greataxe", 1], ["Handaxe", 4], ["Explorer's Pack", 1]], gp: 15 },
       { id: "B", items: [], gp: 75 }],
-    level1: { weaponMastery: 2 } },
+    mastery: { 1: 2, 4: 1, 10: 1 }, masteryMelee: true, level1: {} },
   "Bard": { page: 59, expertise: { 2: 2, 9: 2 },
     skills: { choose: 3, from: "any" },
     weapons: { simple: true }, armor: ["light"], tools: { choose: 3, kind: "Musical Instrument" },
@@ -861,7 +864,8 @@ const CLASS_CORE = {
       { id: "A", items: [["Chain Mail", 1], ["Greatsword", 1], ["Flail", 1], ["Javelin", 8], ["Dungeoneer's Pack", 1]], gp: 4 },
       { id: "B", items: [["Studded Leather Armor", 1], ["Scimitar", 1], ["Shortsword", 1], ["Longbow", 1], ["Arrows", 20], ["Quiver", 1], ["Dungeoneer's Pack", 1]], gp: 11 },
       { id: "C", items: [], gp: 155 }],
-    level1: { weaponMastery: 3,
+    mastery: { 1: 3, 4: 1, 10: 1, 16: 1 },
+    level1: {
       choices: [{ name: "Fighting Style", page: 91, feat: "Fighting Style", text: "A Fighting Style feat of your choice (Defense is recommended)." }] } },
   "Monk": { page: 101,
     skills: { choose: 2, from: ["Acrobatics", "Athletics", "History", "Insight", "Religion", "Stealth"] },
@@ -876,21 +880,21 @@ const CLASS_CORE = {
     equipment: [
       { id: "A", items: [["Chain Mail", 1], ["Shield", 1], ["Longsword", 1], ["Javelin", 6], ["Holy Symbol", 1], ["Priest's Pack", 1]], gp: 9 },
       { id: "B", items: [], gp: 150 }],
-    level1: { prepared: 2, weaponMastery: 2 } },
+    mastery: { 1: 2 }, level1: { prepared: 2 } },
   "Ranger": { page: 119, expertise: { 2: 1, 9: 2 }, extraLanguages: { 2: 2 },
     skills: { choose: 3, from: ["Animal Handling", "Athletics", "Insight", "Investigation", "Nature", "Perception", "Stealth", "Survival"] },
     weapons: { simple: true, martial: true }, armor: ["light", "medium", "shield"], tools: [],
     equipment: [
       { id: "A", items: [["Studded Leather Armor", 1], ["Scimitar", 1], ["Shortsword", 1], ["Longbow", 1], ["Arrows", 20], ["Quiver", 1], ["Druidic Focus (sprig of mistletoe)", 1], ["Explorer's Pack", 1]], gp: 7 },
       { id: "B", items: [], gp: 150 }],
-    level1: { prepared: 2, weaponMastery: 2 } },
+    mastery: { 1: 2 }, level1: { prepared: 2 } },
   "Rogue": { page: 129, asi: [4, 8, 10, 12, 16], expertise: { 1: 2, 6: 2 }, extraLanguages: { 1: 1 },
     skills: { choose: 4, from: ["Acrobatics", "Athletics", "Deception", "Insight", "Intimidation", "Investigation", "Perception", "Persuasion", "Sleight of Hand", "Stealth"] },
     weapons: { simple: true, martial: ["finesse", "light"] }, armor: ["light"], tools: ["Thieves' Tools"],
     equipment: [
       { id: "A", items: [["Leather Armor", 1], ["Dagger", 2], ["Shortsword", 1], ["Shortbow", 1], ["Arrows", 20], ["Quiver", 1], ["Thieves' Tools", 1], ["Burglar's Pack", 1]], gp: 8 },
       { id: "B", items: [], gp: 100 }],
-    level1: { weaponMastery: 2, languages: ["Thieves' Cant"] } },
+    mastery: { 1: 2 }, level1: { languages: ["Thieves' Cant"] } },
   "Sorcerer": { page: 139,
     skills: { choose: 2, from: ["Arcana", "Deception", "Insight", "Intimidation", "Persuasion", "Religion"] },
     weapons: { simple: true }, armor: [], tools: [],
@@ -4051,7 +4055,7 @@ function emptyDraft() {
     equipChoices: {}, choices: {}, background: "", bgEquipment: "A", bonus: {}, species: "", size: "",
     lineage: "", spellAbility: "", speciesSkills: [], originFeat: "", languages: ["Common"],
     method: "standard", base: { str: 8, dex: 8, con: 8, int: 8, wis: 8, cha: 8 }, rolls: [],
-    levels: [], hp: "average", spells: [], alignment: "", notes: "", portrait: null };
+    levels: [], hp: "average", spells: [], masteries: [], alignment: "", notes: "", portrait: null };
 }
 
 // Sum of a { classLevel: count } map up to a level (Expertise, extra languages).
@@ -4145,6 +4149,17 @@ function featProblems(d, f, l, scores, taken) {
   return out;
 }
 
+// Weapon Mastery in a draft: how many kinds, and which weapons qualify.
+function draftMasteryCount(d) {
+  const core = CLASS_CORE[d.cls];
+  return (core ? countUpTo(core.mastery, +d.level || 1) : 0) + ((d.levels || []).some(x => /^Weapon Master/.test(x.feat || "")) ? 1 : 0);
+}
+function draftMasteryEligible(d) {
+  const core = CLASS_CORE[d.cls]; if (!core) return [];
+  const melee = core.masteryMelee && !(d.levels || []).some(x => /^Weapon Master/.test(x.feat || ""));
+  return WEAPON_LIBRARY.filter(w => weaponTrained(d, w) && (!melee || /Melee/.test(w.cat)));
+}
+
 // Every rule check of the dialog, per step. Pure. { ok, steps: { step: [problems] }, problems[] }
 function validateDraft(d) {
   const steps = { start: [], class: [], background: [], species: [], languages: [], abilities: [], levels: [], spells: [], details: [] };
@@ -4182,6 +4197,9 @@ function validateDraft(d) {
     if (exp.length !== wantExp) P("class", wantExp ? `Choose ${wantExp} skills for Expertise (${exp.length} chosen).` : "This class has no Expertise at this level.");
     const prof = draftSkillSources(d);
     exp.filter(s => !prof[s]).forEach(s => P("class", `Expertise needs proficiency: ${s} isn't one of your skills.`));
+    const wantM = draftMasteryCount(d), ms = d.masteries || [], okM = draftMasteryEligible(d).map(w => w.name);
+    if (ms.length !== wantM) P("class", wantM ? `Choose ${wantM} weapon kinds for Weapon Mastery (${ms.length} chosen).` : "This class has no Weapon Mastery.");
+    ms.filter(n => !okM.includes(n)).forEach(n => P("class", `Weapon Mastery: you aren't trained with ${n}${core.masteryMelee ? " (Barbarians master melee weapons)" : ""}.`));
   }
 
   // Background (p. 36)
@@ -4379,6 +4397,7 @@ function buildCharacter(d) {
     const sp = spellFromLibrary(n, ch); if (sp) ch.actions.push(sp);
   }
 
+  if (draftMasteryCount(d)) ch.masteries = (d.masteries || []).slice();
   // Hit Points (p. 42): max Hit Die + CON at level 1, then the fixed value (or a roll) + CON.
   const die = parseInt(info.hitDie.slice(1), 10), con = mod(ch.abilities.con);
   let hp = die + con;
@@ -4722,6 +4741,51 @@ function restoreCharges(ch, kind) {
   }
 }
 
+// --- Weapon Mastery (PHB 2024: Barbarian, Fighter, Paladin, Ranger, Rogue; the Weapon Master
+// feat adds one). ch.masteries = the weapon kinds whose mastery property you can use (swap one
+// after a Long Rest). Unset (old sheets) = not chosen yet: every weapon shows its property with a
+// reminder; once chosen, only mastered weapons do.
+function masteryCount(ch, extraFeat) {
+  const fromClasses = (ch.classes || []).reduce((n, c) => n + countUpTo((CLASS_CORE[c.cls] || {}).mastery, c.level), 0);
+  const feat = [...(ch.actions || []), ...(ch.options || [])].some(x => featBaseName(x.name) === "Weapon Master") || extraFeat ? 1 : 0;
+  return fromClasses + feat;
+}
+// Weapon kinds you may pick: trained by a class with Weapon Mastery (Barbarian: melee only), or any
+// proficient Simple/Martial weapon through the Weapon Master feat.
+function masteryEligible(ch) {
+  const choices = (ch.origin || {}).choices || {};
+  const viaFeat = [...(ch.actions || []), ...(ch.options || [])].some(x => featBaseName(x.name) === "Weapon Master");
+  const masterers = (ch.classes || []).filter(c => (CLASS_CORE[c.cls] || {}).mastery);
+  if (!masterers.length && !viaFeat) return [];
+  const meleeOnly = !viaFeat && masterers.every(c => CLASS_CORE[c.cls].masteryMelee);   // Barbarian alone
+  return WEAPON_LIBRARY.filter(w => (ch.classes || []).some(c => weaponTrained({ cls: c.cls, choices }, w)) && (!meleeOnly || /Melee/.test(w.cat)));
+}
+function hasMastery(ch, action) {
+  const w = action.kind === "weapon" ? weaponBaseOf(ch, action) : null;
+  return !!w && Array.isArray(ch.masteries) && ch.masteries.includes(w.name);
+}
+// The mastery note for an attack, with its numbers (Topple's DC, Graze's damage).
+function masteryNote(ch, action, ctx) {
+  const w = action.kind === "weapon" ? weaponBaseOf(ch, action) : null;
+  if (!w || !w.mastery || action.attack !== "attack" || !masteryCount(ch)) return null;
+  const chosen = Array.isArray(ch.masteries);
+  if (chosen && !ch.masteries.includes(w.name)) return null;
+  const type = ((action.damage || [])[0] || {}).type || "damage";
+  const text = {
+    Topple: `On a hit you can force a Constitution save, DC ${8 + ctx.mod + ctx.pb}, or the target has the Prone condition.`,
+    Graze: `If the attack misses, the target still takes ${Math.max(0, ctx.mod)} ${type} damage (your ability modifier).`
+  }[w.mastery] || MASTERY_DESCRIPTIONS[w.mastery];
+  return `<b>Mastery (${esc(w.mastery)}):</b> ${esc(text)}${chosen ? "" : ` <span class="muted">— if you chose ${esc(w.name)} for Weapon Mastery (Edit → Character)</span>`}`;
+}
+function toggleMastery(name) {
+  const ch = currentChar(), list = ch.masteries = ch.masteries || [];
+  const i = list.indexOf(name);
+  if (i < 0 && list.length >= masteryCount(ch)) { alert(`You can use the mastery properties of ${masteryCount(ch)} kinds of weapons — take one off first (you can swap one after a Long Rest).`); return; }
+  snapshot(`mastery ${name}`);
+  if (i >= 0) list.splice(i, 1); else list.push(name);
+  saveDB(); renderEdit();
+}
+
 function cantripTier(level) { return 1 + (level >= 5 ? 1 : 0) + (level >= 11 ? 1 : 0) + (level >= 17 ? 1 : 0); }
 
 function scaleTerms(terms, mult) {
@@ -4980,7 +5044,12 @@ function resolveSelection(ch, action, sel) {
     }
   }
   if (r.healing) r.steps.push(`<b>Healing:</b> restore <b>${fmtTerms(r.healing.terms)}</b> HP.`);
-  if (action.procedure) r.notes.unshift(esc(noteTokens(action.procedure, ctx)));
+  // A library weapon's procedure is just its mastery text — shown through masteryNote instead.
+  const wLib = action.kind === "weapon" ? weaponBaseOf(ch, action) : null;
+  const genProc = wLib && action.procedure === `Mastery (${wLib.mastery}): ${MASTERY_DESCRIPTIONS[wLib.mastery]}`;
+  if (action.procedure && !genProc) r.notes.unshift(esc(noteTokens(action.procedure, ctx)));
+  const mn = masteryNote(ch, action, ctx);
+  if (mn) r.notes.push(mn);
   return r;
 }
 
@@ -5758,7 +5827,7 @@ function renderActions() {
     const ist = itemState(ch, itemOf(ch, a));
     return `<div class="actionitem${ist.active ? "" : " inactive"}" onclick="openAction('${a.id}')">
       <div class="info">
-        <div class="nm">${esc(a.name)} <span class="pill ${esc(a.time)}">${cap(a.time || "")}</span>${lvlPill}${a.concentration ? ` <span class="pill">Conc.</span>` : ""}${ist.active ? "" : ` <span class="pill">${esc(ist.why)}</span>`}</div>
+        <div class="nm">${esc(a.name)} <span class="pill ${esc(a.time)}">${cap(a.time || "")}</span>${lvlPill}${a.concentration ? ` <span class="pill">Conc.</span>` : ""}${ist.active ? "" : ` <span class="pill">${esc(ist.why)}</span>`}${hasMastery(ch, a) ? ` <span class="pill mastery" title="${esc(MASTERY_DESCRIPTIONS[weaponBaseOf(ch, a).mastery])}">${esc(weaponBaseOf(ch, a).mastery)}</span>` : ""}</div>
         <div class="desc">${esc(a.description || "")}</div>
       </div>
       <div class="dmg">${d.main}<span class="sub">${esc(d.sub)}</span></div>
@@ -5986,7 +6055,7 @@ const MULTICLASS_PICKS = {
 };
 function emptyLevelUp() {
   return { hp: "average", subclass: "", feat: "", abilities: {}, fightingStyle: "", expertise: [], languages: [],
-    skills: [], tool: "", choices: {}, spells: [], lineage: "", dm: false };
+    skills: [], tool: "", choices: {}, spells: [], lineage: "", masteries: [], dm: false };
 }
 function openLevelUp() { UI.modal = { kind: "levelup", cls: currentChar().classes[0].cls, lu: emptyLevelUp() }; renderLevelUpModal(); }
 
@@ -6051,7 +6120,12 @@ function levelUpContext(ch, cls, lu) {
   const hasLineageSpells = !!(sc && sc.lineage && sc.lineage.options.some(o => o.spells));
   const needLineage = hasLineageSpells && !known && T >= 3;
   const lineageSpells = lin ? Object.entries(lin.spells || {}).filter(([at, n]) => T >= +at && !ch.actions.some(a => a.name === n)).map(([at, n]) => ({ at: +at, name: n })) : [];
-  return { p, L, T, core, lib, subs, needSubclass, subclass, asi, expertise, fixedLanguages, languages, mc, mcSkills,
+  // Weapon Mastery: kinds after this level (+ Weapon Master if picked now) minus the ones chosen
+  const isWM = !!(lu.feat && /^Weapon Master/.test(featBaseName((findFeat(lu.feat) || {}).name || "")));
+  const masteryAfter = masteryCount(p.after, isWM), masteryNeed = Math.max(0, masteryAfter - (ch.masteries || []).length);
+  const masteryPool = masteryAfter ? masteryEligible(Object.assign({}, p.after, isWM ? { options: p.after.options.concat([{ name: "Weapon Master (feat)" }]) } : {}))
+    .filter(w => !(ch.masteries || []).includes(w.name)) : [];
+  return { p, L, T, core, lib, subs, needSubclass, masteryAfter, masteryNeed, masteryPool, subclass, asi, expertise, fixedLanguages, languages, mc, mcSkills,
     classChoices, fsFeature, cnt, have, newCantrips, newPrepared, maxSpell, granted, species, sc, lin, needLineage, lineageSpells,
     featCtx: sheetFeatContext(ch, cls, p.after.classes), taken: sheetFeatsTaken(ch) };
 }
@@ -6124,6 +6198,10 @@ function validateLevelUp(ch, cls, lu) {
     P("Skills", ctx.expertise ? `Choose ${ctx.expertise} skill${ctx.expertise === 1 ? "" : "s"} for Expertise (${(lu.expertise || []).length} chosen).` : "No Expertise at this level.");
   (lu.expertise || []).filter(s => !prof(s)).forEach(s => P("Skills", `Expertise needs proficiency: ${s}.`));
   (lu.expertise || []).filter(s => (ch.skills || {})[s] === 2).forEach(s => P("Skills", `${s} already has Expertise.`));
+  // Weapon Mastery picks
+  if ((lu.masteries || []).length !== ctx.masteryNeed)
+    P("Skills", ctx.masteryNeed ? `Weapon Mastery: choose ${ctx.masteryNeed} more weapon kind${ctx.masteryNeed === 1 ? "" : "s"} (${(lu.masteries || []).length} chosen).` : "No new Weapon Mastery at this level.");
+  (lu.masteries || []).filter(n => !ctx.masteryPool.some(w => w.name === n)).forEach(n => P("Skills", `Weapon Mastery: ${n} isn't one you can pick.`));
   // languages
   if ((lu.languages || []).length !== ctx.languages) P("Languages", ctx.languages ? `Choose ${ctx.languages} language${ctx.languages === 1 ? "" : "s"} (${(lu.languages || []).length} chosen).` : "No new language at this level.");
   (lu.languages || []).filter(l => (ch.languages || []).includes(l)).forEach(l => P("Languages", `You already know ${l}.`));
@@ -6235,6 +6313,9 @@ function renderLevelUpModal() {
     const profd = Object.keys(SKILLS).filter(s => (ch.skills || {})[s] >= 1 || lu.skills.includes(s));
     body += sec(`Expertise ${crCount(lu.expertise.length, ctx.expertise)}`, crChecks("expertise", profd, ctx.expertise, s => (ch.skills || {})[s] === 2 ? "already" : "", null, src("expertise")), "Skills");
   } else if (v.problems.some(x => x.area === "Skills")) body += sec("Skills", "", "Skills");
+  if (ctx.masteryNeed) body += sec(`Weapon Mastery ${crCount(lu.masteries.length, ctx.masteryNeed)}`,
+    `<div class="hint">${(ch.masteries || []).length ? `You have ${esc(ch.masteries.join(", "))}; ` : ""}${ctx.masteryAfter} kinds in all after this level.</div>
+     ${crChecks("masteries", ctx.masteryPool.map(w => w.name), ctx.masteryNeed, null, n => `${n} — ${libraryWeapon(n).mastery}`, src("masteries"))}`, "Skills");
   if (ctx.fixedLanguages.length || ctx.languages) {
     const pool = LANGUAGES.standard.concat(LANGUAGES.rare).filter(l => !(ch.languages || []).includes(l) && !ctx.fixedLanguages.includes(l));
     body += sec(`Languages${ctx.languages ? " " + crCount(lu.languages.length, ctx.languages) : ""}`,
@@ -6329,6 +6410,7 @@ function applyLevelUp() {
   for (const c of ctx.classChoices) if (c.feat && lu.choices[c.name]) applyFeat(ch, lu.choices[c.name], { via: cls });
   for (const s of lu.skills || []) ch.skills[s] = Math.max(ch.skills[s] || 0, 1);
   for (const s of lu.expertise || []) ch.skills[s] = 2;
+  if ((lu.masteries || []).length) ch.masteries = [...new Set([...(ch.masteries || []), ...lu.masteries])];
   ch.languages = [...new Set([...(ch.languages || []), ...ctx.fixedLanguages, ...(lu.languages || [])])];
   const tools = ((ctx.mc || {}).tools || []).concat(lu.tool ? [lu.tool] : []);
   for (const t of tools) { const e = ch.equipment.find(x => x.name === t); if (e) e.prof = true; else ch.equipment.push({ id: uid(), name: t, qty: 1, prof: true }); }
@@ -6544,6 +6626,13 @@ function editCharacterHtml(ch) {
       <button class="btn small" style="align-self:flex-end" onclick="addBackground($('#bgPick').value)">＋ Apply background</button>
       <button class="btn small" style="align-self:flex-end" onclick="addClassFeaturesForCharacter()">＋ Add class features</button>
     </div>
+    ${masteryCount(ch) ? (() => {
+      const max = masteryCount(ch), list = Array.isArray(ch.masteries) ? ch.masteries : [];
+      return `<fieldset style="margin-top:10px"><legend>Weapon Mastery — ${list.length} / ${max}</legend>
+        <div class="hint">The weapon kinds whose mastery property you can use. You can swap one after a Long Rest.${Array.isArray(ch.masteries) ? "" : " <b>Not chosen yet</b> — until you do, every weapon shows its property with a reminder."}</div>
+        <div class="crgrid">${masteryEligible(ch).map(w => { const on = list.includes(w.name), full = !on && list.length >= max;
+          return `<label class="crcheck${on ? " on" : ""}${full ? " dis" : ""}"><input type="checkbox" ${on ? "checked" : ""} ${full ? "disabled" : ""} onchange="toggleMastery(${jsArg(w.name)})"><span>${esc(w.name)}<small>${esc(w.mastery)}: ${esc(MASTERY_DESCRIPTIONS[w.mastery])}</small></span></label>`; }).join("")}</div></fieldset>`;
+    })() : ""}
     <div class="hint">Armor Class ${computeStat(ch, "ac").total} comes from what you wear: tick <b>WORN</b> on an armor or Shield in the sheet's Equipment card.
       Magic armor bonuses, rings and house rules go in as Options (target "Armor Class").${armorNotes(ch).length ? " " + armorNotes(ch).map(esc).join(" ") : ""}</div>
     <div class="formrow" style="align-items:center">
@@ -7314,7 +7403,7 @@ function crSet(key, value, rerender) {
   const d = crDraft();
   d[key] = value;
   if (key === "cls") {
-    Object.assign(d, { subclass: "", skills: [], expertise: [], tools: [], equipment: "A", equipChoices: {}, choices: {}, spells: [] });
+    Object.assign(d, { subclass: "", skills: [], expertise: [], tools: [], equipment: "A", equipChoices: {}, choices: {}, spells: [], masteries: [] });
     if (d.method === "standard") d.base = crSuggested(value);
   }
   if (key === "background") {
@@ -7508,6 +7597,10 @@ function crClass(d) {
         ${FEAT_LIBRARY.filter(f => f.cat === c.feat).map(f => `<option value="${esc(featBaseName(f.name))}" ${cur === featBaseName(f.name) ? "selected" : ""}>${esc(featBaseName(f.name))}</option>`).join("")}</select></label></div>`;
     else out += `<div class="formrow"><label style="flex:1">${esc(c.text)} <input type="text" value="${esc(cur)}" oninput="crDraft().choices[${jsArg(c.name)}]=this.value"></label></div>`;
   }
+  const wantM = draftMasteryCount(d);
+  if (wantM) out += `<h3>Weapon Mastery ${crCount(d.masteries.length, wantM)}</h3>
+    <div class="hint">The weapon kinds whose mastery property you can use${core.masteryMelee ? " (melee weapons)" : ""} — swap one after any Long Rest.</div>
+    ${crChecks("masteries", draftMasteryEligible(d).map(w => w.name), wantM, null, n => `${n} — ${libraryWeapon(n).mastery}`)}`;
   const exp = countUpTo(core.expertise, +d.level);
   if (exp) {
     const prof = Object.keys(draftSkillSources(d));
@@ -7933,6 +8026,15 @@ function auditCharacter(ch) {
     if (r.prepared > r.wantPrepared) F("warn", "Spells", `${r.prepared} prepared ${r.cls} spells — the table allows ${r.wantPrepared} at level ${ch.classes.find(c => c.cls === r.cls).level} (p. ${r.page}).`);
     else F(r.prepared === r.wantPrepared ? "ok" : "info", "Spells", `${r.cls}: ${r.prepared} / ${r.wantPrepared} prepared${r.wantCantrips ? `, ${r.cantrips} / ${r.wantCantrips} cantrips` : ""}.`);
     if (r.cantrips > r.wantCantrips) F("warn", "Spells", `${r.cantrips} ${r.cls} cantrips — the table allows ${r.wantCantrips}.`);
+  }
+
+  // Weapon Mastery
+  const mCount = masteryCount(ch);
+  if (mCount) {
+    if (!Array.isArray(ch.masteries)) F("warn", "Weapon Mastery", `Choose ${mCount} weapon kinds for Weapon Mastery in Edit → Character — until then every weapon shows its property.`);
+    else if (ch.masteries.length > mCount) F("warn", "Weapon Mastery", `${ch.masteries.length} mastered weapon kinds; you can have ${mCount}.`);
+    else if (ch.masteries.length < mCount) F("info", "Weapon Mastery", `${ch.masteries.length} of ${mCount} weapon kinds chosen (${ch.masteries.join(", ") || "none"}).`);
+    else F("ok", "Weapon Mastery", `${ch.masteries.join(", ")}.`);
   }
 
   // Lineage spells: free once per Long Rest (Elf, Gnome, Tiefling)

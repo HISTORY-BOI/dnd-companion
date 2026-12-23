@@ -608,7 +608,7 @@ const elf = () => Object.assign(emptyDraft(), {
   species: "Elf", lineage: "Wood Elf", spellAbility: "wis", speciesSkills: ["Insight"],
   languages: ["Common", "Elvish", "Dwarvish", "Halfling"],
   method: "points", base: { str: 12, dex: 15, con: 13, int: 12, wis: 10, cha: 8 },
-  levels: [{ level: 4, feat: "Sharpshooter", abilities: { dex: 1 } }], alignment: "Chaotic Good" });
+  levels: [{ level: 4, feat: "Sharpshooter", abilities: { dex: 1 } }], masteries: ["Shortbow", "Dagger"], alignment: "Chaotic Good" });
 const v = validateDraft(elf());
 check("Wood Elf Assassin draft is valid", v.ok, JSON.stringify(v.problems));
 const ch = buildCharacter(elf());
@@ -765,6 +765,39 @@ check("multiclass Rogue 1: skill, 2 Expertise, Thieves' Cant + 1 language", vm.c
   && ["Multiclassing into Rogue", "Expertise", "language"].every(w => vm.problems.some(p => p.text.includes(w))));
 }
 
+// --- Weapon Mastery ---
+{
+  const mk = (cls, level, abil) => { const c = Object.assign(blankCharacter(cls), { classes: [{ cls, subclass: "", level }] }); Object.assign(c.abilities, abil || {}); return c; };
+  check("mastery counts: Barbarian 2/3/4 at 1/4/10, Fighter 6 at 16, Rogue 2, Wizard 0",
+    [1, 4, 10].map(l => masteryCount(mk("Barbarian", l))).join() === "2,3,4" && masteryCount(mk("Fighter", 16)) === 6 && masteryCount(mk("Rogue", 9)) === 2 && masteryCount(mk("Wizard", 5)) === 0);
+  const wm = mk("Rogue", 4); wm.actions.push(featFeature("Weapon Master"));
+  check("Weapon Master feat: +1", masteryCount(wm) === 3);
+  const names = c => masteryEligible(c).map(w => w.name);
+  check("who may master what: Barbarian melee only, Rogue finesse/light, Rogue+Ranger martial",
+    !names(mk("Barbarian", 1)).includes("Longbow") && names(mk("Barbarian", 1)).includes("Greataxe")
+    && names(mk("Rogue", 1)).includes("Rapier") && !names(mk("Rogue", 1)).includes("Longsword")
+    && names(Object.assign(mk("Rogue", 5), { classes: [{ cls: "Rogue", subclass: "", level: 5 }, { cls: "Ranger", subclass: "", level: 1 }] })).includes("Longsword"));
+  const r = buildCharacter(elf());
+  const sel0 = { opts: new Set(), slotLevel: null, optSlots: {}, useFree: false };
+  const notes = (c, a) => resolveSelection(c, a, sel0).notes.join(" | ");
+  const bow = r.actions.find(a => a.name === "Shortbow"), sword = r.actions.find(a => a.name === "Shortsword");
+  check("mastered Shortbow: Vex note (once, not the old procedure too); Shortsword not mastered: none",
+    /Mastery \(Vex\)/.test(notes(r, bow)) && notes(r, bow).split("Vex").length === 2 && !/Mastery/.test(notes(r, sword)));
+  const f = mk("Fighter", 5, { str: 16, dex: 10 }); f.masteries = ["Quarterstaff", "Greatsword"];
+  const qs = addWeaponItem(f, "Quarterstaff"), gs = addWeaponItem(f, "Greatsword");
+  check("Topple DC worked out (8 + STR 3 + PB 3 = 14); Graze damage (3 slashing)", /DC 14/.test(notes(f, qs)) && /3 slashing damage/.test(notes(f, gs)), notes(f, qs));
+  delete f.masteries;
+  check("not chosen yet: the property shows with a reminder", /if you chose Quarterstaff/.test(notes(f, qs)));
+  f.masteries = ["Quarterstaff"]; qs.modes = [{ name: "Shockwave", attack: "save", saveAbility: "con", damage: [{ expr: "2d6", type: "thunder" }] }];
+  check("no mastery in a save mode", !/Mastery/.test(notes(f, effectiveAction(f, qs, actionModes(f, qs).findIndex(m => m.name === "Shockwave")))));
+  check("creation: mastery count and eligibility", (v => v.steps.class.some(p => /Choose 2 weapon kinds/.test(p)))(validateDraft(Object.assign(elf(), { masteries: [] })))
+    && validateDraft(Object.assign(emptyDraft(), { name: "B", cls: "Barbarian", masteries: ["Longbow", "Greataxe"] })).steps.class.some(p => /aren't trained with Longbow \(Barbarians master melee weapons\)/.test(p)));
+  check("built: masteries on the sheet", r.masteries.join() === "Shortbow,Dagger");
+  const f3 = mk("Fighter", 3); f3.masteries = ["Longsword", "Shortbow", "Greatsword"];
+  check("level-up Fighter 4: one more mastery", validateLevelUp(f3, "Fighter", Object.assign(emptyLevelUp(), { feat: "Ability Score Improvement", abilities: { str: 2 } })).ctx.masteryNeed === 1);
+  check("audit: masteries not chosen → warning", auditCharacter(mk("Rogue", 3)).some(x => x.area === "Weapon Mastery" && x.level === "warn"));
+}
+
 // Every class at level 1: standard array by class, option A, a Dwarf Soldier.
 const results = [];
 for (const cls of Object.keys(CLASS_CORE)) {
@@ -779,6 +812,7 @@ for (const cls of Object.keys(CLASS_CORE)) {
     languages: ["Common", "Dwarvish", "Giant"].concat(countUpTo(core.extraLanguages, 1) ? ["Orc"] : []),
     method: "standard", base: Object.fromEntries(ABILITIES.map((a, i) => [a, arr[i]])) });
   d.expertise = d.skills.slice(0, countUpTo(core.expertise, 1));
+  d.masteries = draftMasteryEligible(d).slice(0, draftMasteryCount(d)).map(w => w.name);
   const r = validateDraft(d);
   if (!r.ok) { results.push(cls + ": " + r.problems.join("; ")); continue; }
   const c = buildCharacter(d);

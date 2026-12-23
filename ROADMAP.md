@@ -126,3 +126,8 @@ Structural differences to the other tools rather than single features. Agreed or
   magic bonuses via Options. Schema v9. Plan: `docs/plan-armor-effects.md`.
 - [x] **41. Temporary effects** — cast Longstrider on yourself → Speed +10 ft with an ✕ to end it;
   concentration, New turn and Long Rest end them automatically. Plan: `docs/plan-armor-effects.md`.
+
+- [x] **42. Attack modes and item charges** — Versatile / Thrown from the weapon table plus custom modes
+  (a Fire Spear's Flame Burst) chosen in the Use dialog; items with charges (rest or "1d3 at dawn").
+- [x] **43. Weapon Mastery** — choose the mastered weapon kinds (class tables + Weapon Master); the Use
+  dialog shows the property with its numbers only for mastered weapons.
