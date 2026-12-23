@@ -327,6 +327,15 @@ check("sheet-only option never on an action", !optionApplies(cloak, ibow));
   check("old spell action without an effect field: library effect used", actionEffect(old) && actionEffect(old).modifiers[0].op === "base");
   use("Mage Armor");
   check("Mage Armor via effect: base 13 + DEX", computeStat(w, "ac").total === 13 + mod(w.abilities.dex), computeStat(w, "ac").total);
+  use("Bless");
+  check("Bless: +1d4 die on saves (not summed) and on the to-hit step", computeStat(w, "save.wis").dice.some(x => x.label === "Bless" && x.expr === "1d4")
+    && computeStat(w, "save.wis").total === saveMod(w, "wis") && statBreakdown(w, "save.wis").rows.some(r => r.label === "Bless" && /\+1d4/.test(r.note)));
+  const fb = w.actions.find(a => a.attack === "attack") || spellFromLibrary("Fire Bolt", w);
+  check("Bless on the attack step: '1d20 +N + 1d4 (Bless)'", resolveSelection(w, fb, { opts: new Set(), slotLevel: null, optSlots: {}, useFree: false }).steps.some(s => /1d20 [+-]\d+ \+ 1d4<\/b> <span class="muted">\(Bless\)/.test(s)));
+  addEffect(w, { name: "Aid (5)", modifiers: [], hpMax: 5 }); w.state.hp = w.maxHp + 5;
+  check("Aid: Hit Point maximum +5", hpMax(w) === w.maxHp + 5);
+  w.state.effects = w.state.effects.filter(e => e.name !== "Aid (5)"); clampHp(w);
+  check("Aid ends: HP back to the normal maximum", w.state.hp === w.maxHp && hpMax(w) === w.maxHp);
   longRest(w);
   check("Long Rest ends every effect", activeEffects(w).length === 0 && computeStat(w, "ac").total === ac0);
   const off = w.actions.find(x => x.name === "Longstrider"); off.effect = null;

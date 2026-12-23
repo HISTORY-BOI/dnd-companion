@@ -595,6 +595,7 @@ details.editgroup > summary .count { font-weight: 500; opacity: .7; }
 .eqnote { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-wrap;
   font-size: 12px; color: var(--ink-soft); font-weight: 400; margin-top: 1px; }
 .charges { font-size: 13px; color: #b07800; white-space: nowrap; }
+.advtag.dice { background: rgba(122,77,216,.13); color: #6b3fd0; }
 .pill.mastery { background: rgba(122,77,216,.13); color: #6b3fd0; }
 .seg.modes button { white-space: nowrap; }
 .eqgear { font: inherit; background: none; border: none; color: var(--ink-soft); font-size: 15px; padding: 2px 6px; cursor: pointer; }
@@ -715,7 +716,7 @@ const COINS = ["pp","gp","ep","sp","cp"];
 // A skill collects skill.<Name> + check.<its ability> + check.all + d20.all; a save
 // save.<ab> + save.all + d20.all; Initiative is a DEX check (init + check.dex + check.all + d20.all).
 // attack.all (and d20.all on attacks) is for a later phase: resolveSelection doesn't read it yet.
-const MOD_OPS = { add: "add", advantage: "Advantage", disadvantage: "Disadvantage", set: "set to", base: "base (if higher)" };
+const MOD_OPS = { add: "add", advantage: "Advantage", disadvantage: "Disadvantage", set: "set to", base: "base (if higher)", dice: "add a die" };
 // The 2024 conditions (PHB appendix C, "[Condition]" entries). mods use the modifier targets above,
 // plus op "fail" = automatically fail (saves). implies: conditions this one includes. Effects
 // that depend on the attacker/target ("attacks against you have Advantage") stay as notes.
@@ -1000,6 +1001,30 @@ const TOOL_KINDS = {
     "Leatherworker's Tools", "Mason's Tools", "Painter's Supplies", "Potter's Tools", "Smith's Tools",
     "Tinker's Tools", "Weaver's Tools", "Woodcarver's Tools"]
 };
+// Effects someone else puts on you ("＋ Effect" on the sheet). `ask` = what you say when it lands:
+// die (d6–d12), skill, ability, or a number. Pages are printed PHB pages; the texts are summaries.
+//  adv: "skill" | "check" → Advantage on that skill / ability's checks; dice: a bonus die on it;
+//  hpMax: the number raises your Hit Point maximum (and current HP); instant: "tempHp" → just
+//  Temporary HP (they don't stack: the higher number stays); haste: Speed doubled when applied.
+const SHARED_EFFECTS = [
+  { name: "Bardic Inspiration", src: "Bard", page: 59, ask: { kind: "die", label: "Die", choices: ["d6", "d8", "d10", "d12"] },
+    note: "Once within the next hour, when you fail a D20 Test, roll your {X} and add it — it may turn the failure into a success. End it when used." },
+  { name: "Help: ability check", src: "Help action", page: 368, ask: { kind: "skill", label: "Skill" }, adv: "skill",
+    note: "Advantage on your next check with that skill — gone at the start of the helper's next turn." },
+  { name: "Help: attack", src: "Help action", page: 368, modifiers: [{ target: "attack.all", op: "advantage" }],
+    note: "Advantage on your next attack roll against the distracted enemy — gone at the start of the helper's next turn." },
+  { name: "Inspiring Leader", src: "Feat", page: 204, instant: "tempHp", ask: { kind: "number", label: "Temporary HP (their level + the modifier they raised with the feat)", default: 5 } },
+  { name: "Guidance", src: "Spell", page: 282, ask: { kind: "skill", label: "Skill" }, dice: "1d4",
+    note: "+1d4 to checks with that skill while the caster concentrates (up to 1 minute)." },
+  { name: "Enhance Ability", src: "Spell", page: 268, ask: { kind: "ability", label: "Ability" }, adv: "check",
+    note: "Advantage on ability checks with that ability while the caster concentrates (up to 1 hour)." },
+  { name: "Aid", src: "Spell", page: 239, ask: { kind: "number", label: "Hit Point increase (5, +5 per slot level above 2)", default: 5 }, hpMax: true,
+    note: "Hit Point maximum and current Hit Points +{X} for 8 hours." },
+  { name: "Haste", src: "Spell", page: 284, haste: true, modifiers: [{ target: "ac", op: "add", value: 2 }, { target: "save.dex", op: "advantage" }],
+    note: "Speed doubled, +2 AC, Advantage on DEX saves, one extra action (one attack, Dash, Disengage, Hide or Utilize). When it ends: Incapacitated and Speed 0 until the end of your next turn." },
+  { name: "Warding Bond", src: "Spell", page: 340, modifiers: [{ target: "ac", op: "add", value: 1 }, { target: "save.all", op: "add", value: 1 }],
+    note: "+1 AC and saving throws and Resistance to all damage while within 60 ft of the caster — who takes the same damage you take." }
+];
 const ALIGNMENTS = ["Lawful Good", "Neutral Good", "Chaotic Good", "Lawful Neutral", "Neutral",
   "Chaotic Neutral", "Lawful Evil", "Neutral Evil", "Chaotic Evil"];
 
@@ -1635,7 +1660,7 @@ const SPELL_LIBRARY = [
     attack: "none", count: 3, countLabel: "creatures", upcast: { mode: "count" },
     description: "Up to three creatures add 1d4 to attack rolls and saving throws.",
     procedure: "No roll to cast. Each blessed creature adds 1d4 to every attack roll and saving throw until the spell ends.",
-    effect: { modifiers: [], note: "Add 1d4 to your attack rolls and saving throws." } },
+    effect: { modifiers: [{ target: "attack.all", op: "dice", value: "1d4" }, { target: "save.all", op: "dice", value: "1d4" }], note: "Add 1d4 to your attack rolls and saving throws." } },
   { name: "Charm Person", page: 249, level: 1, school: "Enchantment", classes: ["wizard"], time: "action", range: "30 ft", duration: "1 hour",
     attack: "save", saveAbility: "wis", saveHalf: false, count: 1, countLabel: "creatures", upcast: { mode: "count" },
     description: "One Humanoid: WIS save or Charmed and Friendly for 1 hour.",
@@ -3399,6 +3424,7 @@ function statBreakdown(ch, target) {
     rows = [{ label: st.baseFrom.label, value: st.baseFrom.value, note: `base ${st.baseFrom.value} instead of ${statBase(ch, target) - (target === "ac" ? shieldBonus(ch) : 0)}` }].concat(keep);
   }
   for (const f of st.baseIgnored || []) rows.push({ label: f, note: "not while wearing armor" });
+  for (const d of st.dice || []) rows.push({ label: d.label, note: `+${d.expr} (rolled with it)` });
   for (const p of st.parts) rows.push({ label: p.label, value: p.value });
   if (st.set !== null) rows.push({ label: st.from.filter(f => !st.parts.some(p => p.label === f)).join(", ") || "Set", note: `sets it to ${st.set}${unit}` });
   for (const f of st.advFrom) rows.push({ label: f, note: passive ? "Advantage (+5)" : "Advantage" });
@@ -3455,6 +3481,11 @@ function activeEffects(ch) {
   const flags = (ch.state && ch.state.flags) || [];
   return ((ch.state && ch.state.effects) || []).filter(e => !e.conc || flags.some(f => f.label === e.conc));
 }
+// Hit Point maximum including effects that raise it (Aid).
+function hpMax(ch) { return ch.maxHp + activeEffects(ch).reduce((n, e) => n + (+e.hpMax || 0), 0); }
+// When an effect ends, current HP can't stay above the (lower) maximum.
+function clampHp(ch) { if (ch.state.hp > hpMax(ch)) ch.state.hp = hpMax(ch); }
+function diceTag(st) { return (st.dice || []).length ? `<span class="advtag dice" title="${esc(st.dice.map(x => `${x.label} +${x.expr}`).join(", "))}">+${st.dice.map(x => x.expr.replace(/^1d/, "d")).join("+")}</span>` : ""; }
 function effectModifiers(ch) {
   return activeEffects(ch).flatMap(e => (e.modifiers || []).map(m => ({ label: e.name, m })));
 }
@@ -3480,7 +3511,7 @@ function addEffect(ch, e) {
   ch.state.effects.push(Object.assign({ id: uid(), modifiers: [], note: "", until: "manual", conc: null, from: null }, JSON.parse(JSON.stringify(e))));
 }
 // Drop effects whose Concentration is gone (cosmetic: activeEffects ignores them anyway).
-function pruneEffects(ch) { ch.state.effects = activeEffects(ch); }
+function pruneEffects(ch) { ch.state.effects = activeEffects(ch); clampHp(ch); }
 // The worn armor's own penalties (PHB p. 219): "Disadvantage" in the Stealth column, and −10 ft
 // Speed unless the wearer's Strength meets the armor's Strength score.
 // Armor without training: Disadvantage on every D20 Test with STR or DEX (and no spellcasting).
@@ -3501,7 +3532,7 @@ function computeStat(ch, target, { skipD20 = false } = {}) {
   const base = statBase(ch, target);
   const parts = [], from = [];
   let add = 0, adv = 0, dis = 0, set = null;
-  const advFrom = [], disFrom = [], failFrom = [], baseCands = [];
+  const advFrom = [], disFrom = [], failFrom = [], baseCands = [], dice = [];
   for (const { label, m } of activeModifiers(ch)) {
     if (!keys.includes(m.target)) continue;
     if (!from.includes(label)) from.push(label);
@@ -3511,6 +3542,7 @@ function computeStat(ch, target, { skipD20 = false } = {}) {
     else if (m.op === "set") set = modValue(ch, m.value);   // last one wins
     else if (m.op === "fail") failFrom.push(label);          // automatically fails (conditions)
     else if (m.op === "base") baseCands.push({ label, value: modValue(ch, m.value) });   // another base calculation
+    else if (m.op === "dice") dice.push({ label, expr: String(m.value || "1d4") });         // a bonus die (Bless) — rolled, not summed
   }
   // "base": an alternative base value (Mage Armor's 13 + DEX); the highest base counts and the
   // adds still apply. For AC it replaces the armor/unarmored part only — never while wearing
@@ -3524,7 +3556,7 @@ function computeStat(ch, target, { skipD20 = false } = {}) {
   let total = set !== null ? set : b + add;
   if (target === "speed") total = Math.max(0, total);
   return { base: b, total, parts, roll: adv && dis ? 0 : adv ? 1 : dis ? -1 : 0, from, set,
-           advFrom, disFrom, fail: failFrom.length > 0, failFrom, baseFrom, baseIgnored };
+           advFrom, disFrom, fail: failFrom.length > 0, failFrom, baseFrom, baseIgnored, dice };
 }
 // 2024: Advantage on Perception adds 5 to Passive Perception, Disadvantage subtracts 5.
 // Passive scores aren't d20 Tests, so d20.all (Exhaustion) doesn't touch them.
@@ -4916,6 +4948,7 @@ function resolveSelection(ch, action, sel) {
     r.attackBonus = ctx.mod + (action.proficient ? ctx.pb : 0) + (action.attackExtra || 0);
     const am = computeStat(ch, "attack");       // always-on modifiers on attack rolls (Exhaustion …)
     r.attackBonus += am.total;
+    r.attackDice = am.dice;                      // Bless: + 1d4
     if (am.roll > 0) r.advCount++;
     if (am.roll < 0) r.disCount++;
     if (am.parts.length) r.notes.push(esc(`To hit includes ${am.parts.map(p => `${fmtMod(p.value)} ${p.label}`).join(", ")}.`));
@@ -5031,7 +5064,7 @@ function resolveSelection(ch, action, sel) {
     const advTxt = r.advState > 0 ? " with <b>Advantage</b> (roll 2d20, keep highest)"
                  : r.advState < 0 ? " with <b>Disadvantage</b> (roll 2d20, keep lowest)" : "";
     const times = r.count > 1 ? ` — one attack roll per ${esc(r.countLabel ? one : "attack")} (${r.count}×)` : "";
-    r.steps.push(`<b>To hit:</b> roll <b>1d20 ${fmtMod(r.attackBonus)}</b>${advTxt}${times}.`);
+    r.steps.push(`<b>To hit:</b> roll <b>1d20 ${fmtMod(r.attackBonus)}${(r.attackDice || []).map(x => ` + ${esc(x.expr)}`).join("")}</b>${(r.attackDice || []).length ? ` <span class="muted">(${(r.attackDice || []).map(x => esc(x.label)).join(", ")})</span>` : ""}${advTxt}${times}.`);
   }
   if (r.save) {
     const abName = ABILITY_NAMES[r.save.ability] || r.save.ability;
@@ -5178,7 +5211,7 @@ function renderSheet() {
   const ctx = contextOf(ch, null);
   const speedZero = ch.state.flags.some(f => f.label.startsWith("Speed 0"));
   const clsLine = ch.classes.map(c => `${c.cls}${c.subclass ? " (" + c.subclass + ")" : ""} ${c.level}`).join(" / ");
-  const hpPct = clamp(ch.state.hp / Math.max(1, ch.maxHp) * 100, 0, 100);
+  const hpPct = clamp(ch.state.hp / Math.max(1, hpMax(ch)) * 100, 0, 100);
   const hpCls = hpPct <= 25 ? "crit" : hpPct <= 50 ? "low" : "";
   const slots = slotsFor(ch);
   const pact = pactFor(ch);
@@ -5250,7 +5283,7 @@ function renderSheet() {
       <div class="saves">${ABILITIES.map(a => {
         const p = saveProfs(ch).includes(a);
         const sv = computeStat(ch, "save." + a);
-        const tag = sv.roll > 0 ? `<span class="advtag">ADV</span>` : sv.roll < 0 ? `<span class="advtag dis">DIS</span>` : "";
+        const tag = (sv.roll > 0 ? `<span class="advtag">ADV</span>` : sv.roll < 0 ? `<span class="advtag dis">DIS</span>` : "") + diceTag(sv);
         return `<button class="save ${p ? "trained" : ""}" onclick="tapped()&&rollSave('${a}')" ${holdAttrs(ch, "save." + a)}><span class="dot l${p ? 1 : 0}">${p ? "●" : "○"}</span><span class="sn">${a.toUpperCase()}</span>${tag}<b>${sv.fail ? `<span class="failtag">fail</span>` : fmtMod(sv.total)}</b></button>`;
       }).join("")}</div>
       ${(() => { const parts = computeStat(ch, "save.all").parts;   // name each source (item, Exhaustion …)
@@ -5262,7 +5295,7 @@ function renderSheet() {
       <div class="skills">${Object.keys(SKILLS).map(name => {
         const lv = skillLevel(ch, name);
         const se = skillEffects(ch, name);
-        const tag = se.roll > 0 ? `<span class="advtag" title="Advantage">ADV</span>` : se.roll < 0 ? `<span class="advtag dis" title="Disadvantage">DIS</span>` : "";
+        const tag = diceTag(computeStat(ch, "skill." + name)) + (se.roll > 0 ? `<span class="advtag" title="Advantage">ADV</span>` : se.roll < 0 ? `<span class="advtag dis" title="Disadvantage">DIS</span>` : "");
         return `<button class="skill tap ${lv ? "trained" : ""}" onclick="tapped()&&rollSkill('${name}')" ${holdAttrs(ch, "skill." + name)}><span class="dot l${lv}">${lv === 2 ? "★" : lv === 1 ? "●" : "○"}</span><span class="sn">${esc(name)}</span>${tag}<b>${fmtMod(skillMod(ch, name))}</b></button>`;
       }).join("")}</div>
       <div class="hint" style="margin-top:6px">● proficient · ★ expertise — set in Edit → Character · ADV/DIS and item bonuses come from Edit → Options</div>
@@ -5275,7 +5308,7 @@ function renderSheet() {
     <div class="card">
       <h3>Hit Points</h3>
       <div class="hpctl">
-        <span class="bignum">${ch.state.hp} / ${ch.maxHp}</span>
+        <span class="bignum">${ch.state.hp} / ${hpMax(ch)}</span>
         <span class="stepper">
           <button onclick="adjustHp(-5)">−5</button><button onclick="adjustHp(-1)">−1</button>
           <button onclick="adjustHp(1)">+1</button><button onclick="adjustHp(5)">+5</button>
@@ -5380,9 +5413,9 @@ function combatBarHtml(ch) {
     st.concCheck && conc.length ? `<span class="cb-tag warn">CON save DC ${concentrationDC(st.concCheck.damage)}</span>` : ""
   ].join("");
   return `<div class="combatbar">
-      <span class="cb-hp ${st.hp === 0 ? "down" : st.hp <= ch.maxHp / 4 ? "low" : ""}">
+      <span class="cb-hp ${st.hp === 0 ? "down" : st.hp <= hpMax(ch) / 4 ? "low" : ""}">
         <button onclick="adjustHp(-1)" aria-label="1 damage">−</button>
-        <b>${st.hp}</b><span class="muted">/${ch.maxHp}</span>${st.tempHp ? `<span class="cb-temp">+${st.tempHp}</span>` : ""}
+        <b>${st.hp}</b><span class="muted">/${hpMax(ch)}</span>${st.tempHp ? `<span class="cb-temp">+${st.tempHp}</span>` : ""}
         <button onclick="adjustHp(1)" aria-label="heal 1">+</button>
       </span>
       <span class="cb-ac" title="Armor Class">🛡 ${computeStat(ch, "ac").total}</span>
@@ -5408,12 +5441,24 @@ function conditionsCardHtml(ch) {
       ${e.note && (e.modifiers || []).length ? `<div class="hint">${esc(e.note)}</div>` : ""}
       <div class="hint">${e.conc ? "ends with your Concentration" : e.until === "turn" ? "ends at the start of your next turn (New turn)" : "until you end it (or a Long Rest)"}</div></div>
       <button class="btn small" onclick="endEffect('${e.id}')">✕ End</button></div>`).join("");
-  const libFx = SPELL_LIBRARY.filter(sp => sp.effect).map(sp => sp.name);
+  const libFx = SPELL_LIBRARY.filter(sp => sp.effect && !SHARED_EFFECTS.some(x => x.name === sp.name)).map(sp => sp.name);
+  const ask = UI.fxAsk ? SHARED_EFFECTS.find(x => x.name === UI.fxAsk) : null;
+  const askHtml = !ask ? "" : `<div class="formrow fxask" style="margin-top:6px;align-items:flex-end"><label>${esc(ask.name)}: ${esc(ask.ask.label)}
+      ${ask.ask.kind === "die" ? `<select id="fxAnswer">${ask.ask.choices.map(c => `<option>${c}</option>`).join("")}</select>`
+      : ask.ask.kind === "skill" ? `<select id="fxAnswer">${Object.keys(SKILLS).map(k => `<option>${esc(k)}</option>`).join("")}</select>`
+      : ask.ask.kind === "ability" ? `<select id="fxAnswer">${ABILITIES.map(k => `<option value="${k}">${ABILITY_NAMES[k]}</option>`).join("")}</select>`
+      : `<input type="number" id="fxAnswer" min="0" style="width:80px" value="${ask.ask.default || 0}">`}</label>
+      <button class="btn small primary" onclick="applySharedEffect(${jsArg(ask.name)}, document.getElementById('fxAnswer').value)">Apply</button>
+      <button class="btn small" onclick="UI.fxAsk=null;renderSheet()">Cancel</button></div>`;
   const effectsHtml = `<h3 style="margin-top:14px">Effects on you</h3>
       ${fxRows || `<div class="hint">None. Using a spell like Longstrider or Shield of Faith adds it here; numbers above include it.</div>`}
-      <details class="fxadd"><summary>＋ Effect</summary>
-        <div class="formrow" style="margin-top:6px"><label>From a spell (cast on you by someone else)
-          <select onchange="addEffectFromPicker(this.value)"><option value="">— choose —</option>${libFx.map(n => `<option>${esc(n)}</option>`).join("")}</select></label></div>
+      <details class="fxadd" ${ask ? "open" : ""}><summary>＋ Effect</summary>
+        <div class="formrow" style="margin-top:6px"><label>From the party (someone helps, inspires or casts on you)
+          <select onchange="pickSharedEffect(this.value)"><option value="">— choose —</option>
+            <optgroup label="Features, feats, actions">${SHARED_EFFECTS.filter(x => x.src !== "Spell").map(x => `<option value="${esc(x.name)}">${esc(x.name)} (${esc(x.src)}, p. ${x.page})</option>`).join("")}</optgroup>
+            <optgroup label="Spells">${SHARED_EFFECTS.filter(x => x.src === "Spell").map(x => `<option value="${esc(x.name)}">${esc(x.name)} (p. ${x.page})</option>`).join("")}${libFx.map(n => `<option>${esc(n)}</option>`).join("")}</optgroup>
+          </select></label></div>
+        ${askHtml}
         <div class="formrow"><label>Custom <input type="text" id="fxName" placeholder="Name (e.g. Potion of Speed)" style="width:170px"></label>
           <label>Target <select id="fxTarget">${modTargetOptions("speed")}</select></label>
           <label>Effect <select id="fxOp">${Object.entries(MOD_OPS).map(([v, t]) => `<option value="${v}">${t}</option>`).join("")}</select></label>
@@ -5574,29 +5619,31 @@ function updateUndoBtn() {
 
 // --- Tap-to-roll: d20 + modifier; ADV/DIS from items plus the "next roll" toggle (they cancel
 // out like on attacks). Result goes to the Log and a toast. Rolling changes nothing else.
-function d20Check(label, modifier, itemRoll, quiet) {
+function d20Check(label, modifier, itemRoll, quiet, extraDice) {
   const ch = currentChar();
   const manual = UI.nextRoll || 0;
   const adv = (itemRoll > 0) + (manual > 0), dis = (itemRoll < 0) + (manual < 0);
   const st = adv && dis ? 0 : adv ? 1 : dis ? -1 : 0;
   const r = rollD20(st);
-  const total = r.pick + modifier;
+  // bonus dice (Bless, Guidance): rolled and added
+  const extras = (extraDice || []).map(x => ({ label: x.label, expr: x.expr, roll: rollTerms(parseDice(x.expr, contextOf(ch, null)).terms).total }));
+  const total = r.pick + modifier + extras.reduce((n, x) => n + x.roll, 0);
   const dice = r.rolls.length > 1 ? `${r.rolls.join("/")} ${st > 0 ? "ADV" : "DIS"}` : `${r.pick}`;
   const nat = r.pick === 20 ? " — natural 20!" : r.pick === 1 ? " — natural 1" : "";
-  const msg = `🎲 ${label}: ${total} (d20 ${dice} ${fmtMod(modifier)})${nat}`;
+  const msg = `🎲 ${label}: ${total} (d20 ${dice} ${fmtMod(modifier)}${extras.map(x => ` + ${x.expr} ${x.label} ${x.roll}`).join("")})${nat}`;
   UI.nextRoll = 0;
   logEvent(ch, msg); saveDB();
   if (!quiet) { renderSheet(); showToast(msg); }
   return { total, nat: r.pick, msg };
 }
-function rollSkill(name) { const ch = currentChar(); d20Check(name, skillMod(ch, name), skillEffects(ch, name).roll); }
+function rollSkill(name) { rollStat(name, "skill." + name); }
 function rollStat(label, target) {
   const ch = currentChar(), st = computeStat(ch, target);
   if (st.fail) {   // Paralyzed, Stunned, Unconscious … : no roll, it just fails
     const msg = `🎲 ${label}: automatically fails (${st.failFrom.join(", ")})`;
     logEvent(ch, msg); saveDB(); renderSheet(); showToast(msg); return;
   }
-  d20Check(label, st.total, st.roll);
+  d20Check(label, st.total, st.roll, false, st.dice);
 }
 function rollAbility(ab) { rollStat(`${ABILITY_NAMES[ab]} check`, "check." + ab); }
 function rollSave(ab) { rollStat(`${ABILITY_NAMES[ab]} save`, "save." + ab); }
@@ -5646,7 +5693,7 @@ function adjustHp(d) {
     const absorb = Math.min(ch.state.tempHp, -d);
     ch.state.tempHp -= absorb; d += absorb;
   }
-  ch.state.hp = clamp(ch.state.hp + d, 0, ch.maxHp);
+  ch.state.hp = clamp(ch.state.hp + d, 0, hpMax(ch));
   if (ch.state.hp > 0) { ch.state.death = { s: 0, f: 0 }; }
   syncUnconscious(ch, wasZero);
   if (dealt && wasZero) { // 2024: damage at 0 HP is a failed Death Saving Throw (a crit is two — tap a pip)
@@ -5760,7 +5807,41 @@ function endEffect(id) {
   if (!e) return;
   snapshot(`end ${e.name}`);
   ch.state.effects = ch.state.effects.filter(x => x.id !== id);
+  clampHp(ch);
   logEvent(ch, `${e.name} ended`);
+  saveDB(); render();
+}
+// "＋ Effect" from the party: pick it, answer its question (die / skill / ability / number), apply.
+function pickSharedEffect(name) {
+  if (!name) return;
+  const fx = SHARED_EFFECTS.find(x => x.name === name);
+  if (!fx) return addEffectFromPicker(name);            // a spell from the library
+  if (fx.ask) { UI.fxAsk = name; renderSheet(); return; }
+  applySharedEffect(name, null);
+}
+function applySharedEffect(name, answer) {
+  const ch = currentChar(), fx = SHARED_EFFECTS.find(x => x.name === name);
+  if (!fx) return;
+  const a = answer === null || answer === undefined ? (fx.ask ? fx.ask.default : null) : answer;
+  UI.fxAsk = null;
+  snapshot(name);
+  if (fx.instant === "tempHp") {                         // Inspiring Leader: Temporary HP don't stack, keep the higher
+    const n = Math.max(0, parseInt(a, 10) || 0), before = ch.state.tempHp || 0;
+    ch.state.tempHp = Math.max(before, n);
+    logEvent(ch, `${name}: ${n} Temporary HP${n <= before ? ` (kept your ${before})` : ""}`);
+    saveDB(); render(); return;
+  }
+  const label = fx.ask ? `${name.replace(/:.*$/, "")} (${a})` : name;
+  const mods = JSON.parse(JSON.stringify(fx.modifiers || []));
+  if (fx.adv === "skill") mods.push({ target: "skill." + a, op: "advantage" });
+  if (fx.adv === "check") mods.push({ target: "check." + a, op: "advantage" });
+  if (fx.dice && fx.ask && fx.ask.kind === "skill") mods.push({ target: "skill." + a, op: "dice", value: fx.dice });
+  if (fx.haste) mods.push({ target: "speed", op: "add", value: computeStat(ch, "speed").total });   // doubled: + today's Speed
+  const e = { name: label, modifiers: mods, note: String(fx.note || "").replace("{X}", a), conc: null };
+  if (fx.hpMax) { e.hpMax = Math.max(0, parseInt(a, 10) || 0); }
+  addEffect(ch, e);
+  if (fx.hpMax) ch.state.hp += e.hpMax;                  // Aid raises current HP too
+  logEvent(ch, `${label} on you`);
   saveDB(); render();
 }
 // "＋ Effect": a library spell's effect (an ally cast Haste on you…) or a custom one.
@@ -6491,7 +6572,8 @@ function renderActionModal() {
     const a = m.attackRoll;
     const dice = a.rolls.map(x =>
       `<span class="die ${x === 20 ? "max" : x === 1 ? "min" : ""} ${a.rolls.length > 1 && x !== a.pick ? "dropped" : ""}">${x}</span>`).join("");
-    rollHtml += `<div class="rollout">🎯 To hit: ${dice} ${fmtMod(r.attackBonus)} = <span class="total">${a.pick + r.attackBonus}</span>
+    const ex = a.extras || [], exSum = ex.reduce((n, x) => n + x.roll, 0);
+    rollHtml += `<div class="rollout">🎯 To hit: ${dice} ${fmtMod(r.attackBonus)}${ex.map(x => ` + <span class="die" title="${esc(x.label)} ${esc(x.expr)}">${x.roll}</span>`).join("")} = <span class="total">${a.pick + r.attackBonus + exSum}</span>
       ${a.pick === 20 ? `<span class="crit"> NATURAL 20!</span>` : a.pick === 1 ? `<span class="crit"> Natural 1 — miss.</span>` : ""}</div>`;
   }
   if (m.damageRoll) {
@@ -6557,6 +6639,7 @@ function doAttackRoll() {
   const action = modalAction(ch);
   const r = resolveSelection(ch, action, UI.modal.sel);
   UI.modal.attackRoll = rollD20(r.advState);
+  UI.modal.attackRoll.extras = (r.attackDice || []).map(x => ({ label: x.label, expr: x.expr, roll: rollTerms(parseDice(x.expr, r.ctx).terms).total }));
   renderActionModal();
 }
 

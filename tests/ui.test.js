@@ -563,6 +563,25 @@ setTimeout(() => {
     w.addCustomEffect();
     check("custom effect: +2 AC until ended", G(`activeEffects(currentChar()).some(e => e.name === "Potion of Speed")`) && /Potion of Speed/.test(d.querySelector(".combatbar").textContent));
     w.endEffect(G(`activeEffects(currentChar())[0].id`));
+    // effects from the party
+    G(`currentChar().state.tempHp = 0`);
+    w.pickSharedEffect("Inspiring Leader");
+    check("Inspiring Leader asks for the number", /Temporary HP \(their level/.test(d.querySelector("#view-sheet .fxask").textContent));
+    w.applySharedEffect("Inspiring Leader", "7"); w.pickSharedEffect("Inspiring Leader"); w.applySharedEffect("Inspiring Leader", "3");
+    check("Temporary HP 7, then 3 doesn't replace it", G(`currentChar().state.tempHp`) === 7 && G(`currentChar().state.log[0].msg`).includes("kept your 7"));
+    w.pickSharedEffect("Bardic Inspiration"); w.applySharedEffect("Bardic Inspiration", "d8");
+    check("Bardic Inspiration (d8) chip", /Bardic Inspiration \(d8\)/.test(d.querySelector(".combatbar").textContent));
+    w.pickSharedEffect("Guidance"); w.applySharedEffect("Guidance", "Stealth");
+    check("Guidance (Stealth): +d4 tag on Stealth", [...d.querySelectorAll("#view-sheet .skill")].some(b => /Stealth/.test(b.textContent) && /\+d4/.test(b.textContent)));
+    w.rollSkill("Stealth");
+    check("rolling Stealth adds the d4", /\+ 1d4 Guidance \(Stealth\) \d/.test(G(`currentChar().state.log[0].msg`)), G(`currentChar().state.log[0].msg`));
+    const hp0 = G(`currentChar().state.hp`), max0 = G(`currentChar().maxHp`), sp1 = G(`computeStat(currentChar(), "speed").total`), ac1 = G(`computeStat(currentChar(), "ac").total`);
+    w.pickSharedEffect("Aid"); w.applySharedEffect("Aid", "5");
+    check("Aid: max HP and HP +5 on the sheet", G(`hpMax(currentChar())`) === max0 + 5 && G(`currentChar().state.hp`) === hp0 + 5 && new RegExp(`/ ${max0 + 5}`).test(d.querySelector("#view-sheet .bignum").textContent));
+    w.pickSharedEffect("Haste");
+    check("Haste: Speed doubled, +2 AC", G(`computeStat(currentChar(), "speed").total`) === 2 * sp1 && G(`computeStat(currentChar(), "ac").total`) === ac1 + 2);
+    w.doLongRest();
+    check("Long Rest clears them; HP back to the normal max", G(`activeEffects(currentChar()).length`) === 0 && G(`currentChar().state.hp`) === max0);
 
     // items as hubs: unequip greys the attack, the item panel builds a Fire Spear
     G(`DB.currentId = DB.characters.find(c => c.name.startsWith("Sylas")).id; UI.tab = "sheet"; render()`);

@@ -149,7 +149,12 @@ Decisions already made with the user (don't relitigate):
   ends all. Actions carry `effect` (library spells: Longstrider, Shield, Shield of Faith, Mage Armor,
   Pass without Trace, Bless/Heroism as notes); `actionEffect()` falls back to the library spell for
   old actions, `effect: null` = none. The Use dialog's "Effect on me" (`sel.applyEffect`) decides;
-  `commitSelection` adds it.
+  `commitSelection` adds it. `SHARED_EFFECTS` (§1) = what other party members put on you (Bardic
+  Inspiration, Help, Inspiring Leader → Temp HP that don't stack, Guidance, Enhance Ability, Aid →
+  `e.hpMax` raises `hpMax(ch)`, Haste, Warding Bond); `pickSharedEffect`/`applySharedEffect` ask for
+  the die / skill / ability / number. Modifier op `dice` (Bless +1d4) is collected in
+  `computeStat().dice`, not summed: tap-to-roll and Roll-to-hit roll it, the to-hit step names it.
+  Current-HP code uses `hpMax(ch)`; `ch.maxHp` stays the base maximum.
   0 HP adds Unconscious (`syncUnconscious`), Incapacitated breaks Concentration.
   `statBreakdown(ch, target)` explains any number (hold a number on the sheet); when adding a
   new base part to `statBase`, add it to `statBaseParts` too — a test checks they add up. `applies.mode:"none"` = sheet-only option
