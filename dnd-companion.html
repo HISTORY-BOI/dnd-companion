@@ -5469,7 +5469,8 @@ function levelUpPreview(ch, cls) {
 // and the multiclass 13+ check; the choices live in a small level-up draft (UI.modal.lu):
 //  { hp: "average" | rolled number, subclass, feat, abilities, fightingStyle, expertise[],
 //    languages[], skills[] (multiclass skill), tool (multiclass instrument), choices{} (a new
-//    class's level-1 choices), spells[], lineage (asked once if the sheet doesn't say) }
+//    class's level-1 choices), spells[], lineage (asked once if the sheet doesn't say),
+//    dm: DM rules — a bonus feat at any level, and Apply despite ⚠ (after a confirmation) }
 // What a NEW class grants beyond Hit Die/armor/weapons when multiclassing into it (PHB ch. 3,
 // "As a Multiclass Character"): Bard one skill + one instrument, Ranger / Rogue one class skill,
 // Rogue Thieves' Tools.
@@ -5480,7 +5481,7 @@ const MULTICLASS_PICKS = {
 };
 function emptyLevelUp() {
   return { hp: "average", subclass: "", feat: "", abilities: {}, fightingStyle: "", expertise: [], languages: [],
-    skills: [], tool: "", choices: {}, spells: [], lineage: "" };
+    skills: [], tool: "", choices: {}, spells: [], lineage: "", dm: false };
 }
 function openLevelUp() { UI.modal = { kind: "levelup", cls: currentChar().classes[0].cls, lu: emptyLevelUp() }; renderLevelUpModal(); }
 
@@ -5556,7 +5557,7 @@ function levelUpContext(ch, cls, lu) {
 function levelUpHp(ch, ctx, lu) {
   const die = parseInt(ctx.p.hp.die.slice(1), 10);
   const oldCon = mod(ch.abilities.con), newCon = mod(ch.abilities.con + (+(lu.abilities || {}).con || 0));
-  const rolled = typeof lu.hp === "number", base = rolled ? lu.hp : die / 2 + 1;
+  const rolled = typeof lu.hp === "number", base = rolled ? Math.max(1, lu.hp) : die / 2 + 1;
   const parts = [[`${ctx.p.hp.die} ${rolled ? "roll" : "fixed"} ${base} ${fmtMod(newCon)} CON`, Math.max(1, base + newCon)]];
   if (newCon !== oldCon) parts.push([`CON modifier ${fmtMod(oldCon)} → ${fmtMod(newCon)} on ${ctx.p.totalBefore} earlier level${ctx.p.totalBefore === 1 ? "" : "s"}`, (newCon - oldCon) * ctx.p.totalBefore]);
   if (ctx.species === "Dwarf") parts.push(["Dwarven Toughness", 1]);
@@ -5579,7 +5580,7 @@ function validateLevelUp(ch, cls, lu) {
     P("Subclass", `${cls} ${ctx.L}: choose a subclass.`);
   // ASI or feat
   const scores = Object.assign({}, ch.abilities);
-  if (ctx.asi) {
+  if (ctx.asi || (lu.dm && lu.feat)) {
     const f = lu.feat ? findFeat(lu.feat) : null, inc = Object.entries(lu.abilities || {}).filter(([, x]) => +x);
     if (!f) P("Feat", `${cls} ${ctx.L}: choose an Ability Score Improvement or a feat.`);
     else {
@@ -5719,7 +5720,7 @@ function renderLevelUpModal() {
     : `<div class="hint">No new ${esc(cls)} features at level ${ctx.L}.</div>`;
   body += `<h3 style="margin-top:12px">New features</h3>${feats}`;
   // ASI / feat
-  if (ctx.asi) body += sec("Ability Score Improvement or feat", featRowHtml({ d: ctx.featCtx, l: ctx.T, label: `${cls} ${ctx.L}`,
+  if (ctx.asi || lu.dm) body += sec(ctx.asi ? "Ability Score Improvement or feat" : "Bonus feat (DM rules)", featRowHtml({ d: ctx.featCtx, l: ctx.T, label: ctx.asi ? `${cls} ${ctx.L}` : "Optional bonus feat",
     pick: { feat: lu.feat, abilities: lu.abilities }, scores: ch.abilities, taken: ctx.taken, bad: v.problems.some(x => x.area === "Feat"),
     on: { feat: "luFeat", ab: "luAb", asi: "luAsi" } }) + `<div class="hint">✗ = you don't qualify. Abilities in brackets are your current scores.</div>`, "Feat");
   if (ctx.fsFeature) body += sec("Fighting Style", `<div class="formrow"><label>${esc(ctx.fsFeature.name)} <select onchange="luSet('fightingStyle', this.value)"><option value="">— the class's alternative, or later —</option>
@@ -5782,13 +5783,15 @@ function renderLevelUpModal() {
       <div class="hint">${esc(p.slotSource)}</div>
       ${p.spellAbility ? `<div class="hint">Your spellcasting ability becomes ${ABILITY_NAMES[p.spellAbility]} (${esc(p.cls)} spells).</div>` : ""}
       ${p.notes.filter(n => !/choose a subclass/.test(n) && !/no .* feature list/.test(n)).map(n => `<div class="hint">• ${esc(n)}</div>`).join("")}
+      <label class="crcheck${lu.dm ? " on" : ""}" style="margin-top:10px"><input type="checkbox" ${lu.dm ? "checked" : ""} onchange="luSet('dm', this.checked)">
+        <span><b>DM rules</b><small>Your table does it differently — a bonus feat, a skipped requirement, an extra pick. The ⚠ notes stay as information; Apply asks once.</small></span></label>
       ${body}
       ${v.problems.filter(x => x.area === "Level").map(x => `<div class="warnbox">${esc(x.text)}</div>`).join("")}
       <div class="btnrow" style="margin-top:14px">
-        <button class="btn primary" ${v.ok ? "" : "disabled"} onclick="applyLevelUp()">Apply level-up</button>
+        <button class="btn primary" ${v.ok || lu.dm ? "" : "disabled"} onclick="applyLevelUp()">Apply level-up${!v.ok && lu.dm ? " (DM rules)" : ""}</button>
         <button class="btn" onclick="closeModal()">Close</button>
       </div>
-      ${v.ok ? "" : `<div class="hint">Apply unlocks once every ⚠ above is sorted.</div>`}`);
+      ${v.ok || lu.dm ? "" : `<div class="hint">Apply unlocks once every ⚠ above is sorted — or switch on DM rules.</div>`}`);
 }
 function luPickSubclass(s) { luSet("subclass", s); }
 function luPickLineage(s) { luSet("lineage", s); }
@@ -5798,8 +5801,8 @@ function luPickLineage(s) { luSet("lineage", s); }
 function applyLevelUp() {
   const ch = currentChar(), cls = UI.modal.cls, lu = UI.modal.lu || emptyLevelUp();
   const v = validateLevelUp(ch, cls, lu), ctx = v.ctx, p = ctx.p;
-  if (!v.ok) return;
-  if (!p.prereqOk && !confirm("The multiclass ability requirements aren't met. Apply anyway (e.g. your DM allows it)?")) return;
+  if (!v.ok && !(lu.dm && confirm(`Apply with DM rules? These differ from the book:\n• ${v.problems.map(x => x.text).join("\n• ")}`))) return;
+  if (!p.prereqOk && !lu.dm && !confirm("The multiclass ability requirements aren't met. Apply anyway (e.g. your DM allows it)?")) return;
   snapshot("Level up");
   const hp = levelUpHp(ch, ctx, lu);
   ch.classes = p.after.classes;
@@ -5838,11 +5841,12 @@ function applyLevelUp() {
       if (sp) ch.actions.push(Object.assign(sp, { source: { type: "species", name: ctx.species, sub: ctx.lin.name }, freeCast: { uses: 1, reset: "long" } }));
     }
   }
-  (origin.levels = origin.levels || []).push({ level: p.totalAfter, cls, classLevel: row.level,
-    hp: typeof lu.hp === "number" ? lu.hp : "average", feat: lu.feat || "", abilities: Object.assign({}, lu.abilities) });
+  (origin.levels = origin.levels || []).push(Object.assign({ level: p.totalAfter, cls, classLevel: row.level,
+    hp: typeof lu.hp === "number" ? lu.hp : "average", feat: lu.feat || "", abilities: Object.assign({}, lu.abilities) },
+    lu.dm ? { dm: true, deviations: v.problems.map(x => x.text) } : {}));
   const bits = [`+${hp.gain} max HP`, added && `${added} new feature${added === 1 ? "" : "s"}`, f && featBaseName(f.name),
     (lu.spells || []).length && `${lu.spells.length} spell${lu.spells.length === 1 ? "" : "s"}`].filter(Boolean);
-  logEvent(ch, `Level up: ${cls} ${row.level} (character level ${p.totalAfter}) — ${bits.join(", ")}`);
+  logEvent(ch, `Level up: ${cls} ${row.level} (character level ${p.totalAfter}) — ${bits.join(", ")}${lu.dm ? " (DM rules)" : ""}`);
   saveDB(); closeModal(); render();
 }
 

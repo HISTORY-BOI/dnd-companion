@@ -189,7 +189,8 @@ Decisions already made with the user (don't relitigate):
   `spellCounts`, `draftMaxSpellLevel`, `grantedSpellNames`, `SPECIES_CHOICES`); `validateLevelUp`
   gates Apply; `levelUpHp` = fixed/roll + CON, CON change × earlier levels, Dwarf, Tough, Boon of
   Fortitude. `applyLevelUp()` takes one `snapshot` (↶ undoes it all) and records the choices in
-  `ch.origin.levels` — so `ch.origin` can now exist partially on old sheets (don't read its
+  `ch.origin.levels` (with `dm: true, deviations[]` when the "DM rules" switch let it through:
+  bonus feat at any level, Apply despite ⚠ after a confirmation) — so `ch.origin` can now exist partially on old sheets (don't read its
   presence as "built by the dialog"). Old sheets: species from species-sourced traits
   (`sheetSpecies`), lineage from its cantrips on the sheet (`sheetLineage`), else asked once.
 - Prepared count: spells with `freeCast` or belonging to the sheet's species/lineage

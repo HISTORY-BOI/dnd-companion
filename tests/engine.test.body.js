@@ -582,6 +582,11 @@ const conUp = v8({ feat: "Ability Score Improvement", abilities: { con: 1, dex: 
 check("HP: CON 13→14 raises the earlier 7 levels too: 5+2 + 7 = 14", levelUpHp(r7, conUp.ctx, lu({ feat: "Ability Score Improvement", abilities: { con: 1, dex: 1 } })).gain === 14);
 check("HP: Tough newly taken = +2 × 8", levelUpHp(r7, v8().ctx, lu({ feat: "Tough" })).parts.some(([l, x]) => /Tough \(new\)/.test(l) && x === 16));
 check("HP: rolled value must fit the die", validateLevelUp(r5, "Rogue", lu({ expertise: ["Acrobatics", "Deception"], hp: 9 })).problems.some(p => /1–8/.test(p.text)));
+check("DM rules: a bonus feat at Rogue 6 is refused normally, accepted with DM rules",
+  validateLevelUp(r5, "Rogue", lu({ expertise: ["Acrobatics", "Deception"], feat: "Lucky" })).problems.some(p => /grants no feat/.test(p.text))
+  && validateLevelUp(r5, "Rogue", lu({ expertise: ["Acrobatics", "Deception"], feat: "Lucky", dm: true })).ok);
+check("DM rules: Tough as a bonus feat counts its HP (+2 × 6)", (v => v.ok)(validateLevelUp(r5, "Rogue", lu({ expertise: ["Acrobatics", "Deception"], feat: "Tough", dm: true })))
+  && levelUpHp(r5, v6.ctx, lu({ feat: "Tough", dm: true })).gain === 6 + 12);
 // lineage spells on an old-style sheet: inferred from Druidcraft
 const r2 = buildCharacter(Object.assign(elf(), { level: 2, levels: [] }));
 delete r2.origin; r2.actions = r2.actions.filter(a => a.name !== "Longstrider");

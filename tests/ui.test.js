@@ -524,6 +524,12 @@ setTimeout(() => {
     check("applied: Rogue 6 features on the sheet, logged", G(`currentChar().state.log.some(l => /Level up: Rogue 6/.test(l.msg))`));
     w.undoLast();
     check("↶ undoes the whole level-up", G("currentChar().classes[0].level") === 5 && G("currentChar().skills.Acrobatics") === 1 && G("currentChar().maxHp") === hpBefore);
+    // DM rules: Apply despite an unmet rule (no Expertise picked), after a confirmation; bonus feat recorded
+    w.openLevelUp(); w.luSet("dm", true); w.luFeat(6, "Tough");
+    check("DM rules: Apply enabled despite ⚠", !lvm().querySelector("button.primary").disabled && /DM rules/.test(lvm().querySelector("button.primary").textContent));
+    w.applyLevelUp();
+    check("DM rules: applied with Tough as a bonus feat, flagged in the record", G(`(() => { const c = currentChar(), l = c.origin.levels.slice(-1)[0];
+      return c.classes[0].level === 6 && c.options.concat(c.actions).some(x => x.name === "Tough (feat)") && l.dm && l.deviations.length > 0; })()`));
     w.menuAction("delete");
 
     // phase 5: dice, prepared line, audit
