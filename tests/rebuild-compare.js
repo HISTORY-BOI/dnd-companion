@@ -18,7 +18,7 @@ ctx.__draft = JSON.parse(fs.readFileSync(draftPath, "utf8"));
 const out = vm.runInContext(`(() => {
   const list = Array.isArray(__export) ? __export : (__export.characters || [__export]);
   const live = JSON.parse(JSON.stringify(list[0]));     // same migrations as the app's JSON import
-  migrateCharacterV5(live); migrateCharacterV6(live); migrateCharacterV7(live); migrateCharacterV8(live);
+  migrateCharacterV5(live); migrateCharacterV6(live); migrateCharacterV7(live); migrateCharacterV8(live); migrateCharacterV9(live);
   const draft = Object.assign(emptyDraft(), __draft);
   const built = buildCharacter(draft);
   const plain = n => String(n).replace(/\\s*\\((\\d+|feat|first round)\\)\\s*$/i, "").trim();
@@ -27,7 +27,7 @@ const out = vm.runInContext(`(() => {
     speed: computeStat(ch, "speed").total, ac: computeStat(ch, "ac").total, init: computeStat(ch, "init").total,
     maxHp: ch.maxHp, saves: ABILITIES.map(a => a + " " + saveMod(ch, a)).join(", "),
     skills: Object.keys(SKILLS).filter(s => ch.skills[s]).map(s => s + (ch.skills[s] === 2 ? " (E)" : "")).join(", "),
-    languages: ch.languages.slice().sort().join(", "), armor: ch.armorName + (ch.shield ? " + Shield" : ""),
+    languages: ch.languages.slice().sort().join(", "), armor: acBaseChoice(ch).label + (shieldWorn(ch) ? " + Shield" : ""),
     tools: ch.equipment.filter(e => e.prof).map(e => e.name).sort().join(", "),
     actions: ch.actions.map(a => plain(a.name)), options: ch.options.map(o => plain(o.name)),
     equipment: ch.equipment.map(e => e.name + " ×" + e.qty), gp: ch.coins.gp });

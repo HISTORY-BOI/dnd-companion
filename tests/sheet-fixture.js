@@ -71,6 +71,7 @@ function buildFixtureCharacters(w) {
   G(`DB.characters.filter(c => c.name.startsWith("Fixture")).forEach(c => {
     if (typeof migrateCharacterV7 === "function") migrateCharacterV7(c);
     if (typeof migrateCharacterV8 === "function") migrateCharacterV8(c);
+    if (typeof migrateCharacterV9 === "function") migrateCharacterV9(c);
   })`);
   return G(`DB.characters.filter(c => c.name.startsWith("Fixture"))`);
 }
@@ -81,7 +82,7 @@ function sheetNumbers(w, ch) {
     const ch = DB.characters.find(c => c.id === ${JSON.stringify(ch.id)});
     const ctx = contextOf(ch, null);
     return JSON.stringify({
-      ac: ch.ac + acBonus(ch),
+      ac: typeof computeAC === "function" && !("ac" in ch) ? computeStat(ch, "ac").total : ch.ac + acBonus(ch),
       initiative: typeof computeStat === "function" ? computeStat(ch, "init").total : ctx.mods.dex + (ch.initExtra || 0),
       speed: ch.speed,
       passivePerception: passivePerception(ch),

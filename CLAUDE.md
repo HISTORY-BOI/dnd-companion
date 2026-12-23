@@ -66,10 +66,13 @@ Decisions already made with the user (don't relitigate):
 
 - `DB = { version, characters[], currentId, settings:{useResources} }`
 - Character: `classes[{cls,subclass,level}]`, `casterType:"auto"|none|full|half|third|pact`,
-  `armorName`/`shield` (v4; `ac` stays the editable source of truth, `computeAC()`
-  just fills it from the picker),
+  no stored AC (v9): armor is an inventory row (`ARMOR_LIBRARY` name or "Shield") with
+  `equipped: true` = worn, one armor at a time (`wornArmor`, `shieldWorn`, `toggleWorn`);
+  `computeAC()` = best of `acBaseCandidates()` (armor, Unarmored Defense, 10 + DEX) + `shieldBonus()`
+  (0 without Shield training); untrained armor adds DIS on STR/DEX tests (`armorModifiers`,
+  `armorTraining` — Cleric/Druid with no recorded order get the benefit of the doubt),
   `abilities`, `skills{name:0|1|2}` (1 = proficient, 2 = expertise; list in `SKILLS`),
-  `equipment[{id,name,qty}]`, `coins{pp,gp,ep,sp,cp}`, `languages[]` (strings; quick-pick from
+  `equipment[{id,name,qty,prof?,equipped?}]`, `coins{pp,gp,ep,sp,cp}`, `languages[]` (strings; quick-pick from
   `LANGUAGES`, any custom name allowed), `notes` (free text, saved on input without re-render),
   `resources[{id,name,max,reset,style}]`, `actions[]`, `options[]`,
   `portrait` (data-URI or null), `saveProfs` (optional ability list; unset = first class's
@@ -116,7 +119,8 @@ Decisions already made with the user (don't relitigate):
   `{DC}`, `{DC-XXX}`, `{PB}`, `{MOD}`, `{L}`, `{STR}`…`{CHA}` and `{ROGUE}`/`{RANGER}`/… class levels, nothing else), plus always-on
   sheet modifiers `option.modifiers[{target, op, value}]` (v7; targets `ac`, `speed`, `init`,
   `save.all|<ab>`, `check.all|<ab>`, `skill.<Name>`, `d20.all`, `attack.all`; ops add / advantage /
-  disadvantage / set; value = number or flat dice expr like `max(1,CHA)`). **Every sheet number
+  disadvantage / set / base (an alternative base, highest wins, adds still apply — Mage Armor;
+  ignored on AC while armor is worn); value = number or flat dice expr like `max(1,CHA)`). **Every sheet number
   goes through `computeStat(ch, target)`** (base + parts + ADV/DIS); `skillMod`, `saveMod`,
   `acBonus`, `skillEffects` are thin wrappers. `ch.ac`/`ch.speed` stay the base values.
   `tests/sheet-fixture.js` guards that refactors don't change any number.
@@ -137,7 +141,8 @@ Decisions already made with the user (don't relitigate):
   Schema migrations live in `migrateDB()` gated by `DB.version` (v2 = feats,
   v3 = skills/equipment/coins, v4 = armor, v5 = multiclass via
   `migrateCharacterV5()`, v6 = languages/notes via `migrateCharacterV6()`, v7 = generic modifiers via
-  `migrateCharacterV7()`, v8 = the Initiative bonus field becomes an option via `migrateCharacterV8()`;
+  `migrateCharacterV7()`, v8 = the Initiative bonus field becomes an option via `migrateCharacterV8()`,
+  v9 = armor into the inventory via `migrateCharacterV9()` (a typed AC that differs → "AC adjustment" option);
   JSON import runs all of them). There is no `initExtra` any more: bonuses are options with modifiers.
 - Every library entry carries `page` (printed PHB page; class/subclass features too).
 - Library coverage: all 38 weapons (incl. Musket and Pistol), all 12 armors (Shield is a

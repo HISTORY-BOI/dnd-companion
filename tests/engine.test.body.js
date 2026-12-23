@@ -136,7 +136,7 @@ const itemRogue = seedRogue();
 const ibow = itemRogue.actions.find(a => a.name === "Shortbow");
 const stealthBefore = skillMod(itemRogue, "Stealth");
 const ppBefore = passivePerception(itemRogue);
-const acBefore = itemRogue.ac + acBonus(itemRogue);
+const acBefore = computeStat(itemRogue, "ac").total;
 const cloak = makeOption(JSON.parse(JSON.stringify(ITEM_TEMPLATES.find(t => /Stealth/.test(t.label)).o)));
 cloak.modifiers.push({ target: "skill.Perception", op: "advantage" }, { target: "skill.Perception", op: "add", value: 1 });
 const ring = makeOption(JSON.parse(JSON.stringify(ITEM_TEMPLATES.find(t => /AC/.test(t.label)).o)));
@@ -144,12 +144,12 @@ itemRogue.options.push(cloak, ring);
 check("cloak: Stealth advantage", skillEffects(itemRogue, "Stealth").roll === 1);
 check("cloak: Stealth modifier unchanged", skillMod(itemRogue, "Stealth") === stealthBefore);
 check("Perception +1 bonus and adv => passive +6", passivePerception(itemRogue) === ppBefore + 6, passivePerception(itemRogue));
-check("ring: +1 AC", itemRogue.ac + acBonus(itemRogue) === acBefore + 1);
+check("ring: +1 AC", computeStat(itemRogue, "ac").total === acBefore + 1);
 check("sheet-only option never on an action", !optionApplies(cloak, ibow));
 // --- number breakdown (#22) ---
 {
   const targets = ["ac", "speed", "init", "passive.Perception", ...ABILITIES.map(a => "save." + a), ...ABILITIES.map(a => "check." + a), ...Object.keys(SKILLS).map(n => "skill." + n)];
-  const shown = (ch, t) => t === "ac" ? ch.ac + acBonus(ch) : t === "passive.Perception" ? passivePerception(ch) : computeStat(ch, t).total;
+  const shown = (ch, t) => t === "passive.Perception" ? passivePerception(ch) : computeStat(ch, t).total;
   let bad = [];
   const chars = seedCharacters();
   const extra = seedRogue();
@@ -165,7 +165,7 @@ check("sheet-only option never on an action", !optionApplies(cloak, ibow));
   check("breakdown: Stealth lists DEX, Expertise, Exhaustion −2, Cloak ADV, Poisoned DIS",
     ["DEX modifier", "Expertise (2 × Proficiency)", "Exhaustion 1"].every(l => st.rows.some(r => r.label === l)) &&
     st.rows.some(r => r.label === "Cloak" && r.note === "Advantage") && st.rows.some(r => r.label === "Poisoned" && r.note === "Disadvantage") && st.roll === 0, st.rows);
-  const ac = statBreakdown(seedRogue(), "ac");
+  const ac = statBreakdown((r => (migrateCharacterV9(r), r))(seedRogue()), "ac");
   check("breakdown: AC = Leather Armor 11 + DEX 4", ac.rows[0].label === "Leather Armor" && ac.rows[0].value === 11 && ac.rows[1].value === 4 && ac.total === 15, ac.rows);
   extra.state.conditions = ["Stunned"];
   check("breakdown: auto-fail shown as such", statBreakdown(extra, "save.dex").totalText === "automatic failure");
@@ -173,18 +173,54 @@ check("sheet-only option never on an action", !optionApplies(cloak, ibow));
 
 // --- armor penalties (PHB p. 219) ---
 {
-  const ch = seedRogue();
+  const ch = seedRogue(); migrateCharacterV9(ch);
+  const wear = name => { ch.equipment.forEach(e => { if (armorEntry(e.name)) e.equipped = false; }); if (name) ch.equipment.push({ id: uid(), name, qty: 1, equipped: true }); };
   const speed = computeStat(ch, "speed").total;
   check("Leather Armor: no penalties", skillEffects(ch, "Stealth").roll >= 0 && computeStat(ch, "speed").total === speed);
-  ch.armorName = "Plate Armor"; ch.abilities.str = 10;    // Plate: Stealth DIS, needs STR 15
+  wear("Plate Armor"); ch.abilities.str = 10;    // Plate: Stealth DIS, needs STR 15
   check("Plate: Stealth Disadvantage, named in the breakdown", computeStat(ch, "skill.Stealth").disFrom.includes("Plate Armor") &&
     statBreakdown(ch, "skill.Stealth").rows.some(r => r.label === "Plate Armor" && r.note === "Disadvantage"));
   check("Plate without STR 15: Speed −10", computeStat(ch, "speed").total === speed - 10 &&
     statBreakdown(ch, "speed").rows.some(r => /needs STR 15/.test(r.label) && r.value === -10));
   ch.abilities.str = 15;
   check("Plate with STR 15: no Speed penalty", computeStat(ch, "speed").total === speed);
-  ch.armorName = "";
+  wear("");
   check("no armor: no penalties", !computeStat(ch, "skill.Stealth").disFrom.length);
+}
+
+// --- armor in the inventory (v9) ---
+{
+  const old = Object.assign(blankCharacter("Old"), { classes: [{ cls: "Rogue", subclass: "", level: 3 }], ac: 15, armorName: "Leather Armor", shield: false });
+  old.abilities.dex = 18;
+  migrateCharacterV9(old);
+  check("v9: Leather row worn, no ac/armorName fields, AC 15, no adjustment", wornArmor(old).name === "Leather Armor" && !("ac" in old) && !("armorName" in old)
+    && computeStat(old, "ac").total === 15 && !old.options.length);
+  const typo = Object.assign(blankCharacter("Typed"), { classes: [{ cls: "Fighter", subclass: "", level: 3 }], ac: 19, armorName: "Chain Mail", shield: true });
+  migrateCharacterV9(typo);
+  check("v9: typed 19 vs Chain Mail + Shield 18 → 'AC adjustment' +1, number kept", computeAC(typo) === 18 && computeStat(typo, "ac").total === 19 && typo.options[0].name === "AC adjustment");
+  migrateCharacterV9(typo);
+  check("v9: idempotent", typo.options.length === 1);
+  const unarmored = (cls, abil, extra) => { const c = Object.assign(blankCharacter(cls), { classes: [{ cls, subclass: "", level: 1 }] }); Object.assign(c.abilities, abil); (extra || []).forEach(n => c.equipment.push({ id: uid(), name: n, qty: 1, equipped: true })); return c; };
+  check("Unarmored Defense: Barbarian 10+DEX+CON (+Shield), Monk 10+DEX+WIS (not with a Shield)",
+    computeAC(unarmored("Barbarian", { dex: 14, con: 16 })) === 15 && computeAC(unarmored("Barbarian", { dex: 14, con: 16 }, ["Shield"])) === 17
+    && computeAC(unarmored("Monk", { dex: 16, wis: 14 })) === 15 && computeAC(unarmored("Monk", { dex: 16, wis: 14 }, ["Shield"])) === 13);
+  const wiz = unarmored("Wizard", { dex: 14, str: 10 }, ["Chain Mail"]);
+  const strCheck = computeStat(wiz, "check.str");
+  check("untrained armor (Wizard in Chain Mail): DIS on STR/DEX tests, named", strCheck.disFrom.includes("Chain Mail (no training)") && computeStat(wiz, "save.dex").roll === -1 && computeStat(wiz, "check.int").roll === 0);
+  const wizShield = unarmored("Wizard", { dex: 14 }, ["Shield"]);
+  check("untrained Shield gives no AC", computeAC(wizShield) === 12 && statBreakdown(wizShield, "ac").rows.some(r => r.label === "Shield (no training)" && r.value === 0));
+  const cleric = unarmored("Cleric", { dex: 10 }, ["Chain Mail", "Shield"]);
+  check("Cleric in Chain Mail, order unknown: benefit of the doubt (no DIS)", !computeStat(cleric, "check.str").disFrom.length && computeAC(cleric) === 18);
+  cleric.origin = { choices: { "Divine Order": "Thaumaturge" } };
+  check("…but a Thaumaturge in Chain Mail is untrained", computeStat(cleric, "check.str").disFrom.length === 1);
+  const ma = unarmored("Wizard", { dex: 16 });
+  ma.options.push(makeOption({ name: "Mage Armor", applies: { mode: "none", tags: [], actionIds: [] }, modifiers: [{ target: "ac", op: "base", value: "13+DEX" }] }));
+  const maB = statBreakdown(ma, "ac");
+  check("base op: Mage Armor 13 + DEX 3 = 16 replaces Unarmored 13", computeStat(ma, "ac").total === 16 && maB.rows[0].label === "Mage Armor" && maB.total === 16, maB.rows);
+  ma.equipment.push({ id: uid(), name: "Leather Armor", qty: 1, equipped: true });
+  check("base op: ignored while wearing armor (Leather 14)", computeStat(ma, "ac").total === 14 && statBreakdown(ma, "ac").rows.some(r => r.label === "Mage Armor" && /not while wearing armor/.test(r.note)));
+  ma.options[0].modifiers.push({ target: "ac", op: "add", value: 1 });
+  check("adds still stack on top", computeStat(ma, "ac").total === 15);
 }
 
 // --- conditions (PHB appendix C) ---
@@ -467,7 +503,7 @@ check("Wood Elf Assassin draft is valid", v.ok, JSON.stringify(v.problems));
 const ch = buildCharacter(elf());
 check("built: abilities 12/18/13/13/10/8", JSON.stringify(ABILITIES.map(a => ch.abilities[a])) === "[12,18,13,13,10,8]", JSON.stringify(ch.abilities));
 check("built: skills + Expertise", ch.skills.Stealth === 2 && ch.skills["Sleight of Hand"] === 2 && ["Acrobatics", "Athletics", "Deception", "Investigation", "Insight"].every(s => ch.skills[s] === 1) && Object.keys(ch.skills).length === 7, JSON.stringify(ch.skills));
-check("built: Wood Elf Speed 35, Leather AC 15", ch.speed === 35 && ch.armorName === "Leather Armor" && ch.ac === 15);
+check("built: Wood Elf Speed 35, Leather worn, AC 15", ch.speed === 35 && wornArmor(ch).name === "Leather Armor" && computeAC(ch) === 15);
 check("built: HP 8+1 then 4 × (5+1) = 33", ch.maxHp === 33 && ch.state.hp === 33, ch.maxHp);
 check("built: Alert puts +PB into Initiative (+7)", computeStat(ch, "init").total === 7, computeStat(ch, "init").total);
 check("built: languages incl. Thieves' Cant", JSON.stringify(ch.languages) === JSON.stringify(["Common", "Elvish", "Dwarvish", "Halfling", "Thieves' Cant"]), JSON.stringify(ch.languages));
@@ -635,7 +671,7 @@ for (const cls of Object.keys(CLASS_CORE)) {
   const c = buildCharacter(d);
   const die = +CLASS_INFO[cls].hitDie.slice(1);
   if (c.maxHp !== die + mod(c.abilities.con) + 1) results.push(`${cls}: HP ${c.maxHp}`);
-  results.push(`${cls}=${c.ac}`);
+  results.push(`${cls}=${computeAC(c)}`);
 }
 const acs = Object.fromEntries(results.filter(r => /=/.test(r)).map(r => r.split("=")).map(([k, v]) => [k, +v]));
 check("all 12 classes build at level 1", Object.keys(acs).length === 12, results.filter(r => !/=/.test(r)).join(" | "));

@@ -120,3 +120,9 @@ Structural differences to the other tools rather than single features. Agreed or
   guided dialog that reuses the Levels step: HP fixed or rolled, subclass at 3, the ASI/feat picker
   with its prerequisite checks, Expertise / language picks, new spells against the class table,
   lineage spells at character levels 3 and 5. Plan: `docs/plan-creation.md` → phase 6.
+
+- [x] **40. Armor in the inventory** — worn armor/Shield are inventory rows with a WORN tag (one armor
+  at a time); AC is computed from them (Unarmored Defense included), training penalties applied,
+  magic bonuses via Options. Schema v9. Plan: `docs/plan-armor-effects.md`.
+- [ ] **41. Temporary effects** — cast Longstrider on yourself → Speed +10 ft with an ✕ to end it;
+  concentration, New turn and Long Rest end them automatically. Plan: `docs/plan-armor-effects.md`.

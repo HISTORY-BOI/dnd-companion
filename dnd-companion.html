@@ -587,6 +587,9 @@ details.editgroup > summary .count { font-weight: 500; opacity: .7; }
 .audit.ok { color: var(--good); }
 .audit.warn { color: var(--warn); font-weight: 600; }
 .audit.info { color: var(--ink-soft); }
+.worntag { font: inherit; font-size: 10px; font-weight: 700; letter-spacing: .04em; padding: 1px 7px; border-radius: 6px; background: var(--bg2); color: var(--ink-soft); vertical-align: 2px; }
+.worntag.on { background: var(--accent); color: #fff; }
+.acline { font-size: 13px; margin: -4px 0 8px; }
 .crabil td { text-align: center; } .crabil td:first-child { text-align: left; }
 .formrow label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 500; color: var(--ink-soft); }
 .formrow input[type=text], .formrow input[type=number] { width: 130px; }
@@ -696,7 +699,7 @@ const COINS = ["pp","gp","ep","sp","cp"];
 // A skill collects skill.<Name> + check.<its ability> + check.all + d20.all; a save
 // save.<ab> + save.all + d20.all; Initiative is a DEX check (init + check.dex + check.all + d20.all).
 // attack.all (and d20.all on attacks) is for a later phase: resolveSelection doesn't read it yet.
-const MOD_OPS = { add: "add", advantage: "Advantage", disadvantage: "Disadvantage", set: "set to" };
+const MOD_OPS = { add: "add", advantage: "Advantage", disadvantage: "Disadvantage", set: "set to", base: "base (if higher)" };
 // The 2024 conditions (PHB appendix C, "[Condition]" entries). mods use the modifier targets above,
 // plus op "fail" = automatically fail (saves). implies: conditions this one includes. Effects
 // that depend on the attacker/target ("attacks against you have Advantage") stay as notes.
@@ -2872,8 +2875,7 @@ function blankCharacter(name) {
     classes: [{ cls: "Rogue", subclass: "", level: 1 }],
     casterType: "auto", spellAbility: "int",
     abilities: { str:10, dex:10, con:10, int:10, wis:10, cha:10 },
-    ac: 10, speed: 30, maxHp: 10, hitDie: "d8",
-    armorName: "", shield: false,
+    speed: 30, maxHp: 10, hitDie: "d8",          // AC: computed from the worn armor (v9, computeAC)
     skills: {}, equipment: [], coins: { pp:0, gp:0, ep:0, sp:0, cp:0 },
     languages: ["Common"], notes: "",
     resources: [], actions: [], options: [],
@@ -2883,44 +2885,80 @@ function blankCharacter(name) {
 
 function totalLevel(ch) { return ch.classes.reduce((s, c) => s + (c.level || 0), 0) || 1; }
 
-// --- Armor ---------------------------------------------------
-// ch.ac stays the single source of truth (it can always be typed by hand);
-// picking armor just computes a value for it.
+// --- Armor (v9): what's worn lives in the inventory -------------------------------------------
+// An equipment row is armor when its name is in ARMOR_LIBRARY, a shield when it's "Shield";
+// `equipped: true` marks it worn (one armor at a time). Armor Class = the best base calculation
+// (worn armor, Unarmored Defense, or 10 + DEX) + the Shield — everything else (magic +1, Ring of
+// Protection, a DM's house rule) is an Option or an effect.
 function armorEntry(name) { return ARMOR_LIBRARY.find(a => a.name === name) || null; }
-
-function computeAC(ch) {
-  const a = armorEntry(ch.armorName);
-  const dex = mod(ch.abilities.dex);
-  const base = a ? a.ac + (a.dexMax === null ? dex : Math.min(dex, a.dexMax)) : 10 + dex;
-  return base + (ch.shield ? SHIELD_BONUS : 0);
+function isArmorItem(e) { return !!armorEntry(e.name) || e.name === "Shield"; }
+function wornArmor(ch) {
+  const e = (ch.equipment || []).find(x => x.equipped && armorEntry(x.name));
+  return e ? armorEntry(e.name) : null;
 }
+function shieldWorn(ch) { return (ch.equipment || []).some(x => x.equipped && x.name === "Shield"); }
+// Armor training from the classes, a Divine/Primal Order and armor feats (PHB p. 219). An old sheet
+// that doesn't record its Cleric/Druid order gets the benefit of the doubt (Protector / Warden).
+function armorTraining(ch) {
+  if (!(ch.classes || []).length || !CLASS_CORE[ch.classes[0].cls]) return null;   // unknown class: don't judge
+  const t = draftTraining(sheetFeatContext(ch, ch.classes[0].cls, ch.classes), sheetFeatsTaken(ch));
+  const oc = (ch.origin || {}).choices || {};
+  if (ch.classes.some(c => c.cls === "Cleric") && !oc["Divine Order"]) t.add("heavy");
+  if (ch.classes.some(c => c.cls === "Druid") && !oc["Primal Order"]) t.add("medium");
+  return t;
+}
+// Every base AC calculation the character qualifies for; the highest counts (only one applies).
+function acBaseCandidates(ch) {
+  const a = wornArmor(ch), d = mod(ch.abilities.dex), out = [];
+  if (a) {
+    const dexUsed = a.dexMax === null ? d : Math.min(d, a.dexMax);
+    out.push({ label: a.name, parts: [{ label: a.name, value: a.ac }, { label: "DEX modifier" + (a.dexMax !== null ? ` (max ${a.dexMax})` : ""), value: dexUsed }] });
+  } else {
+    out.push({ label: "Unarmored", parts: [{ label: "Unarmored", value: 10 }, { label: "DEX modifier", value: d }] });
+    if (classLevel(ch, "Barbarian")) out.push({ label: "Unarmored Defense (Barbarian)", parts: [{ label: "Unarmored Defense (Barbarian)", value: 10 },
+      { label: "DEX modifier", value: d }, { label: "CON modifier", value: mod(ch.abilities.con) }] });
+    if (classLevel(ch, "Monk") && !shieldWorn(ch)) out.push({ label: "Unarmored Defense (Monk)", parts: [{ label: "Unarmored Defense (Monk)", value: 10 },
+      { label: "DEX modifier", value: d }, { label: "WIS modifier", value: mod(ch.abilities.wis) }] });
+  }
+  for (const c of out) c.value = c.parts.reduce((n, p) => n + p.value, 0);
+  return out;
+}
+function acBaseChoice(ch) { return acBaseCandidates(ch).reduce((best, c) => c.value > best.value ? c : best); }
+// The Shield's +2 — only with Shield training (PHB p. 219).
+function shieldBonus(ch) {
+  if (!shieldWorn(ch)) return 0;
+  const t = armorTraining(ch);
+  return !t || t.has("shield") ? SHIELD_BONUS : 0;
+}
+function computeAC(ch) { return acBaseChoice(ch).value + shieldBonus(ch); }
 
-// Warnings the armor itself imposes (Stealth, Speed) — shown next to the picker.
+// Notes about the worn armor (Stealth, Speed, training) — shown in the inventory.
 function armorNotes(ch) {
-  const a = armorEntry(ch.armorName); const out = [];
-  if (!a) return out;
-  if (a.stealthDis) out.push("Disadvantage on Dexterity (Stealth) checks.");
-  if (a.str && ch.abilities.str < a.str) out.push(`Speed −10 ft (needs Strength ${a.str}, you have ${ch.abilities.str}).`);
+  const a = wornArmor(ch), out = [], t = armorTraining(ch);
+  if (a && a.stealthDis) out.push("Disadvantage on Dexterity (Stealth) checks.");
+  if (a && a.str && ch.abilities.str < a.str) out.push(`Speed −10 ft (needs Strength ${a.str}, you have ${ch.abilities.str}).`);
+  if (a && t && !t.has(a.cat.toLowerCase())) out.push(`No ${a.cat} armor training: Disadvantage on STR/DEX d20 Tests and no spellcasting.`);
+  if (shieldWorn(ch) && t && !t.has("shield")) out.push("No Shield training: the Shield gives no AC.");
   return out;
 }
 
-// Keep the equipment list in sync with what's worn.
-function syncArmorEquipment(ch) {
-  const names = ARMOR_LIBRARY.map(a => a.name);
-  ch.equipment = ch.equipment.filter(e => !names.includes(e.name) && e.name !== "Shield");
-  if (ch.armorName) ch.equipment.unshift({ id: uid(), name: ch.armorName, qty: 1 });
-  if (ch.shield) ch.equipment.unshift({ id: uid(), name: "Shield", qty: 1 });
+// Wear / take off an armor row (one armor at a time; the Shield is separate).
+function toggleWorn(i) {
+  const ch = currentChar(), e = ch.equipment[i];
+  if (!e || !isArmorItem(e)) return;
+  snapshot(e.equipped ? `take off ${e.name}` : `wear ${e.name}`);
+  const on = !e.equipped;
+  if (on && armorEntry(e.name)) ch.equipment.forEach(x => { if (x !== e && armorEntry(x.name)) x.equipped = false; });
+  e.equipped = on;
+  saveDB(); render();
 }
-
-function setArmor(name) {
+function addArmorItem(name) {
+  if (!name) return;
   const ch = currentChar();
-  ch.armorName = name; ch.ac = computeAC(ch); syncArmorEquipment(ch);
-  saveDB(); renderEdit();
-}
-function setShield(on) {
-  const ch = currentChar();
-  ch.shield = !!on; ch.ac = computeAC(ch); syncArmorEquipment(ch);
-  saveDB(); renderEdit();
+  snapshot(`add ${name}`);
+  const nothingWorn = name === "Shield" ? !shieldWorn(ch) : !wornArmor(ch);
+  ch.equipment.push({ id: uid(), name, qty: 1, equipped: nothingWorn });
+  saveDB(); render();
 }
 
 function casterTypeOf(ch) {
@@ -3081,7 +3119,7 @@ function concentrationDC(damage) { return Math.min(30, Math.max(10, Math.floor(d
 function concentrationFlags(ch) { return ch.state.flags.filter(f => /^Concentration/i.test(f.label)); }
 function deathState(ch) { return ch.state.death || (ch.state.death = { s: 0, f: 0 }); }
 
-function acBonus(ch) { return computeStat(ch, "ac").total - ch.ac; }
+function acBonus(ch) { return computeStat(ch, "ac").total - computeAC(ch); }
 
 // Which modifier targets feed a number (see MOD_OPS in §1).
 function statKeys(target) {
@@ -3097,7 +3135,7 @@ function statKeys(target) {
 function statBase(ch, target) {
   const kind = target.split(".")[0], which = target.slice(target.indexOf(".") + 1);
   const pb = profBonus(totalLevel(ch));
-  if (target === "ac") return ch.ac;
+  if (target === "ac") return computeAC(ch);
   if (target === "speed") return ch.speed;
   if (target === "save.death" || target === "attack") return 0;   // plain d20 / added to an attack's own bonus
   if (target === "init") return mod(ch.abilities.dex);
@@ -3129,13 +3167,7 @@ function statTitle(target) {
 function statBaseParts(ch, target) {
   const kind = target.split(".")[0], which = target.slice(target.indexOf(".") + 1);
   const pb = profBonus(totalLevel(ch)), m = ab => ({ label: `${ab.toUpperCase()} modifier`, value: mod(ch.abilities[ab]) });
-  if (target === "ac") {
-    const a = armorEntry(ch.armorName), auto = computeAC(ch) === ch.ac;
-    if (!auto || !a && !ch.shield) return [{ label: a || ch.shield ? "AC (set by hand)" : "Base AC", value: ch.ac }];
-    const dex = mod(ch.abilities.dex), dexUsed = a ? (a.dexMax === null ? dex : Math.min(dex, a.dexMax)) : dex;
-    return [{ label: a ? a.name : "Unarmored", value: a ? a.ac : 10 }, { label: "DEX modifier" + (a && a.dexMax !== null ? ` (max ${a.dexMax})` : ""), value: dexUsed }]
-      .concat(ch.shield ? [{ label: "Shield", value: SHIELD_BONUS }] : []);
-  }
+  if (target === "ac") return acBaseChoice(ch).parts.concat(shieldWorn(ch) ? [{ label: shieldBonus(ch) ? "Shield" : "Shield (no training)", value: shieldBonus(ch) }] : []);
   if (target === "speed") return [{ label: "Speed", value: ch.speed, unit: " ft" }];
   if (target === "init") return [m("dex")];
   if (kind === "skill") {
@@ -3150,7 +3182,12 @@ function statBreakdown(ch, target) {
   const passive = target === "passive.Perception";
   const st = passive ? computeStat(ch, "skill.Perception", { skipD20: true }) : computeStat(ch, target);
   const unit = target === "speed" ? " ft" : "";
-  const rows = (passive ? [{ label: "Base", value: 10 }] : []).concat(statBaseParts(ch, passive ? "skill.Perception" : target));
+  let rows = (passive ? [{ label: "Base", value: 10 }] : []).concat(statBaseParts(ch, passive ? "skill.Perception" : target));
+  if (st.baseFrom) {   // another base calculation won (Mage Armor): it replaces the armor/unarmored part
+    const keep = target === "ac" ? rows.filter(r => /^Shield/.test(r.label)) : [];
+    rows = [{ label: st.baseFrom.label, value: st.baseFrom.value, note: `base ${st.baseFrom.value} instead of ${statBase(ch, target) - (target === "ac" ? shieldBonus(ch) : 0)}` }].concat(keep);
+  }
+  for (const f of st.baseIgnored || []) rows.push({ label: f, note: "not while wearing armor" });
   for (const p of st.parts) rows.push({ label: p.label, value: p.value });
   if (st.set !== null) rows.push({ label: st.from.filter(f => !st.parts.some(p => p.label === f)).join(", ") || "Set", note: `sets it to ${st.set}${unit}` });
   for (const f of st.advFrom) rows.push({ label: f, note: passive ? "Advantage (+5)" : "Advantage" });
@@ -3201,11 +3238,15 @@ function activeModifiers(ch) {
 }
 // The worn armor's own penalties (PHB p. 219): "Disadvantage" in the Stealth column, and −10 ft
 // Speed unless the wearer's Strength meets the armor's Strength score.
+// Armor without training: Disadvantage on every D20 Test with STR or DEX (and no spellcasting).
 function armorModifiers(ch) {
-  const a = armorEntry(ch.armorName), out = [];
+  const a = wornArmor(ch), out = [];
   if (!a) return out;
   if (a.stealthDis) out.push({ label: a.name, m: { target: "skill.Stealth", op: "disadvantage" } });
   if (a.str && (ch.abilities.str || 0) < a.str) out.push({ label: `${a.name} (needs STR ${a.str})`, m: { target: "speed", op: "add", value: -10 } });
+  const t = armorTraining(ch);
+  if (t && !t.has(a.cat.toLowerCase()))
+    for (const target of ["check.str", "check.dex", "save.str", "save.dex", "attack.all"]) out.push({ label: `${a.name} (no training)`, m: { target, op: "disadvantage" } });
   return out;
 }
 // Every sheet number in one place: base + all matching modifiers, keeping its parts (#22).
@@ -3215,7 +3256,7 @@ function computeStat(ch, target, { skipD20 = false } = {}) {
   const base = statBase(ch, target);
   const parts = [], from = [];
   let add = 0, adv = 0, dis = 0, set = null;
-  const advFrom = [], disFrom = [], failFrom = [];
+  const advFrom = [], disFrom = [], failFrom = [], baseCands = [];
   for (const { label, m } of activeModifiers(ch)) {
     if (!keys.includes(m.target)) continue;
     if (!from.includes(label)) from.push(label);
@@ -3224,11 +3265,21 @@ function computeStat(ch, target, { skipD20 = false } = {}) {
     else if (m.op === "disadvantage") { dis++; disFrom.push(label); }
     else if (m.op === "set") set = modValue(ch, m.value);   // last one wins
     else if (m.op === "fail") failFrom.push(label);          // automatically fails (conditions)
+    else if (m.op === "base") baseCands.push({ label, value: modValue(ch, m.value) });   // another base calculation
   }
-  let total = set !== null ? set : base + add;
+  // "base": an alternative base value (Mage Armor's 13 + DEX); the highest base counts and the
+  // adds still apply. For AC it replaces the armor/unarmored part only — never while wearing
+  // armor (Mage Armor: "a willing creature who isn't wearing armor"); the Shield still adds.
+  let b = base, baseFrom = null, baseIgnored = [];
+  for (const c of baseCands) {
+    if (target === "ac" && wornArmor(ch)) { baseIgnored.push(c.label); continue; }
+    const v = c.value + (target === "ac" ? shieldBonus(ch) : 0);
+    if (v > b) { b = v; baseFrom = c; }
+  }
+  let total = set !== null ? set : b + add;
   if (target === "speed") total = Math.max(0, total);
-  return { base, total, parts, roll: adv && dis ? 0 : adv ? 1 : dis ? -1 : 0, from, set,
-           advFrom, disFrom, fail: failFrom.length > 0, failFrom };
+  return { base: b, total, parts, roll: adv && dis ? 0 : adv ? 1 : dis ? -1 : 0, from, set,
+           advFrom, disFrom, fail: failFrom.length > 0, failFrom, baseFrom, baseIgnored };
 }
 // 2024: Advantage on Perception adds 5 to Passive Perception, Disadvantage subtracts 5.
 // Passive scores aren't d20 Tests, so d20.all (Exhaustion) doesn't touch them.
@@ -3247,7 +3298,7 @@ function loadDB() {
       if (DB && Array.isArray(DB.characters) && DB.characters.length) { migrateDB(); return; }
     }
   } catch (e) { console.warn("load failed", e); }
-  DB = { version: 8, characters: seedCharacters(), currentId: null, settings: { useResources: false } };
+  DB = { version: 9, characters: seedCharacters(), currentId: null, settings: { useResources: false } };
   DB.currentId = DB.characters[0].id;
   saveDB();
 }
@@ -3305,6 +3356,10 @@ function migrateDB() {
   if ((DB.version || 1) < 8) { // v8: the Initiative bonus field becomes an option modifier
     for (const ch of DB.characters) migrateCharacterV8(ch);
     DB.version = 8;
+  }
+  if ((DB.version || 1) < 9) { // v9: armor lives in the inventory (worn = equipped), AC is computed
+    for (const ch of DB.characters) migrateCharacterV9(ch);
+    DB.version = 9;
   }
   saveDB();
 }
@@ -3395,6 +3450,25 @@ function migrateCharacterV8(ch) {
     applies: { mode: "none", tags: [], actionIds: [] }, requires: "any", defaultOn: true,
     source: { type: "custom", name: "Initiative bonus" },
     modifiers: [{ target: "init", op: "add", value: n }] }));
+}
+// v9: `armorName` / `shield` become worn (`equipped`) rows in the inventory and `ac` is no longer
+// stored. A typed AC that differs from what the armor computes becomes a sheet-only option
+// "AC adjustment", so no number changes (rename it to what it stands for, e.g. "+1 Leather"). Idempotent.
+function migrateCharacterV9(ch) {
+  if (!("ac" in ch) && !("armorName" in ch) && !("shield" in ch)) return;
+  const eq = ch.equipment = ch.equipment || [];
+  const wear = name => { let row = eq.find(e => e.name === name); if (!row) { row = { id: uid(), name, qty: 1 }; eq.unshift(row); } row.equipped = true; };
+  if (ch.armorName && armorEntry(ch.armorName)) wear(ch.armorName);
+  if (ch.shield) wear("Shield");
+  const typed = Number(ch.ac);
+  delete ch.ac; delete ch.armorName; delete ch.shield;
+  const computed = computeAC(ch);
+  if (Number.isFinite(typed) && typed !== computed) {
+    (ch.options = ch.options || []).push(makeOption({ name: "AC adjustment",
+      description: `Moved here from the former typed AC (${typed}; the worn armor gives ${computed}). If it stands for magic armor or an item, rename it — or delete it if it was a typo.`,
+      applies: { mode: "none", tags: [], actionIds: [] }, requires: "any", defaultOn: true,
+      source: { type: "custom", name: "AC adjustment" }, modifiers: [{ target: "ac", op: "add", value: typed - computed }] }));
+  }
 }
 // Which of the character's classes a feature belongs to, by its library name
 // ("Sneak Attack", "Assassinate (first round)", "Lay On Hands (1)" …).
@@ -3987,8 +4061,11 @@ function buildCharacter(d) {
   const weapons = [];
   for (const [name0, qty, kind] of opt.items) {
     const name = kind === "tool" ? ((d.tools || [])[0] || name0) : kind === "choice" ? ((d.equipChoices || {})[name0] || name0) : name0;
-    if (armorEntry(name)) { ch.armorName = ch.armorName || name; continue; }
-    if (name === "Shield") { ch.shield = true; continue; }
+    if (isArmorItem({ name })) {                 // armor goes into the pack, the first one worn
+      const wear = name === "Shield" ? !shieldWorn(ch) : !wornArmor(ch);
+      ch.equipment.push(Object.assign({ id: uid(), name, qty }, wear ? { equipped: true } : {}));
+      continue;
+    }
     const w = WEAPON_LIBRARY.find(x => x.name === name);
     if (w && !weapons.includes(w)) weapons.push(w);
     addItem(name, qty);
@@ -4001,7 +4078,6 @@ function buildCharacter(d) {
   // Tool proficiencies: fixed ones and the ones chosen (a row with qty 0 if not owned).
   const tools = Array.isArray(core.tools) ? core.tools : (d.tools || []);
   for (const t of tools) { const have = ch.equipment.find(e => e.name === t); if (have) have.prof = true; else ch.equipment.push({ id: uid(), name: t, qty: 0, prof: true }); }
-  syncArmorEquipment(ch);
 
   // Species: trait cards, then the chosen lineage.
   applySpecies(ch, d.species);
@@ -4055,10 +4131,7 @@ function buildCharacter(d) {
   if (res.length) ch.saveProfs = [...new Set(info.saves.concat(res))];
   ch.maxHp = hp; ch.state.hp = hp;
 
-  // Armor Class from what's worn; Unarmored Defense for Barbarian / Monk.
-  ch.ac = computeAC(ch);
-  if (!ch.armorName && d.cls === "Barbarian") ch.ac = 10 + mod(ch.abilities.dex) + mod(ch.abilities.con) + (ch.shield ? SHIELD_BONUS : 0);
-  if (!ch.armorName && !ch.shield && d.cls === "Monk") ch.ac = 10 + mod(ch.abilities.dex) + mod(ch.abilities.wis);
+  // Armor Class: computed from the worn armor (computeAC — Unarmored Defense included).
 
   // What the dialog chose, for the record (and a later audit).
   ch.origin = { species: spName, lineage: d.lineage || "", size: d.size || (SPECIES_LIBRARY.find(s => s.name === spName) || {}).size || "",
@@ -4286,7 +4359,7 @@ function seedPaladin() {
 }
 
 // Seeds go through the v7 migration so every hand-built item gets its `source`.
-function seedCharacters() { return [seedRogue(), seedCleric(), seedWizard(), seedPaladin()].map(ch => (migrateCharacterV7(ch), ch)); }
+function seedCharacters() { return [seedRogue(), seedCleric(), seedWizard(), seedPaladin()].map(ch => (migrateCharacterV7(ch), migrateCharacterV8(ch), migrateCharacterV9(ch), ch)); }
 /* ============================================================
    SECTION 6: RULES ENGINE — resolution, costs, commit, rests
    ============================================================ */
@@ -4721,7 +4794,7 @@ function renderSheet() {
     </div>
 
     <div class="statrow">
-      <button class="stat tap" onclick="showBreakdown('ac')" title="${esc(breakdownText(ch, "ac"))}"><div class="v">${ch.ac + acBonus(ch)}</div><div class="l">AC</div></button>
+      <button class="stat tap" onclick="showBreakdown('ac')" title="${esc(breakdownText(ch, "ac"))}"><div class="v">${computeStat(ch, "ac").total}</div><div class="l">AC</div></button>
       <button class="stat tap" onclick="tapped()&&rollInitiative()" ${holdAttrs(ch, "init")}><div class="v">${fmtMod(computeStat(ch, "init").total)}</div><div class="l">Initiative</div></button>
       <button class="stat tap" onclick="showBreakdown('speed')" title="${esc(breakdownText(ch, "speed"))}"><div class="v ${speedZero ? "zeroed" : ""}">${speedZero ? 0 : computeStat(ch, "speed").total}</div><div class="l">Speed</div></button>
       <div class="stat"><div class="v">${fmtMod(ctx.pb)}</div><div class="l">Prof.</div></div>
@@ -4792,8 +4865,10 @@ function renderSheet() {
 
     <div class="card">
       <h3>Equipment &amp; Coin</h3>
+      <div class="acline muted">AC <b>${computeStat(ch, "ac").total}</b> — ${esc(acBaseChoice(ch).label)}${shieldWorn(ch) ? (shieldBonus(ch) ? " + Shield" : " + Shield (no training)") : ""}${acBonus(ch) ? ` ${fmtMod(acBonus(ch))} from options/effects` : ""}${armorNotes(ch).map(n => `<br>⚠ ${esc(n)}`).join("")}</div>
       ${ch.equipment.map((e, i) => `<div class="equiprow">
-        <span class="eqname">${esc(e.name)}${e.prof ? ` <span class="proftag" title="Proficient: add your Proficiency Bonus (${fmtMod(ctx.pb)}) when you use it">PROF</span>` : ""}</span>
+        <span class="eqname">${esc(e.name)}${e.prof ? ` <span class="proftag" title="Proficient: add your Proficiency Bonus (${fmtMod(ctx.pb)}) when you use it">PROF</span>` : ""}${isArmorItem(e)
+          ? ` <button class="worntag ${e.equipped ? "on" : ""}" onclick="toggleWorn(${i})" title="${e.equipped ? "Worn — tap to take it off" : "Tap to wear it (AC is computed from what you wear)"}">${e.equipped ? "WORN" : "wear"}</button>` : ""}</span>
         <span class="stepper"><button onclick="updEquipQty(${i},-1)">−</button></span>
         <b class="eqqty">${e.qty}</b>
         <span class="stepper"><button onclick="updEquipQty(${i},1)">+</button></span>
@@ -4805,6 +4880,9 @@ function renderSheet() {
         <label class="profpick" title="You're proficient with it (tools, instruments, weapons, armor)"><input type="checkbox" id="newEquipProf"> Proficient</label>
         <button class="btn small" onclick="addEquip()">＋ Add</button>
       </div>
+      <div style="margin-top:6px"><select onchange="addArmorItem(this.value)" aria-label="Add armor"><option value="">＋ Armor or Shield…</option>
+        ${ARMOR_LIBRARY.map(a => `<option value="${esc(a.name)}">${esc(a.name)} (${esc(a.cat)}, AC ${a.ac}${a.dexMax === null ? " + DEX" : a.dexMax ? ` + DEX max ${a.dexMax}` : ""})</option>`).join("")}
+        <option value="Shield">Shield (+2 AC)</option></select></div>
       <div class="coinrow">
         ${COINS.map(c => `<label class="coin">${c.toUpperCase()}<input type="number" min="0" value="${ch.coins[c] || 0}" onchange="updCoin('${c}',this.value)"></label>`).join("")}
       </div>
@@ -4866,7 +4944,7 @@ function combatBarHtml(ch) {
         <b>${st.hp}</b><span class="muted">/${ch.maxHp}</span>${st.tempHp ? `<span class="cb-temp">+${st.tempHp}</span>` : ""}
         <button onclick="adjustHp(1)" aria-label="heal 1">+</button>
       </span>
-      <span class="cb-ac" title="Armor Class">🛡 ${ch.ac + acBonus(ch)}</span>
+      <span class="cb-ac" title="Armor Class">🛡 ${computeStat(ch, "ac").total}</span>
       <span class="cb-econ">${[["action", "A"], ["bonus", "B"], ["reaction", "R"]].map(([t, l]) =>
         `<button class="${econ[t] ? "used" : ""}" onclick="toggleEcon('${t}')" title="${cap(t)}${econ[t] ? " (used)" : ""}">${l}</button>`).join("")}</span>
       ${status}
@@ -6024,12 +6102,6 @@ function editCharacterHtml(ch) {
     <div class="formrow">
       <label>Name <input type="text" class="wide" style="width:220px" value="${esc(ch.name)}" onchange="updChar('name',this.value)"></label>
       <label>Max HP <input type="number" value="${ch.maxHp}" onchange="updChar('maxHp',parseInt(this.value)||1)"></label>
-      <label>AC <input type="number" value="${ch.ac}" onchange="updChar('ac',parseInt(this.value)||10)"></label>
-      <label>Armor <select onchange="setArmor(this.value)">
-        <option value="" ${!ch.armorName ? "selected" : ""}>— none (Unarmored) —</option>
-        ${ARMOR_LIBRARY.map(a => `<option value="${esc(a.name)}" ${ch.armorName === a.name ? "selected" : ""}>${esc(a.name)} (${esc(a.cat)}, AC ${a.ac}${a.dexMax === null ? "+Dex" : a.dexMax ? "+Dex max " + a.dexMax : ""})</option>`).join("")}
-      </select></label>
-      <label style="flex-direction:row;align-items:center;gap:6px">Shield (+2) <input type="checkbox" ${ch.shield ? "checked" : ""} onchange="setShield(this.checked)"></label>
       <label>Speed <input type="number" value="${ch.speed}" onchange="updChar('speed',parseInt(this.value)||30)"></label>
       ${multi ? "" : `<label>Hit die <select onchange="updChar('hitDie',this.value)">${["d6","d8","d10","d12"].map(d => `<option ${ch.hitDie === d ? "selected" : ""}>${d}</option>`).join("")}</select></label>`}
     </div>
@@ -6040,7 +6112,8 @@ function editCharacterHtml(ch) {
       <button class="btn small" style="align-self:flex-end" onclick="addBackground($('#bgPick').value)">＋ Apply background</button>
       <button class="btn small" style="align-self:flex-end" onclick="addClassFeaturesForCharacter()">＋ Add class features</button>
     </div>
-    <div class="hint">Armor sets AC to ${computeAC(ch)} (you can still type any AC by hand).${armorNotes(ch).length ? " Applied on the sheet: " + armorNotes(ch).map(esc).join(" ") : ""}</div>
+    <div class="hint">Armor Class ${computeStat(ch, "ac").total} comes from what you wear: tick <b>WORN</b> on an armor or Shield in the sheet's Equipment card.
+      Magic armor bonuses, rings and house rules go in as Options (target "Armor Class").${armorNotes(ch).length ? " " + armorNotes(ch).map(esc).join(" ") : ""}</div>
     <div class="formrow" style="align-items:center">
       ${ch.portrait ? `<img class="portrait editpreview" src="${ch.portrait}" alt="Portrait">` : ""}
       <label>Portrait <input type="file" accept="image/*" onchange="setPortraitFile(this.files[0])"></label>
@@ -6585,7 +6658,7 @@ function optionFormHtml(ch, o) {
     <label>Target <select onchange="updOptMod('${o.id}',${i},'target',this.value)">${modTargetOptions(m.target)}</select></label>
     <label>Effect <select onchange="updOptMod('${o.id}',${i},'op',this.value)">
       ${Object.entries(MOD_OPS).map(([v, t]) => `<option value="${v}" ${m.op === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
-    ${m.op === "add" || m.op === "set" ? `<label>Value <input type="text" style="width:90px" value="${esc(String(m.value ?? 0))}" onchange="updOptMod('${o.id}',${i},'value',modInput(this.value))"></label>` : ""}
+    ${m.op === "add" || m.op === "set" || m.op === "base" ? `<label>Value <input type="text" style="width:90px" value="${esc(String(m.value ?? 0))}" onchange="updOptMod('${o.id}',${i},'value',modInput(this.value))"></label>` : ""}
     <button class="btn small danger" style="align-self:flex-end" onclick="removeOptMod('${o.id}',${i})">remove</button>
   </div>`).join("");
 
@@ -6680,7 +6753,7 @@ function modInput(v) { const t = String(v).trim(); return /^-?\d+$/.test(t) ? pa
 function updOptMod(id, i, f, v) {
   const m = findOption(id).modifiers[i]; m[f] = v;
   if (f === "op" && (v === "advantage" || v === "disadvantage")) delete m.value;
-  if (f === "op" && (v === "add" || v === "set") && m.value === undefined) m.value = v === "set" ? 0 : 1;
+  if (f === "op" && (v === "add" || v === "set" || v === "base") && m.value === undefined) m.value = v === "add" ? 1 : 0;
   saveDB(); renderEdit();
 }
 function addOptMod(id) { const o = findOption(id); (o.modifiers = o.modifiers || []).push({ target: "ac", op: "add", value: 1 }); saveDB(); renderEdit(); }
@@ -7222,7 +7295,7 @@ function crReview(d, v) {
     <table class="lvtable">
       <tr><td>${esc(ch.name)}</td><td>${esc(d.cls)}${d.subclass ? " (" + esc(d.subclass) + ")" : ""} ${+d.level} · ${esc(d.species)}${d.lineage ? " (" + esc(d.lineage) + ")" : ""} · ${esc(d.background)}${d.alignment ? " · " + esc(d.alignment) : ""}</td></tr>
       <tr><td>Hit Points</td><td><b>${ch.maxHp}</b> <span class="muted">(${+d.level > 1 ? `${ch.hitDie} max + CON, then ${Array.isArray(d.hp) ? "rolls" : "fixed"} + CON per level` : `${ch.hitDie} max + CON`}${d.species === "Dwarf" ? " + Dwarven Toughness" : ""}${/Tough/.test(feats) ? " + Tough" : ""})</span></td></tr>
-      <tr><td>Armor Class</td><td><b>${computeStat(ch, "ac").total}</b> <span class="muted">${esc(ch.armorName || "no armor")}${ch.shield ? " + Shield" : ""}</span></td></tr>
+      <tr><td>Armor Class</td><td><b>${computeStat(ch, "ac").total}</b> <span class="muted">${esc(acBaseChoice(ch).label)}${shieldWorn(ch) ? " + Shield" : ""}</span></td></tr>
       <tr><td>Initiative · Speed</td><td>${fmtMod(computeStat(ch, "init").total)} · ${computeStat(ch, "speed").total} ft</td></tr>
       <tr><td>Abilities</td><td>${ABILITIES.map(a => `${a.toUpperCase()} ${ch.abilities[a]}`).join(" · ")}</td></tr>
       <tr><td>Saves</td><td>${saves}</td></tr>
@@ -7322,22 +7395,18 @@ function auditCharacter(ch) {
   else F("warn", "Hit Points", `${ch.maxHp} is outside what the rules allow (${minHp}–${maxHp}; fixed ${fixedHp}).`);
 
   // Armor Class from what's worn
-  const base = computeAC(ch);
-  if (ch.armorName) {
-    if (ch.ac !== base) F("warn", "Armor Class", `Base AC ${ch.ac}, but ${ch.armorName}${ch.shield ? " + Shield" : ""} gives ${base} — pick the armor again in Edit → Character to recompute (magic items belong in Options).`);
-    else F("ok", "Armor Class", `${ch.armorName}${ch.shield ? " + Shield" : ""}: ${base}.`);
-    const a = armorEntry(ch.armorName);
-    const trained = draftTraining({ cls: main.cls, choices: (ch.origin || {}).choices }, feats.map(x => ({ feat: findFeat(featBaseName(x.name)) || { name: x.name } })));
-    if (a && a.cat && !trained.has(a.cat.toLowerCase())) {
-      // An old sheet doesn't record Divine / Primal Order: Protector (Heavy) or Warden (Medium) may explain it.
-      const oc = (ch.origin || {}).choices || {};
-      const order = !oc["Divine Order"] && !oc["Primal Order"] && ((main.cls === "Cleric" && a.cat === "Heavy" && "Divine Order: Protector") || (main.cls === "Druid" && a.cat === "Medium" && "Primal Order: Warden"));
-      F(order ? "info" : "warn", "Armor Class", `${main.cls} has no training with ${a.cat} armor${order ? ` unless you chose ${order}` : ""} — without training you have Disadvantage on STR/DEX rolls and can't cast spells.`);
-    }
-  } else if (main.cls === "Barbarian" || main.cls === "Monk") {
-    const ud = main.cls === "Barbarian" ? 10 + mod(ch.abilities.dex) + mod(ch.abilities.con) + (ch.shield ? SHIELD_BONUS : 0) : 10 + mod(ch.abilities.dex) + mod(ch.abilities.wis);
-    F(ch.ac === ud ? "ok" : "info", "Armor Class", `Unarmored Defense gives ${ud}; the sheet says ${ch.ac}.`);
+  const worn = wornArmor(ch), choice = acBaseChoice(ch), tr = armorTraining(ch) || new Set(["light", "medium", "heavy", "shield"]);
+  const raw = draftTraining(sheetFeatContext(ch, main.cls, ch.classes), sheetFeatsTaken(ch));
+  F("ok", "Armor Class", `${computeAC(ch)} from ${choice.label}${shieldWorn(ch) ? " + Shield" : ""}.`);
+  if ((ch.equipment || []).filter(e => e.equipped && armorEntry(e.name)).length > 1) F("warn", "Armor Class", "More than one armor is marked worn — only the first counts.");
+  if (worn) {
+    const cat = worn.cat.toLowerCase();
+    if (!tr.has(cat)) F("warn", "Armor Class", `No training with ${worn.cat} armor — Disadvantage on STR/DEX d20 Tests and no spellcasting (already applied on the sheet).`);
+    else if (!raw.has(cat)) F("info", "Armor Class", `${worn.cat} armor needs ${main.cls === "Cleric" ? "Divine Order: Protector" : "Primal Order: Warden"} — the sheet doesn't record your order, so it's assumed.`);
   }
+  if (shieldWorn(ch) && !tr.has("shield")) F("warn", "Armor Class", "No Shield training — the Shield gives no AC.");
+  const adj = ch.options.find(o => o.name === "AC adjustment");
+  if (adj) F("info", "Armor Class", `"AC adjustment" (${fmtMod(modValue(ch, (adj.modifiers[0] || {}).value))}) came from the old typed AC — rename it to what it stands for, or delete it.`);
 
   // Tools
   const tools = Array.isArray(core.tools) ? core.tools : [];
@@ -7435,6 +7504,7 @@ function importJson(text) {
     migrateCharacterV6(c);
     migrateCharacterV7(c);
     migrateCharacterV8(c);
+    migrateCharacterV9(c);
     DB.characters.push(c); DB.currentId = c.id; count++;
   }
   saveDB(); render();

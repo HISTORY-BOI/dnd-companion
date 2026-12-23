@@ -320,7 +320,7 @@ setTimeout(() => {
     // ---- combat bar (#27), action-economy grouping (#28), slot pips (#29), two columns (#30) ----
     G(`DB.currentId = DB.characters.find(c => c.name.startsWith("Sylas")).id; UI.tab = "sheet"; doLongRest(); doNewTurn(); render()`);
     const bar = () => d.querySelector("#view-sheet .combatbar");
-    check("combat bar shows HP and AC", bar() && bar().textContent.includes(String(G("currentChar().state.hp"))) && bar().textContent.includes(String(G("currentChar().ac + acBonus(currentChar())"))));
+    check("combat bar shows HP and AC", bar() && bar().textContent.includes(String(G("currentChar().state.hp"))) && bar().textContent.includes(String(G("computeStat(currentChar(), \"ac\").total"))));
     bar().querySelectorAll(".cb-econ button")[1].click();
     check("combat bar B toggles the bonus action", G("currentChar().state.econ.bonus") === true && bar().querySelectorAll(".cb-econ button")[1].classList.contains("used"));
     G("doNewTurn()");
@@ -483,7 +483,7 @@ setTimeout(() => {
     check("Back keeps the choices", G("UI.modal.draft.background") === "Acolyte" && G("UI.modal.draft.skills.length") === 2);
     go("review"); w.crCreate();
     check("Create adds the character and selects it", G("DB.characters.length") === nBefore + 1 && G("currentChar().name") === "Ilsa" && !G("UI.modal"));
-    check("built Cleric: Chain Shirt + Shield, Mace, 5 spells… saved", G(`(() => { const c = currentChar(); return c.armorName === "Chain Shirt" && c.shield && c.actions.some(a => a.name === "Mace" && a.proficient) && c.actions.filter(a => a.kind === "spell").length >= 7; })()`)
+    check("built Cleric: Chain Shirt + Shield, Mace, 5 spells… saved", G(`(() => { const c = currentChar(); return wornArmor(c).name === "Chain Shirt" && shieldWorn(c) && c.actions.some(a => a.name === "Mace" && a.proficient) && c.actions.filter(a => a.kind === "spell").length >= 7; })()`)
       && JSON.parse(w.localStorage.getItem(G("STORE_KEY"))).characters.some(c => c.name === "Ilsa"));
     w.menuAction("delete");
     // phase 4: starting above level 1
@@ -531,6 +531,20 @@ setTimeout(() => {
     check("DM rules: applied with Tough as a bonus feat, flagged in the record", G(`(() => { const c = currentChar(), l = c.origin.levels.slice(-1)[0];
       return c.classes[0].level === 6 && c.options.concat(c.actions).some(x => x.name === "Tough (feat)") && l.dm && l.deviations.length > 0; })()`));
     w.menuAction("delete");
+
+    // armor in the inventory: wear one at a time, quick-add, AC follows
+    G(`DB.currentId = DB.characters.find(c => c.name.startsWith("Sylas")).id; UI.tab = "sheet"; render()`);
+    const acNow = () => G(`computeStat(currentChar(), "ac").total`);
+    const ac0 = acNow();
+    w.addArmorItem("Studded Leather Armor");
+    check("added armor isn't worn while other armor is", !G(`currentChar().equipment.find(e => e.name === "Studded Leather Armor").equipped`) && acNow() === ac0);
+    const iStud = G(`currentChar().equipment.findIndex(e => e.name === "Studded Leather Armor")`);
+    w.toggleWorn(iStud);
+    check("wearing Studded Leather takes Leather off, AC +1", G(`currentChar().equipment.filter(e => e.equipped && armorEntry(e.name)).map(e => e.name).join()`) === "Studded Leather Armor" && acNow() === ac0 + 1);
+    check("equipment card shows WORN and the AC line", /WORN/.test(d.querySelector("#view-sheet").textContent) && /AC\s*\d+ — Studded Leather Armor/.test(d.querySelector("#view-sheet .acline").textContent));
+    w.undoLast();
+    check("↶ (one step) puts Leather back on", acNow() === ac0 && !G(`currentChar().equipment.find(e => e.name === "Studded Leather Armor").equipped`));
+    w.removeEquip(G(`currentChar().equipment.findIndex(e => e.name === "Studded Leather Armor")`));
 
     // phase 5: dice, prepared line, audit
     w.menuAction("new"); go("abilities"); w.crPickMethod("roll"); w.crRoll();
