@@ -739,6 +739,24 @@ setTimeout(() => {
     w.undoLast();
     check("↶ puts it back", JSON.stringify(G(`currentChar().equipment.map(e => e.name)`)) === JSON.stringify(names0));
 
+    // Edit lists: the same pointer sorter, within a group
+    G(`DB.currentId = DB.characters.find(c => c.name.startsWith("Sylas")).id; UI.tab = "edit"; UI.editTab = "actions"; UI.editActionId = null; render()`);
+    const wg = d.querySelector('#view-edit details.editgroup[data-key="weapons"]');
+    const wrows = [...wg.querySelectorAll(":scope > .actionitem")];
+    wrows.forEach((r, k) => { r.getBoundingClientRect = () => ({ top: 100 + k * 50, height: 50, bottom: 150 + k * 50, left: 0, right: 300, width: 300 }); });
+    const acts0 = G(`currentChar().actions.map(a => a.name)`), weap0 = wrows.map(r => r.querySelector(".nm").textContent.replace(/\s*weapon$/, "").trim());
+    const eh = wrows[2].querySelector(".draghandle");
+    eh.click();
+    check("tapping the handle doesn't open the editor", !G("UI.editActionId"));
+    w.startPointerSort({ button: 0, clientY: 220, preventDefault() {}, target: eh, pointerId: 1 }, wrows[2], (f, t) => w.moveItemTo("actions", f, t));
+    eh.dispatchEvent(new w.MouseEvent("pointermove", { clientY: 105 }));
+    check("Edit list: rows slide aside while dragging", wrows[2].classList.contains("dragging") && wrows[0].style.transform === "translateY(50px)");
+    eh.dispatchEvent(new w.MouseEvent("pointerup", { clientY: 105 }));
+    const weap1 = G(`currentChar().actions.filter(a => a.kind === "weapon").map(a => a.name)`);
+    check("dropped: the third weapon is first among the weapons; other actions keep their order",
+      weap1[0] === weap0[2] && JSON.stringify(G(`currentChar().actions.filter(a => a.kind !== "weapon").map(a => a.name)`)) === JSON.stringify(acts0.filter(n => !weap0.includes(n))), JSON.stringify([weap0, weap1]));
+    G(`UI.tab = "sheet"; render()`);
+
     // phase 5: dice, prepared line, audit
     w.menuAction("new"); go("abilities"); w.crPickMethod("roll"); w.crRoll();
     check("4d6: six rolls of four dice, the lowest struck", modal().querySelectorAll(".crroll").length === 6 && modal().querySelectorAll(".die.dropped").length === 6 && modal().querySelector(".crdice.fresh"));

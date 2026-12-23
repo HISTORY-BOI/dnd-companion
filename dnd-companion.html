@@ -243,9 +243,9 @@ main { max-width: 860px; margin: 0 auto; padding: 16px; transform-origin: 50% 0;
 .equiprow .eqname { flex: 1; }
 .eqlist { position: relative; }
 .draghandle { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; color: var(--ink-soft); font-size: 18px; padding: 4px 6px 4px 0; line-height: 1; }
-.equiprow.dragging { position: relative; z-index: 2; background: var(--card); box-shadow: 0 6px 18px rgba(0,0,0,.18); border-radius: 10px; transition: none; }
-.equiprow.shifting { transition: transform 160ms cubic-bezier(.2,.8,.2,1); }
-@media (prefers-reduced-motion: reduce) { .equiprow.shifting { transition: none; } }
+.actionitem.dragging, .equiprow.dragging { position: relative; z-index: 2; background: var(--card); box-shadow: 0 6px 18px rgba(0,0,0,.18); border-radius: 10px; transition: none; }
+.equiprow.shifting, .actionitem.shifting { transition: transform 160ms cubic-bezier(.2,.8,.2,1); }
+@media (prefers-reduced-motion: reduce) { .equiprow.shifting, .actionitem.shifting { transition: none; } }
 .equiprow .eqqty { min-width: 26px; text-align: center; }
 .equiprow .eqdel { color: var(--ink-soft); font-size: 20px; padding: 0 6px; }
 .coinrow { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
@@ -256,7 +256,6 @@ main { max-width: 860px; margin: 0 auto; padding: 16px; transform-origin: 50% 0;
 .draghandle { cursor: grab; color: var(--ink-soft); font-size: 16px; padding: 0 2px; user-select: none; }
 .rowmove { display: flex; flex-direction: column; gap: 2px; }
 .rowmove button { font-size: 10px; line-height: 1.2; color: var(--ink-soft); padding: 2px 6px; border-radius: 5px; background: var(--bg2); }
-.actionitem.dragover { box-shadow: inset 0 3px 0 var(--accent); }
 .stat {
   background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow);
   text-align: center; padding: 10px 4px 8px;
@@ -5747,7 +5746,7 @@ function startPointerSort(ev, row, onDrop) {
   if (ev.button !== undefined && ev.button !== 0) return;
   ev.preventDefault();
   const list = row.parentElement, from = +row.dataset.i, startY = ev.clientY;
-  const others = [...list.children].filter(x => x !== row && x.dataset.i !== undefined);
+  const others = [...list.children].filter(x => x !== row && x.dataset.i !== undefined && !x.classList.contains("hidden"));
   const boxes = others.map(x => { const b = x.getBoundingClientRect(); return { i: +x.dataset.i, top: b.top, height: b.height, el: x }; });
   row.classList.add("dragging");
   const handle = ev.target;
@@ -7292,9 +7291,8 @@ function removeResource(i) { const ch = currentChar(); delete ch.state.res[ch.re
 /* ----- Actions editor ----- */
 function editActionsHtml(ch) {
   const rows = editListHtml(ch, "actions", (a, i, g) => UI.editActionId === a.id ? actionFormHtml(ch, a) : `
-    <div class="actionitem" draggable="true" data-name="${esc(a.name.toLowerCase())}" onclick="UI.editActionId='${a.id}';renderEdit()"
-      ondragstart="dragRow(event,${i},'actions','${esc(g)}')" ondragover="overRow(event,this)" ondragleave="this.classList.remove('dragover')" ondrop="dropRow(event,${i},'actions',this,'${esc(g)}')">
-      <span class="draghandle" title="drag to sort" onclick="event.stopPropagation()">⠿</span>
+    <div class="actionitem" data-i="${i}" data-name="${esc(a.name.toLowerCase())}" onclick="UI.editActionId='${a.id}';renderEdit()">
+      <span class="draghandle" title="Drag to sort (within its group)" onclick="event.stopPropagation()" onpointerdown="startPointerSort(event, this.closest('.actionitem'), (f, t) => moveItemTo('actions', f, t))">⠿</span>
       <div class="info"><div class="nm">${esc(a.name)} <span class="pill">${esc(a.kind)}</span></div>
       <div class="desc">${esc(a.description || "")}</div></div>
       <span class="rowmove">
@@ -7497,13 +7495,8 @@ function filterEditList(kind, value) {
     g.open = q ? hits > 0 : !closed.has(kind + ":" + g.dataset.key);
   }
 }
-function dragRow(ev, i, kind, g) { UI.drag = { i, kind, g }; ev.dataTransfer.effectAllowed = "move"; }
-function overRow(ev, el) { ev.preventDefault(); el.classList.add("dragover"); }
-function dropRow(ev, i, kind, el, g) {
-  ev.preventDefault(); el.classList.remove("dragover");
-  if (!UI.drag || UI.drag.kind !== kind || UI.drag.g !== g) return;   // only within one group
-  moveItemTo(kind, UI.drag.i, i); UI.drag = null;
-}
+// Drag to sort: startPointerSort with the row's own group as the list (rows of one group are the
+// siblings inside its <details>), so a row never leaves its group; ▲▼ do the same step by step.
 function moveItemTo(kind, from, to) {
   if (from === to) return;
   const arr = listOf(kind);
@@ -7580,9 +7573,8 @@ function deleteAction(id) {
 /* ----- Options editor ----- */
 function editOptionsHtml(ch) {
   const rows = editListHtml(ch, "options", (o, i, g) => UI.editOptionId === o.id ? optionFormHtml(ch, o) : `
-    <div class="actionitem" draggable="true" data-name="${esc(o.name.toLowerCase())}" onclick="UI.editOptionId='${o.id}';renderEdit()"
-      ondragstart="dragRow(event,${i},'options','${esc(g)}')" ondragover="overRow(event,this)" ondragleave="this.classList.remove('dragover')" ondrop="dropRow(event,${i},'options',this,'${esc(g)}')">
-      <span class="draghandle" title="drag to sort" onclick="event.stopPropagation()">⠿</span>
+    <div class="actionitem" data-i="${i}" data-name="${esc(o.name.toLowerCase())}" onclick="UI.editOptionId='${o.id}';renderEdit()">
+      <span class="draghandle" title="Drag to sort (within its group)" onclick="event.stopPropagation()" onpointerdown="startPointerSort(event, this.closest('.actionitem'), (f, t) => moveItemTo('options', f, t))">⠿</span>
       <div class="info"><div class="nm">${esc(o.name)}</div><div class="desc">${esc(o.description || "")}</div></div>
       <span class="rowmove">
         <button onclick="event.stopPropagation();moveItem('options',${i},-1)" title="move up">▲</button>

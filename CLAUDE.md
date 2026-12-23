@@ -173,8 +173,9 @@ Decisions already made with the user (don't relitigate):
   by `applyCardLayout()` on every render — non-card items (abilities, roll bar) stay on top; `rollFreeform()` (Log card) reads NdX, khN/klN, ±N.
 - Sorting by dragging: `startPointerSort(ev, row, onDrop)` (pointer events — HTML5 drag and drop doesn't
   work with touch on iOS; rows carry `data-i`, `sortDropIndex` is the pure landing rule, the rows in
-  between slide aside). Used by the inventory (≡ handle → `moveEquip`, one undo step); the Edit lists
-  still use HTML5 drag and drop (`dragRow`/`dropRow`) — desktop only.
+  between slide aside). Used by the inventory (≡ handle → `moveEquip`, one undo step) and the Edit
+  lists (⠿ handle → `moveItemTo`; each group is its own sibling list, so rows stay in their group;
+  rows hidden by the search are skipped). No HTML5 drag and drop left.
 - "What do I need": `d20Need(target, bonus, roll, attack)` (a total ≥ DC/AC succeeds; attacks: nat 1
   misses, nat 20 hits; saves/checks have no automatic results). The roll bar's "vs DC" (`UI.nextDC`,
   cleared after one roll like ADV/DIS) puts a need tag on every save/skill and ✓/✗ in the roll;

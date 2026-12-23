@@ -133,4 +133,4 @@ Structural differences to the other tools rather than single features. Agreed or
   dialog shows the property with its numbers only for mastered weapons.
 
 - [x] **44. Sortable inventory** — drag the ≡ handle on an Equipment row (finger or mouse; the other rows
-  slide aside). Candidate next: the same pointer sorter for the Edit lists, which only drag on desktop.
+  slide aside). The Edit lists (Actions, Options) use the same sorter now, so they sort by touch too.
