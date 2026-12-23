@@ -56,6 +56,25 @@ refer back to them; add new ideas at the end of their section with the next free
 - [ ] **17. Print / PDF view** — print CSS laid out like the official 2024 sheet.
 - [ ] **18. Share by link / QR** — compressed JSON in the URL fragment, no server.
 - [ ] **19. Automatic backups** — keep the last N snapshots in localStorage, "restore yesterday".
+- [ ] **46. Sync across devices (and the party) via Cloudflare Workers** — the same characters on phone
+  and laptop, later shared with the party. *(Researched 2026-12-23.)*
+  - **Backend:** a tiny Cloudflare Worker (~50–100 lines, free `*.workers.dev` address) in front of
+    **D1** (SQLite; free: 5 M rows read / 100 k rows written per day, 5 GB) — or KV (free: 100 k reads /
+    1 k writes per day, 1 GB; needs batched saves). A party of 4–6 stays far inside the free tier
+    (a few hundred writes on a game day); the paid Workers plan (~$5/month) only if ever outgrown.
+    No pausing (unlike Supabase's free tier, which pauses after a week of inactivity), no credit card.
+  - **Access:** a party key — a long random passphrase entered once per device; proper logins later
+    if needed.
+  - **In the app (opt-in, off by default):** the app keeps working fully offline and from `file://`;
+    each character gets an `updatedAt`; upload a few seconds after a change (batched), fetch on open /
+    on returning to the tab; per character the newer copy wins, and when both sides changed since the
+    last sync the app asks which to keep; an offline queue; a ✓ synced / ↻ syncing / ⚠ offline
+    indicator; a device on an older cached app version must not overwrite newer data (schema check).
+  - **Changes a ground rule:** CLAUDE.md says no server and no remote calls — sync would be the one
+    opt-in exception.
+  - **Enables later:** a shared party journal, the DM party overview (#25), handing characters over.
+  - Alternatives considered: better manual file sync (newer-wins merge), share link (#18, one-way),
+    GitHub Gist sync (own devices only, secret = unlisted, token per device), Supabase, Firebase.
 
 ## E. Bigger
 
