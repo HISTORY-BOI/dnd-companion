@@ -628,6 +628,20 @@ setTimeout(() => {
     check("mastered Shortbow: Vex pill in Actions", [...d.querySelectorAll("#view-actions .actionitem")].some(x => /Shortbow/.test(x.textContent) && x.querySelector(".pill.mastery")));
     G(`UI.tab = "sheet"; render()`);
 
+    // what you need: DC on the sheet, AC in the Use dialog
+    G(`DB.currentId = DB.characters.find(c => c.name.startsWith("Sylas")).id; UI.tab = "sheet"; render()`);
+    w.setNextDC("15");
+    const dexBtn = () => [...d.querySelectorAll("#view-sheet .save")].find(b => /DEX/.test(b.textContent));
+    check("vs DC 15: DEX save (+7) shows 8+", dexBtn().querySelector(".needtag").textContent === "8+");
+    w.rollSave("dex");
+    check("the roll reports success/failure vs DC 15, then the DC clears", /vs DC 15: (✓ success|✗ failure)/.test(G(`currentChar().state.log[0].msg`)) && !G("UI.nextDC") && !d.querySelector("#view-sheet .needtag"));
+    w.openAction(G(`currentChar().actions.find(a => a.name === "Shortbow").id`));
+    w.eval(`UI.modal.targetAC = 15; renderActionModal()`);
+    check("Use dialog: target AC 15 → the d20 number needed", /hits on a total of 15\+ → you need \d+\+ on the d20 \(\d+%/.test(d.querySelector("#modalRoot").textContent));
+    w.doAttackRoll();
+    check("rolled: HIT or MISS vs AC 15", /(HIT|MISS) vs AC 15/.test(d.querySelector("#modalRoot .rollout").textContent));
+    w.closeModal();
+
     // phase 5: dice, prepared line, audit
     w.menuAction("new"); go("abilities"); w.crPickMethod("roll"); w.crRoll();
     check("4d6: six rolls of four dice, the lowest struck", modal().querySelectorAll(".crroll").length === 6 && modal().querySelectorAll(".die.dropped").length === 6 && modal().querySelector(".crdice.fresh"));

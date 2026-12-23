@@ -155,6 +155,10 @@ Decisions already made with the user (don't relitigate):
   the die / skill / ability / number. Modifier op `dice` (Bless +1d4) is collected in
   `computeStat().dice`, not summed: tap-to-roll and Roll-to-hit roll it, the to-hit step names it.
   Current-HP code uses `hpMax(ch)`; `ch.maxHp` stays the base maximum.
+- "What do I need": `d20Need(target, bonus, roll, attack)` (a total ≥ DC/AC succeeds; attacks: nat 1
+  misses, nat 20 hits; saves/checks have no automatic results). The roll bar's "vs DC" (`UI.nextDC`,
+  cleared after one roll like ADV/DIS) puts a need tag on every save/skill and ✓/✗ in the roll;
+  the Use dialog takes a "Target AC" (`UI.modal.targetAC`) and says HIT/MISS after Roll to hit.
   0 HP adds Unconscious (`syncUnconscious`), Incapacitated breaks Concentration.
   `statBreakdown(ch, target)` explains any number (hold a number on the sheet); when adding a
   new base part to `statBase`, add it to `statBaseParts` too — a test checks they add up. `applies.mode:"none"` = sheet-only option

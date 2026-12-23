@@ -292,6 +292,21 @@ check("sheet-only option never on an action", !optionApplies(cloak, ibow));
   check("short-rest charges refill on a Short Rest", chargesLeft(c, row) === 3);
 }
 
+// --- what you need on the d20 (DC / AC) ---
+{
+  const n = d20Need(15, 5, 0, false);
+  check("DC 15 with +5: 10+ on the d20, 55%; Advantage 80%, Disadvantage 30%", n.need === 10 && Math.abs(n.p - 0.55) < 1e-9
+    && Math.abs(d20Need(15, 5, 1, false).p - 0.7975) < 1e-9 && Math.abs(d20Need(15, 5, -1, false).p - 0.3025) < 1e-9);
+  check("meeting the DC is enough: DC 12 with +2 needs a 10 (total 12 succeeds)", d20Need(12, 2, 0, false).need === 10);
+  check("attacks: a natural 1 misses even vs AC 5 (95%), a 20 hits AC 30 (5%); saves have no automatic results",
+    d20Need(5, 7, 0, true).need === 2 && Math.abs(d20Need(5, 7, 0, true).p - 0.95) < 1e-9 && Math.abs(d20Need(30, 3, 0, true).p - 0.05) < 1e-9
+    && d20Need(5, 7, 0, false).text === "any roll" && d20Need(30, 3, 0, false).p === 0);
+  const c = seedRogue(); migrateCharacterV9(c); migrateCharacterV10(c);
+  const blind = featureAction({ name: "Blinding Shot", kind: "weapon", attack: "save", saveAbility: "con", dcFixed: 12 });
+  check("save step: 'a total of 12 or higher succeeds (meeting the DC is enough)'", resolveSelection(c, blind, { opts: new Set(), slotLevel: null, optSlots: {}, useFree: false })
+    .steps.some(s => /DC 12<\/b>: a total of <b>12 or higher<\/b> succeeds \(meeting the DC is enough\)/.test(s)));
+}
+
 // --- temporary effects (roadmap #41) ---
 {
   const w = seedWizard(); migrateCharacterV9(w);

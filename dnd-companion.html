@@ -595,6 +595,12 @@ details.editgroup > summary .count { font-weight: 500; opacity: .7; }
 .eqnote { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-wrap;
   font-size: 12px; color: var(--ink-soft); font-weight: 400; margin-top: 1px; }
 .charges { font-size: 13px; color: #b07800; white-space: nowrap; }
+.needtag { font-size: 10px; font-weight: 700; padding: 0 5px; border-radius: 6px; background: rgba(10,132,255,.12); color: #0a6bd6; margin-left: 4px; }
+.dcpick { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-soft); }
+.dcpick input { width: 56px; }
+.needline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; margin: 10px 0 4px; }
+.needline input { width: 60px; }
+.rollout b.hit { color: var(--good); } .rollout b.miss { color: var(--accent); }
 .advtag.dice { background: rgba(122,77,216,.13); color: #6b3fd0; }
 .pill.mastery { background: rgba(122,77,216,.13); color: #6b3fd0; }
 .seg.modes button { white-space: nowrap; }
@@ -5069,7 +5075,7 @@ function resolveSelection(ch, action, sel) {
   if (r.save) {
     const abName = ABILITY_NAMES[r.save.ability] || r.save.ability;
     const art = /^[aeiou]/i.test(abName) ? "an" : "a";
-    r.steps.push(`<b>Save:</b> target makes ${art} <b>${esc(abName)} save</b> vs. <b>DC ${r.save.dc}</b> — fail: full effect${r.save.half ? ", success: half damage" : ", success: no effect"}.`);
+    r.steps.push(`<b>Save:</b> target makes ${art} <b>${esc(abName)} save</b> vs. <b>DC ${r.save.dc}</b>: a total of <b>${r.save.dc} or higher</b> succeeds (meeting the DC is enough) — fail: full effect${r.save.half ? ", success: half damage" : ", success: no effect"}.`);
   }
   if (r.damage.length) {
     const dmgTxt = r.damage.map(g => `<b>${fmtTerms(g.terms)}</b> ${esc(g.type)}`).join(" + ");
@@ -5276,7 +5282,10 @@ function renderSheet() {
     <div class="rollbar">
       <span class="muted">Tap a number to roll · hold it to see how it's made up · next roll:</span>
       <span class="seg">${[[0, "Normal"], [1, "ADV"], [-1, "DIS"]].map(([v, t]) => `<button class="${(UI.nextRoll || 0) === v ? "on" : ""}" onclick="setNextRoll(${v})">${t}</button>`).join("")}</span>
+      <label class="dcpick" title="A save or check against a DC: you succeed on a total equal to or above it. Each save and skill then shows the d20 number it needs.">vs DC
+        <input type="number" min="1" max="40" id="nextDC" value="${UI.nextDC || ""}" placeholder="—" onchange="setNextDC(this.value)"></label>
     </div>
+    ${UI.nextDC ? `<div class="hint" style="margin:-6px 0 10px">DC ${UI.nextDC}: a total of <b>${UI.nextDC} or more</b> succeeds — the small number on each save and skill is what you need on the d20. Clears after the next roll.</div>` : ""}
 
     <div class="card">
       <h3>Saving Throws</h3>
@@ -5284,7 +5293,7 @@ function renderSheet() {
         const p = saveProfs(ch).includes(a);
         const sv = computeStat(ch, "save." + a);
         const tag = (sv.roll > 0 ? `<span class="advtag">ADV</span>` : sv.roll < 0 ? `<span class="advtag dis">DIS</span>` : "") + diceTag(sv);
-        return `<button class="save ${p ? "trained" : ""}" onclick="tapped()&&rollSave('${a}')" ${holdAttrs(ch, "save." + a)}><span class="dot l${p ? 1 : 0}">${p ? "●" : "○"}</span><span class="sn">${a.toUpperCase()}</span>${tag}<b>${sv.fail ? `<span class="failtag">fail</span>` : fmtMod(sv.total)}</b></button>`;
+        return `<button class="save ${p ? "trained" : ""}" onclick="tapped()&&rollSave('${a}')" ${holdAttrs(ch, "save." + a)}><span class="dot l${p ? 1 : 0}">${p ? "●" : "○"}</span><span class="sn">${a.toUpperCase()}</span>${tag}${sv.fail ? "" : needTag(UI.nextDC, sv)}<b>${sv.fail ? `<span class="failtag">fail</span>` : fmtMod(sv.total)}</b></button>`;
       }).join("")}</div>
       ${(() => { const parts = computeStat(ch, "save.all").parts;   // name each source (item, Exhaustion …)
         return parts.length ? `<div class="hint" style="margin-top:6px">Includes ${esc(parts.map(p => `${fmtMod(p.value)} ${p.label}`).join(", "))}.</div>` : ""; })()}
@@ -5296,7 +5305,7 @@ function renderSheet() {
         const lv = skillLevel(ch, name);
         const se = skillEffects(ch, name);
         const tag = diceTag(computeStat(ch, "skill." + name)) + (se.roll > 0 ? `<span class="advtag" title="Advantage">ADV</span>` : se.roll < 0 ? `<span class="advtag dis" title="Disadvantage">DIS</span>` : "");
-        return `<button class="skill tap ${lv ? "trained" : ""}" onclick="tapped()&&rollSkill('${name}')" ${holdAttrs(ch, "skill." + name)}><span class="dot l${lv}">${lv === 2 ? "★" : lv === 1 ? "●" : "○"}</span><span class="sn">${esc(name)}</span>${tag}<b>${fmtMod(skillMod(ch, name))}</b></button>`;
+        return `<button class="skill tap ${lv ? "trained" : ""}" onclick="tapped()&&rollSkill('${name}')" ${holdAttrs(ch, "skill." + name)}><span class="dot l${lv}">${lv === 2 ? "★" : lv === 1 ? "●" : "○"}</span><span class="sn">${esc(name)}</span>${tag}${needTag(UI.nextDC, computeStat(ch, "skill." + name))}<b>${fmtMod(skillMod(ch, name))}</b></button>`;
       }).join("")}</div>
       <div class="hint" style="margin-top:6px">● proficient · ★ expertise — set in Edit → Character · ADV/DIS and item bonuses come from Edit → Options</div>
       <div class="langline"><b>Languages</b> ${ch.languages.length ? esc(ch.languages.join(", ")) : `<span class="muted">none — add in Edit → Character</span>`}</div>
@@ -5630,8 +5639,10 @@ function d20Check(label, modifier, itemRoll, quiet, extraDice) {
   const total = r.pick + modifier + extras.reduce((n, x) => n + x.roll, 0);
   const dice = r.rolls.length > 1 ? `${r.rolls.join("/")} ${st > 0 ? "ADV" : "DIS"}` : `${r.pick}`;
   const nat = r.pick === 20 ? " — natural 20!" : r.pick === 1 ? " — natural 1" : "";
-  const msg = `🎲 ${label}: ${total} (d20 ${dice} ${fmtMod(modifier)}${extras.map(x => ` + ${x.expr} ${x.label} ${x.roll}`).join("")})${nat}`;
-  UI.nextRoll = 0;
+  const dc = UI.nextDC || 0;
+  const vs = dc ? ` — vs DC ${dc}: ${total >= dc ? "✓ success" : "✗ failure"}` : "";
+  const msg = `🎲 ${label}: ${total} (d20 ${dice} ${fmtMod(modifier)}${extras.map(x => ` + ${x.expr} ${x.label} ${x.roll}`).join("")})${nat}${vs}`;
+  UI.nextRoll = 0; UI.nextDC = 0;
   logEvent(ch, msg); saveDB();
   if (!quiet) { renderSheet(); showToast(msg); }
   return { total, nat: r.pick, msg };
@@ -5683,6 +5694,22 @@ function holdAttrs(ch, target) {
     oncontextmenu="event.preventDefault();holdEnd();showBreakdown('${esc(target)}')" title="${esc(breakdownText(ch, target))}"`;
 }
 function setNextRoll(v) { UI.nextRoll = UI.nextRoll === v ? 0 : v; renderSheet(); }
+function setNextDC(v) { const n = parseInt(v, 10); UI.nextDC = n > 0 ? n : 0; renderSheet(); }
+// "What do I need on the d20?" — a total equal to or above the DC / AC succeeds (PHB: D20 Tests).
+// roll: 1 Advantage, -1 Disadvantage. attack: a natural 20 always hits, a natural 1 always misses;
+// saves and checks have no automatic results in 2024.
+function d20Need(target, bonus, roll, attack) {
+  let need = target - bonus;
+  if (attack) need = clamp(need, 2, 20);
+  const p1 = need <= 1 ? 1 : need > 20 ? 0 : (21 - need) / 20;
+  const p = roll > 0 ? 1 - (1 - p1) ** 2 : roll < 0 ? p1 ** 2 : p1;
+  return { need, p, text: need <= 1 ? "any roll" : need > 20 ? "can't without a bonus die" : `${need}+ on the d20` };
+}
+function needTag(target, st) {
+  if (!target) return "";
+  const n = d20Need(target, st.total, st.roll, false);
+  return `<span class="needtag" title="Needs a total of ${target} or more vs DC ${target}: ${esc(n.text)} (${Math.round(n.p * 100)}%)">${n.need <= 1 ? "✓" : n.need > 20 ? "✗" : n.need + "+"}</span>`;
+}
 
 // sheet interactions
 function adjustHp(d) {
@@ -6573,7 +6600,9 @@ function renderActionModal() {
     const dice = a.rolls.map(x =>
       `<span class="die ${x === 20 ? "max" : x === 1 ? "min" : ""} ${a.rolls.length > 1 && x !== a.pick ? "dropped" : ""}">${x}</span>`).join("");
     const ex = a.extras || [], exSum = ex.reduce((n, x) => n + x.roll, 0);
-    rollHtml += `<div class="rollout">🎯 To hit: ${dice} ${fmtMod(r.attackBonus)}${ex.map(x => ` + <span class="die" title="${esc(x.label)} ${esc(x.expr)}">${x.roll}</span>`).join("")} = <span class="total">${a.pick + r.attackBonus + exSum}</span>
+    const tot = a.pick + r.attackBonus + exSum, tac = m.targetAC || 0;
+    const hit = tac ? (a.pick === 20 || (a.pick !== 1 && tot >= tac)) : null;
+    rollHtml += `<div class="rollout">🎯 To hit: ${dice} ${fmtMod(r.attackBonus)}${ex.map(x => ` + <span class="die" title="${esc(x.label)} ${esc(x.expr)}">${x.roll}</span>`).join("")} = <span class="total">${tot}</span>${hit === null ? "" : ` <b class="${hit ? "hit" : "miss"}">${hit ? "HIT" : "MISS"} vs AC ${tac}</b>`}
       ${a.pick === 20 ? `<span class="crit"> NATURAL 20!</span>` : a.pick === 1 ? `<span class="crit"> Natural 1 — miss.</span>` : ""}</div>`;
   }
   if (m.damageRoll) {
@@ -6618,6 +6647,12 @@ function renderActionModal() {
           <label class="chip" style="display:inline-flex;align-items:center;gap:5px"><input type="checkbox" ${m.forceCrit ? "checked" : ""} onchange="UI.modal.forceCrit=this.checked;UI.modal.damageRoll=null;renderActionModal()" style="accent-color:var(--accent)">Crit</label>` : ""}
         ${r.healing ? `<button class="btn" onclick="doHealRoll()">🎲 Roll healing</button>` : ""}
       </div>
+      ${r.attackBonus !== null ? (() => {
+        const ac = m.targetAC || 0, n = ac ? d20Need(ac, r.attackBonus, r.advState, true) : null;
+        return `<div class="needline"><label>Target AC <input type="number" min="1" max="40" value="${ac || ""}" placeholder="—" onchange="UI.modal.targetAC=parseInt(this.value)||0;renderActionModal()"></label>
+          ${n ? `<span>hits on a total of <b>${ac}+</b> → you need <b>${n.need}+</b> on the d20 (${Math.round(n.p * 100)}%${r.advState > 0 ? " with Advantage" : r.advState < 0 ? " with Disadvantage" : ""})${(r.attackDice || []).length ? ", before your bonus die" : ""}. A natural 20 always hits, a 1 always misses.</span>`
+            : `<span class="muted">to see what you need on the d20 (meeting the AC hits)</span>`}</div>`;
+      })() : ""}
       ${rollHtml}
       ${actionEffect(action) ? `<label class="crcheck${m.sel.applyEffect !== false ? " on" : ""}" style="margin-top:12px"><input type="checkbox" ${m.sel.applyEffect !== false ? "checked" : ""}
         onchange="UI.modal.sel.applyEffect=this.checked;renderActionModal()"><span><b>Effect on me:</b> ${esc(actionEffect(action).name || action.name)} — ${esc(effectSummary(actionEffect(action)))}
