@@ -262,6 +262,43 @@ check("sheet-only option never on an action", !optionApplies(cloak, ibow));
   check("item parts listed", itemParts(syl, spRow).actions.length === 2 && itemParts(syl, spRow).options.length === 1);
 }
 
+// --- v11: one place for a magic +N ---
+{
+  const c = seedRogue(); migrateCharacterV9(c); migrateCharacterV10(c);
+  const bow = c.actions.find(a => a.name === "Shortbow"), row = itemOf(c, bow);
+  bow.attackExtra = 1; bow.damage.push({ expr: "1", type: "piercing" });
+  const arrows = makeOption({ name: "Silver Arrows", applies: { mode: "actions", tags: [], actionIds: [bow.id] }, requires: "attack", effects: { note: "silvered" }, source: { type: "custom", name: "" } });
+  c.options.push(arrows);
+  const sel = { opts: new Set(), slotLevel: null, optSlots: {}, useFree: false };
+  const look = () => { const r = resolveSelection(c, bow, sel); return `${r.attackBonus} ${r.stats.min}-${r.stats.max}`; };
+  const before = look();
+  migrateCharacterV11(c);
+  check("v11: attackExtra 1 + damage row '1' → the item's Magic bonus +1, numbers unchanged", row.bonus === 1 && bow.attackExtra === 0 && bow.damage.length === 1 && look() === before, look() + " vs " + before);
+  check("v11: an option ticked only onto the bow becomes a part of it", arrows.source.itemId === row.id && arrows.applies.mode === "item" && optionApplies(arrows, bow));
+  migrateCharacterV11(c);
+  check("v11: idempotent", row.bonus === 1 && look() === before);
+  const dg = c.actions.find(a => a.name === "Dagger"); dg.attackExtra = 2; dg.damage[0].expr = "1d4+MOD+2";
+  const dBefore = resolveSelection(c, dg, sel).stats.max;
+  migrateCharacterV11(c);
+  check("v11: '1d4+MOD+2' with +2 to hit → Magic bonus +2", itemOf(c, dg).bonus === 2 && dg.damage[0].expr === "1d4+MOD" && resolveSelection(c, dg, sel).stats.max === dBefore);
+  // a "+1 bonus" option made by the old item panel folds in too
+  const ls = addWeaponItem(c, "Longsword"), lrow = itemOf(c, ls);
+  c.options.push(makeOption({ name: "Longsword +1", applies: { mode: "item", tags: [], actionIds: [], itemId: lrow.id }, requires: "attack", defaultOn: true,
+    effects: { attackBonus: 1, dice: [{ expr: "1", type: "" }] }, source: { type: "item", name: "Longsword", itemId: lrow.id } }));
+  const lBefore = (() => { const s2 = { opts: new Set(c.options.filter(o => o.name === "Longsword +1").map(o => o.id)), slotLevel: null, optSlots: {}, useFree: false }; const r = resolveSelection(c, ls, s2); return `${r.attackBonus} ${r.stats.max}`; })();
+  migrateCharacterV11(c);
+  check("v11: a pure '+1' item option becomes the Magic bonus (same numbers, option gone)", lrow.bonus === 1 && !c.options.some(o => o.name === "Longsword +1")
+    && (r => `${r.attackBonus} ${r.stats.max}`)(resolveSelection(c, ls, sel)) === lBefore);
+  check("magic bonus only while equipped; not on a save mode", (lrow.equipped = false, resolveSelection(c, ls, sel).attackBonus === resolveSelection(c, ls, sel).ctx.mod + resolveSelection(c, ls, sel).ctx.pb)
+    && (lrow.equipped = true, ls.modes = [{ name: "Shock", attack: "save", saveAbility: "con", damage: [{ expr: "2d6", type: "thunder" }] }], resolveSelection(c, effectiveAction(c, ls, actionModes(c, ls).length - 1), sel).stats.max === 12));
+  // armor and shield +N
+  const fz = Object.assign(blankCharacter("F"), { classes: [{ cls: "Fighter", subclass: "", level: 3 }] }); fz.abilities.dex = 10;
+  fz.equipment.push({ id: uid(), name: "Plate Armor", qty: 1, equipped: true, bonus: 1 }, { id: uid(), name: "Shield", qty: 1, equipped: true, bonus: 1 });
+  check("+1 Plate and a +1 Shield: AC 18 + 1 + 3 = 22, both in the breakdown", computeAC(fz) === 22 && statBreakdown(fz, "ac").rows.some(r => /magic \+1/.test(r.label)) && statBreakdown(fz, "ac").rows.some(r => r.label === "Shield +1" && r.value === 3));
+  check("audit: an extra +1 option on a +1 item weapon is flagged", (() => { c.options.push(makeOption({ name: "Lucky +1", applies: { mode: "actions", tags: [], actionIds: [bow.id] }, requires: "attack", effects: { attackBonus: 1 }, source: { type: "custom", name: "" } }));
+    return auditCharacter(c).some(x => x.area === "Items" && /Lucky \+1/.test(x.text)); })());
+}
+
 // --- attack modes and item charges (docs/plan-items.md) ---
 {
   const c = seedRogue(); migrateCharacterV9(c); migrateCharacterV10(c);

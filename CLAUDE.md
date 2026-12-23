@@ -78,7 +78,12 @@ Decisions already made with the user (don't relitigate):
   an inactive item's attacks stay in Actions greyed out (`partActive`). Weapons are created as
   row + linked attack (`addWeaponItem`); `applies.mode:"item"` = every attack of that item; the
   item panel (`openItem`, ⚙ on a row / "＋ Magic item") builds parts. `base` = the library
-  weapon/armor a renamed item is (`itemKind`). Actions may carry `dcFixed` (a save DC like 15),
+  weapon/armor a renamed item is (`itemKind`). **One place per thing** (v11): a magic +N is the item's
+  `bonus` (attack and damage on its attack rolls; AC on worn armor/shield, `wornArmorRow`/`wornShieldRow`)
+  — not `attackExtra`, not a "+1" option (the item panel has no such button any more); item bonuses
+  (ring, cloak) are options with `source.itemId` ("Belongs to item" in Edit → Options,
+  `attachOptionToItem`); Edit → Options has no item templates — `ITEM_TEMPLATES` feeds the item
+  panel's "Bonus while equipped" presets. The audit flags a doubled +N. Actions may carry `dcFixed` (a save DC like 15),
   `itemCharges` (cost from `item.charges {max, reset: long|short|dawn, regain}`, spent in
   `state.charges[itemId]`, `restoreCharges` on rests) and `modes[]`; `actionModes(ch, a)` = "Normal"
   + Versatile/Thrown derived from the library weapon + custom modes, `effectiveAction(ch, a, i)` is
@@ -185,7 +190,9 @@ Decisions already made with the user (don't relitigate):
   `migrateCharacterV5()`, v6 = languages/notes via `migrateCharacterV6()`, v7 = generic modifiers via
   `migrateCharacterV7()`, v8 = the Initiative bonus field becomes an option via `migrateCharacterV8()`,
   v9 = armor into the inventory via `migrateCharacterV9()` (a typed AC that differs → "AC adjustment" option),
-  v10 = weapon actions linked to inventory rows via `migrateCharacterV10()`;
+  v10 = weapon actions linked to inventory rows via `migrateCharacterV10()`,
+  v11 = attackExtra N + damage +N → the item's `bonus`, pure "+N" item options folded in, options that point
+  only at one item's attacks attached to it (`migrateCharacterV11()`);
   JSON import runs all of them). There is no `initExtra` any more: bonuses are options with modifiers.
 - Every library entry carries `page` (printed PHB page; class/subclass features too).
 - Library coverage: all 38 weapons (incl. Musket and Pistol), all 12 armors (Shield is a

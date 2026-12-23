@@ -620,6 +620,8 @@ details.editgroup > summary .count { font-weight: 500; opacity: .7; }
 .needline input { width: 60px; }
 .rollout b.hit { color: var(--good); } .rollout b.miss { color: var(--accent); }
 .advtag.dice { background: rgba(122,77,216,.13); color: #6b3fd0; }
+.proftag.magic { background: rgba(122,77,216,.13); color: #6b3fd0; }
+.itemlink { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 6px 0; }
 .pill.mastery { background: rgba(122,77,216,.13); color: #6b3fd0; }
 .seg.modes button { white-space: nowrap; }
 .eqgear { font: inherit; background: none; border: none; color: var(--ink-soft); font-size: 15px; padding: 2px 6px; cursor: pointer; }
@@ -2971,9 +2973,11 @@ function armorEntry(name) { return ARMOR_LIBRARY.find(a => a.name === name) || n
 const itemKind = e => e.base || e.name;     // a renamed "+1 Chain Mail" keeps base "Chain Mail"
 function isArmorItem(e) { return !!armorEntry(itemKind(e)) || itemKind(e) === "Shield"; }
 function wornArmor(ch) {
-  const e = (ch.equipment || []).find(x => x.equipped && armorEntry(itemKind(x)));
+  const e = wornArmorRow(ch);
   return e ? armorEntry(itemKind(e)) : null;
 }
+function wornArmorRow(ch) { return (ch.equipment || []).find(x => x.equipped && armorEntry(itemKind(x))) || null; }
+function wornShieldRow(ch) { return (ch.equipment || []).find(x => x.equipped && itemKind(x) === "Shield") || null; }
 function shieldWorn(ch) { return (ch.equipment || []).some(x => x.equipped && itemKind(x) === "Shield"); }
 // Armor training from the classes, a Divine/Primal Order and armor feats (PHB p. 219). An old sheet
 // that doesn't record its Cleric/Druid order gets the benefit of the doubt (Protector / Warden).
@@ -2990,7 +2994,9 @@ function acBaseCandidates(ch) {
   const a = wornArmor(ch), d = mod(ch.abilities.dex), out = [];
   if (a) {
     const dexUsed = a.dexMax === null ? d : Math.min(d, a.dexMax);
-    out.push({ label: a.name, parts: [{ label: a.name, value: a.ac }, { label: "DEX modifier" + (a.dexMax !== null ? ` (max ${a.dexMax})` : ""), value: dexUsed }] });
+    const row = wornArmorRow(ch), plus = +(row && row.bonus) || 0;
+    out.push({ label: row && row.name !== a.name ? row.name : a.name, parts: [{ label: a.name, value: a.ac }, { label: "DEX modifier" + (a.dexMax !== null ? ` (max ${a.dexMax})` : ""), value: dexUsed }]
+      .concat(plus ? [{ label: `${row.name}: magic +${plus}`, value: plus }] : []) });
   } else {
     out.push({ label: "Unarmored", parts: [{ label: "Unarmored", value: 10 }, { label: "DEX modifier", value: d }] });
     if (classLevel(ch, "Barbarian")) out.push({ label: "Unarmored Defense (Barbarian)", parts: [{ label: "Unarmored Defense (Barbarian)", value: 10 },
@@ -3005,8 +3011,8 @@ function acBaseChoice(ch) { return acBaseCandidates(ch).reduce((best, c) => c.va
 // The Shield's +2 — only with Shield training (PHB p. 219).
 function shieldBonus(ch) {
   if (!shieldWorn(ch)) return 0;
-  const t = armorTraining(ch);
-  return !t || t.has("shield") ? SHIELD_BONUS : 0;
+  const t = armorTraining(ch), row = wornShieldRow(ch);
+  return !t || t.has("shield") ? SHIELD_BONUS + (+(row && row.bonus) || 0) : 0;
 }
 function computeAC(ch) { return acBaseChoice(ch).value + shieldBonus(ch); }
 
@@ -3117,7 +3123,8 @@ function renderItemPanel() {
       <label style="flex:1">Name <input type="text" value="${esc(e.name)}" onchange="itemSet('name', this.value)"></label>
       <label>Quantity <input type="number" min="0" style="width:70px" value="${e.qty}" onchange="itemSet('qty', Math.max(0, parseInt(this.value) || 0))"></label>
     </div>
-    <div class="formrow"><label>It is a… <select onchange="itemSet('base', this.value)">${bases}</select></label></div>
+    <div class="formrow"><label>It is a… <select onchange="itemSet('base', this.value)">${bases}</select></label>
+      ${w || armor ? `<label title="A +1/+2/+3 ${armor ? "armor or shield: AC" : "weapon: attack and damage rolls"} — the one place for it">Magic bonus <select onchange="itemSet('bonus', parseInt(this.value) || 0)">${[0, 1, 2, 3].map(n => `<option value="${n}" ${(+e.bonus || 0) === n ? "selected" : ""}>${n ? "+" + n : "none"}</option>`).join("")}</select></label>` : ""}</div>
     <label class="formrow" style="flex-direction:column;align-items:stretch">Notes
       <textarea rows="3" placeholder="What's inside, what it looks like, where it's hidden…" onchange="itemSet('notes', this.value)">${esc(e.notes || "")}</textarea></label>
     <div class="formrow" style="gap:16px">
@@ -3137,10 +3144,10 @@ function renderItemPanel() {
     <div class="btnrow" style="margin-top:10px">
       ${w ? `<button class="btn small" onclick="addItemPart('attack')">＋ Attack with it (${esc(w.name)})</button>` : ""}
       ${parts.actions.some(a => a.kind === "weapon" && a.attack === "attack") ? `<button class="btn small" onclick="addItemPart('mode')">＋ Second way to attack (a mode)</button>` : ""}
-      ${w || parts.actions.length ? `<button class="btn small" onclick="addItemPart('bonus')">＋ +1/+2/+3 bonus</button><button class="btn small" onclick="addItemPart('damage')">＋ Extra damage on its attacks</button>` : ""}
-      ${armor ? `<button class="btn small" onclick="addItemPart('armorbonus')">＋ +1/+2/+3 armor</button>` : ""}
+      ${w || parts.actions.length ? `<button class="btn small" onclick="addItemPart('damage')">＋ Extra damage on its attacks</button>` : ""}
       <button class="btn small" onclick="addItemPart('action')">＋ Another attack or power</button>
-      <button class="btn small" onclick="addItemPart('sheet')">＋ Bonus while equipped (ring, cloak…)</button>
+      <select onchange="addItemPart('sheet', this.value)"><option value="">＋ Bonus while equipped…</option>
+        ${ITEM_TEMPLATES.map((t, i) => t.o.applies.mode === "none" ? `<option value="${i}">${esc(t.label)}</option>` : "").join("")}<option value="custom">Something else (set it up)</option></select>
     </div>
     <div class="hint">Parts are ordinary actions and options — "edit" opens them in the Edit tab. Extra damage and +N apply to every attack of this item.</div>
     <div class="btnrow" style="margin-top:14px">
@@ -3160,6 +3167,7 @@ function itemSet(field, value) {
   }
   if (field === "base") { if (value && value !== e.name) e.base = value; else delete e.base; }
   else if (field === "notes") { if (String(value).trim()) e.notes = String(value); else delete e.notes; }
+  else if (field === "bonus") { if (value) e.bonus = value; else delete e.bonus; }
   else e[field] = value;
   if (field === "equipped" && value && armorEntry(itemKind(e))) ch.equipment.forEach(x => { if (x !== e && armorEntry(itemKind(x))) x.equipped = false; });
   if (field === "attunement" && !value) delete e.attuned;
@@ -3184,8 +3192,12 @@ function addItemPart(kind) {
     applies: onItem, requires: "attack", defaultOn: true, effects: { dice: [{ expr: "1d6", type: "fire" }] }, source }));
   if (kind === "armorbonus") ch.options.push(makeOption({ name: `${e.name} +${n}`, description: `+${n} AC while worn.`,
     applies: { mode: "none", tags: [], actionIds: [] }, modifiers: [{ target: "ac", op: "add", value: n }], source }));
-  if (kind === "sheet") ch.options.push(makeOption({ name: e.name, description: `While ${e.name} is equipped${e.attunement ? " and attuned" : ""}. Set what it changes.`,
-    applies: { mode: "none", tags: [], actionIds: [] }, modifiers: [{ target: "ac", op: "add", value: 1 }], source }));
+  if (kind === "sheet") {
+    const t = ITEM_TEMPLATES[parseInt(arguments[1], 10)];
+    if (!arguments[1]) { saveDB(); renderItemPanel(); return; }
+    const base = t ? JSON.parse(JSON.stringify(t.o)) : { description: `While ${e.name} is equipped${e.attunement ? " and attuned" : ""}. Set what it changes.`, modifiers: [{ target: "ac", op: "add", value: 1 }] };
+    ch.options.push(makeOption(Object.assign(base, { name: e.name, applies: { mode: "none", tags: [], actionIds: [] }, source })));
+  }
   if (kind === "mode") {
     const atk = itemParts(ch, e).actions.find(a => a.kind === "weapon" && a.attack === "attack");
     (atk.modes = atk.modes || []).push(Object.assign({ name: "Special", attack: "save", saveAbility: "dex", saveHalf: true, dcFixed: 15,
@@ -3429,7 +3441,7 @@ function statTitle(target) {
 function statBaseParts(ch, target) {
   const kind = target.split(".")[0], which = target.slice(target.indexOf(".") + 1);
   const pb = profBonus(totalLevel(ch)), m = ab => ({ label: `${ab.toUpperCase()} modifier`, value: mod(ch.abilities[ab]) });
-  if (target === "ac") return acBaseChoice(ch).parts.concat(shieldWorn(ch) ? [{ label: shieldBonus(ch) ? "Shield" : "Shield (no training)", value: shieldBonus(ch) }] : []);
+  if (target === "ac") return acBaseChoice(ch).parts.concat(shieldWorn(ch) ? [{ label: shieldBonus(ch) ? (shieldBonus(ch) > SHIELD_BONUS ? `Shield +${shieldBonus(ch) - SHIELD_BONUS}` : "Shield") : "Shield (no training)", value: shieldBonus(ch) }] : []);
   if (target === "speed") return [{ label: "Speed", value: ch.speed, unit: " ft" }];
   if (target === "init") return [m("dex")];
   if (kind === "skill") {
@@ -3601,7 +3613,7 @@ function loadDB() {
       if (DB && Array.isArray(DB.characters) && DB.characters.length) { migrateDB(); return; }
     }
   } catch (e) { console.warn("load failed", e); }
-  DB = { version: 10, characters: seedCharacters(), currentId: null, settings: { useResources: false } };
+  DB = { version: 11, characters: seedCharacters(), currentId: null, settings: { useResources: false } };
   DB.currentId = DB.characters[0].id;
   saveDB();
 }
@@ -3667,6 +3679,10 @@ function migrateDB() {
   if ((DB.version || 1) < 10) { // v10: inventory rows own their weapon attacks and item options
     for (const ch of DB.characters) migrateCharacterV10(ch);
     DB.version = 10;
+  }
+  if ((DB.version || 1) < 11) { // v11: a magic +N lives on the item (item.bonus), item options attach
+    for (const ch of DB.characters) migrateCharacterV11(ch);
+    DB.version = 11;
   }
   saveDB();
 }
@@ -3801,6 +3817,44 @@ function migrateCharacterV10(ch) {
     if (!o.source || o.source.type !== "item" || o.source.itemId || !o.applies || o.applies.mode !== "actions") continue;
     const items = [...new Set((o.applies.actionIds || []).map(id => (ch.actions.find(a => a.id === id) || {}).source).filter(x => x && x.itemId).map(x => x.itemId))];
     if (items.length === 1) o.source.itemId = items[0];
+  }
+}
+// v11: one place for a magic weapon's +N. An item attack's `attackExtra` N together with a
+// damage +N (an extra damage row "N", or "…+N" at the end of the first row) becomes the item's
+// `bonus`; item options that only add +N (to hit and damage, or AC) fold into it too; options that
+// point only at one item's attacks (Finarfin's arrows on his bow) become parts of that item.
+// Numbers don't change. Idempotent.
+function migrateCharacterV11(ch) {
+  const eq = ch.equipment || [];
+  for (const a of ch.actions || []) {
+    const it = itemOf(ch, a), n = +a.attackExtra || 0;
+    if (!it || a.kind !== "weapon" || n < 1 || n > 3 || (+it.bonus && +it.bonus !== n)) continue;
+    const d = a.damage || [], row = d.findIndex((x, i) => i > 0 && String(x.expr).trim() === String(n));
+    const tail = d[0] && new RegExp(`\\+\\s*${n}$`).test(String(d[0].expr)) && !/MOD\s*\+\s*\d+\s*\+/.test(String(d[0].expr)) ? 0 : -1;
+    if (row < 0 && tail < 0) continue;
+    if (row >= 0) d.splice(row, 1); else d[0].expr = String(d[0].expr).replace(new RegExp(`\\s*\\+\\s*${n}$`), "");
+    a.attackExtra = 0; it.bonus = n;
+  }
+  const keep = [];
+  for (const o of ch.options || []) {
+    const it = itemOf(ch, o), fx = o.effects || {};
+    const plusWeapon = it && +fx.attackBonus >= 1 && +fx.attackBonus <= 3 && (fx.dice || []).length === 1 && String(fx.dice[0].expr) === String(fx.attackBonus)
+      && !fx.advantage && !fx.disadvantage && !fx.autoCrit && !(fx.setFlags || []).length && !fx.slotCost && !(o.modifiers || []).length;
+    const plusArmor = it && isArmorItem(it) && (o.modifiers || []).length === 1 && o.modifiers[0].target === "ac" && o.modifiers[0].op === "add"
+      && +o.modifiers[0].value >= 1 && +o.modifiers[0].value <= 3 && !+fx.attackBonus && !(fx.dice || []).length;
+    if (plusWeapon && !+it.bonus) { it.bonus = +fx.attackBonus; continue; }
+    if (plusArmor && !+it.bonus) { it.bonus = +o.modifiers[0].value; continue; }
+    keep.push(o);
+  }
+  ch.options = keep;
+  for (const o of ch.options) {
+    if (o.source && o.source.itemId) continue;
+    if (!o.applies || o.applies.mode !== "actions" || !(o.applies.actionIds || []).length) continue;
+    const items = [...new Set(o.applies.actionIds.map(id => (((ch.actions || []).find(a => a.id === id) || {}).source || {}).itemId))];
+    if (items.length !== 1 || !items[0] || !itemById(ch, items[0])) continue;
+    const e = itemById(ch, items[0]);
+    o.source = { type: "item", name: e.name, itemId: e.id };
+    o.applies = { mode: "item", tags: [], actionIds: [], itemId: e.id };
   }
 }
 // Which of the character's classes a feature belongs to, by its library name
@@ -4704,7 +4758,7 @@ function seedPaladin() {
 }
 
 // Seeds go through the v7 migration so every hand-built item gets its `source`.
-function seedCharacters() { return [seedRogue(), seedCleric(), seedWizard(), seedPaladin()].map(ch => (migrateCharacterV7(ch), migrateCharacterV8(ch), migrateCharacterV9(ch), migrateCharacterV10(ch), ch)); }
+function seedCharacters() { return [seedRogue(), seedCleric(), seedWizard(), seedPaladin()].map(ch => (migrateCharacterV7(ch), migrateCharacterV8(ch), migrateCharacterV9(ch), migrateCharacterV10(ch), migrateCharacterV11(ch), ch)); }
 /* ============================================================
    SECTION 6: RULES ENGINE — resolution, costs, commit, rests
    ============================================================ */
@@ -4914,6 +4968,10 @@ function resolveSelection(ch, action, sel) {
     group.terms.push(...parsed.terms);
   };
 
+  // --- an item's magic bonus (+1 weapon): to hit and damage on its attack rolls (one place: item.bonus)
+  const magicItem = action.attack === "attack" ? itemOf(ch, action) : null;
+  const magic = magicItem && itemState(ch, magicItem).active ? (+magicItem.bonus || 0) : 0;
+
   // --- base damage (with cantrip scaling) ---
   const tier = cantripTier(ctx.level);
   for (const d of action.damage) {
@@ -4932,6 +4990,7 @@ function resolveSelection(ch, action, sel) {
     }
   }
   if (action.countScale === "cantrip") r.count = tier;
+  if (magic && action.damage.length) addDice(String(magic), (action.damage[0] || {}).type || "");
 
   // --- action's own casting cost / economy ---
   if (action.time && action.time !== "none") r.costs.push({ kind: "econ", time: action.time, label: cap(action.time) });
@@ -4971,7 +5030,8 @@ function resolveSelection(ch, action, sel) {
 
   // --- attack / save ---
   if (action.attack === "attack") {
-    r.attackBonus = ctx.mod + (action.proficient ? ctx.pb : 0) + (action.attackExtra || 0);
+    r.attackBonus = ctx.mod + (action.proficient ? ctx.pb : 0) + (action.attackExtra || 0) + magic;
+    if (magic) r.notes.push(esc(`To hit and damage include +${magic} from ${magicItem.name} (its magic bonus).`));
     const am = computeStat(ch, "attack");       // always-on modifiers on attack rolls (Exhaustion …)
     r.attackBonus += am.total;
     r.attackDice = am.dice;                      // Bless: + 1d4
@@ -5370,7 +5430,7 @@ function renderSheet() {
       <h3>Equipment &amp; Coin</h3>
       <div class="acline muted">AC <b>${computeStat(ch, "ac").total}</b> — ${esc(acBaseChoice(ch).label)}${shieldWorn(ch) ? (shieldBonus(ch) ? " + Shield" : " + Shield (no training)") : ""}${acBonus(ch) ? ` ${fmtMod(acBonus(ch))} from options/effects` : ""}${armorNotes(ch).map(n => `<br>⚠ ${esc(n)}`).join("")}</div>
       ${ch.equipment.map((e, i) => `<div class="equiprow">
-        <span class="eqname">${esc(e.name)}${e.prof ? ` <span class="proftag" title="Proficient: add your Proficiency Bonus (${fmtMod(ctx.pb)}) when you use it">PROF</span>` : ""}${itemCanEquip(ch, e)
+        <span class="eqname">${esc(e.name)}${+e.bonus ? ` <span class="proftag magic" title="Magic bonus">+${e.bonus}</span>` : ""}${e.prof ? ` <span class="proftag" title="Proficient: add your Proficiency Bonus (${fmtMod(ctx.pb)}) when you use it">PROF</span>` : ""}${itemCanEquip(ch, e)
           ? ` <button class="worntag ${e.equipped ? "on" : ""}" onclick="toggleWorn(${i})" title="${isArmorItem(e) ? (e.equipped ? "Worn — tap to take it off" : "Tap to wear it (AC is computed from what you wear)") : (e.equipped ? "Equipped — its attacks and bonuses count; tap to unequip" : "Not equipped — its attacks are greyed out; tap to equip")}">${isArmorItem(e) ? (e.equipped ? "WORN" : "wear") : (e.equipped ? "EQUIPPED" : "equip")}</button>` : ""}${e.attunement
           ? ` <button class="worntag attune ${e.attuned ? "on" : ""}" onclick="toggleAttuned(${i})" title="Requires attunement (max ${MAX_ATTUNED})">${e.attuned ? "ATTUNED" : "attune"}</button>` : ""}${(n => n ? ` <span class="muted partcount" title="Linked actions and options">${n} part${n === 1 ? "" : "s"}</span>` : "")(itemParts(ch, e).actions.length + itemParts(ch, e).options.length)}${e.notes ? `<span class="eqnote" title="${esc(e.notes)}">${esc(e.notes)}</span>` : ""}</span>
         ${e.charges ? `<span class="charges" title="Charges (${esc(e.charges.reset === "dawn" ? "regain " + (e.charges.regain || "all") + " at dawn" : e.charges.reset === "short" ? "back on a Short or Long Rest" : "back on a Long Rest")})">⚡ ${chargesLeft(ch, e)}/${e.charges.max}
@@ -7243,7 +7303,7 @@ function actionFormHtml(ch, a) {
           <option value="none" ${a.attack === "none" ? "selected" : ""}>none / automatic</option></select></label>
         <label>Ability <select onchange="updAction('${a.id}','ability',this.value)">
           ${["auto","spell","none",...ABILITIES].map(x => `<option value="${x}" ${a.ability === x ? "selected" : ""}>${x}</option>`).join("")}</select></label>
-        <label>Extra to-hit <input type="number" style="width:64px" value="${a.attackExtra || 0}" onchange="updAction('${a.id}','attackExtra',parseInt(this.value)||0)"></label>
+        <label title="Not for a magic weapon's +1 — that's the item's Magic bonus">${itemOf(currentChar(), a) ? "Other to-hit bonus" : "Extra to-hit"} <input type="number" style="width:64px" value="${a.attackExtra || 0}" onchange="updAction('${a.id}','attackExtra',parseInt(this.value)||0)"></label>
         <label style="flex-direction:row;align-items:center;gap:6px">Proficient <input type="checkbox" ${a.proficient ? "checked" : ""} onchange="updAction('${a.id}','proficient',this.checked)"></label>
       </div>
       ${a.attack === "save" ? `<div class="formrow">
@@ -7286,6 +7346,8 @@ function actionFormHtml(ch, a) {
         <label style="flex-direction:row;align-items:center;gap:6px">Concentration <input type="checkbox" ${a.concentration ? "checked" : ""} onchange="updAction('${a.id}','concentration',this.checked)"></label>
         <label style="flex-direction:row;align-items:center;gap:6px">Once per turn <input type="checkbox" ${a.oncePerTurn ? "checked" : ""} onchange="updAction('${a.id}','oncePerTurn',this.checked)"></label>
       </div>
+      ${(it => it ? `<div class="hint itemlink">Part of <b>${esc(it.name)}</b>${+it.bonus ? ` (magic +${it.bonus} to hit and damage, set on the item)` : ""} — its magic bonus, charges and other parts are set on the item.
+        <button class="btn small" onclick="openItem('${it.id}')">⚙ Item</button></div>` : "")(itemOf(currentChar(), a))}
       ${actionModesEditorHtml(a)}
       ${actionEffectEditorHtml(a)}
       ${a.spellLevel >= 1 ? `<div class="formrow">
@@ -7472,8 +7534,7 @@ function editOptionsHtml(ch) {
       <button class="btn" onclick="addFeatFromLibrary()">＋ Add feat from 2024 list</button>
     </div>
     <div class="btnrow" style="margin-top:6px">
-      <select id="itemPick">${ITEM_TEMPLATES.map((t, i) => `<option value="${i}">${esc(t.label)}</option>`).join("")}</select>
-      <button class="btn" onclick="addItemTemplate()">＋ Add magic item / modifier</button>
+      <span class="hint" style="align-self:center">Magic items (+1 weapons, rings, cloaks) live in the inventory: ⚙ on an Equipment row or "＋ Magic item".</span>
     </div>`;
 }
 
@@ -7552,6 +7613,8 @@ function optionFormHtml(ch, o) {
       <label style="flex-direction:row;align-items:center;gap:6px">On by default <input type="checkbox" ${o.defaultOn ? "checked" : ""} onchange="updOption('${o.id}','defaultOn',this.checked)"></label>
     </div>
     <div class="formrow"><label class="full">Description <textarea onchange="updOption('${o.id}','description',this.value)">${esc(o.description || "")}</textarea></label></div>
+    <div class="formrow"><label title="An option that belongs to an item counts only while the item is equipped (and attuned)">Belongs to item
+      <select onchange="attachOptionToItem('${o.id}', this.value)"><option value="">— none —</option>${(ch.equipment || []).map(e => `<option value="${e.id}" ${(o.source || {}).itemId === e.id ? "selected" : ""}>${esc(e.name)}</option>`).join("")}</select></label></div>
     <fieldset><legend>Appears on which actions?</legend>
       <div class="formrow">
         <label>Mode <select onchange="updApplies('${o.id}','mode',this.value)">
@@ -7606,6 +7669,22 @@ function optionFormHtml(ch, o) {
   </div>`;
 }
 
+// Attach an option to an inventory item (or detach it). An option ticked onto that item's attacks
+// becomes "every attack of this item".
+function attachOptionToItem(optId, itemId) {
+  const ch = currentChar(), o = ch.options.find(x => x.id === optId), e = itemId ? itemById(ch, itemId) : null;
+  if (!o) return;
+  if (e) {
+    o.source = { type: "item", name: e.name, itemId: e.id };
+    const ids = (o.applies && o.applies.actionIds) || [];
+    if (o.applies && o.applies.mode === "actions" && ids.length && ids.every(id => ((ch.actions.find(a => a.id === id) || {}).source || {}).itemId === e.id))
+      o.applies = { mode: "item", tags: [], actionIds: [], itemId: e.id };
+  } else {
+    if (o.applies && o.applies.mode === "item") o.applies = { mode: "actions", tags: [], actionIds: ch.actions.filter(a => (a.source || {}).itemId === o.applies.itemId).map(a => a.id) };
+    o.source = { type: "custom", name: o.name };
+  }
+  saveDB(); renderEdit();
+}
 function findOption(id) { return currentChar().options.find(o => o.id === id); }
 function updOption(id, f, v) { findOption(id)[f] = v; saveDB(); renderEdit(); }
 function updEffect(id, f, v) { findOption(id).effects[f] = v; saveDB(); renderEdit(); }
@@ -8388,6 +8467,18 @@ function auditCharacter(ch) {
     if (r.cantrips > r.wantCantrips) F("warn", "Spells", `${r.cantrips} ${r.cls} cantrips — the table allows ${r.wantCantrips}.`);
   }
 
+  // Items: one place for each bonus
+  for (const a of ch.actions.filter(x => x.kind === "weapon")) {
+    const it = itemOf(ch, a);
+    if (it && +it.bonus && +a.attackExtra) F("warn", "Items", `${a.name}: the item's magic +${it.bonus} and the attack's own +${a.attackExtra} to hit — both count. Keep one (the item's Magic bonus).`);
+    for (const o of ch.options.filter(o => optionApplies(o, a) && +(o.effects || {}).attackBonus && !(o.source && o.source.itemId === (it || {}).id)))
+      if (it && +it.bonus) F("warn", "Items", `${a.name}: "${o.name}" adds +${o.effects.attackBonus} to hit on top of the item's magic +${it.bonus} — is it the same bonus twice?`);
+  }
+  for (const o of ch.options.filter(x => (x.source || {}).type === "custom" && x.applies && x.applies.mode === "none" && (x.modifiers || []).length)) {
+    const named = (ch.equipment || []).find(e => o.name.toLowerCase().includes(e.name.toLowerCase()) || e.name.toLowerCase().includes(o.name.toLowerCase().replace(/[^a-z ]/g, " ").trim().split(" ")[0] || "\u0000"));
+    F("info", "Items", `"${o.name}" is a bonus that isn't tied to an item${named ? ` — is it ${named.name}?` : ""}. If it comes from something you wear or carry, attach it (Edit → Options → Belongs to item) so it switches off when you take it off.`);
+  }
+
   // Weapon Mastery
   const mCount = masteryCount(ch);
   if (mCount) {
@@ -8472,6 +8563,7 @@ function importJson(text) {
     migrateCharacterV8(c);
     migrateCharacterV9(c);
     migrateCharacterV10(c);
+    migrateCharacterV11(c);
     DB.characters.push(c); DB.currentId = c.id; count++;
   }
   saveDB(); render();

@@ -78,3 +78,22 @@ Saving an item as a reusable template ("send Mira my Fire Spear"), item rarity (
   Graze's damage worked out; the old "Mastery (…)" procedure text of library weapons is suppressed.
   Sheets that never chose show every property with a reminder, and the audit asks to choose.
 
+## One place per thing (v11, after the Finarfin sanity check)
+
+The hub model left three ways to give a weapon +1 (the attack's `attackExtra` plus a damage row,
+a "+1" option from the item panel, the old "+1 Weapon" template in Edit → Options) and two for a
+cloak's bonus (a free option, or a part of the item). Now:
+
+| Thing | Its one place |
+|---|---|
+| magic +1/+2/+3 weapon, armor, shield | the item's **Magic bonus** (`item.bonus`) |
+| extra damage on a weapon (flame tongue) | an item part ("＋ Extra damage on its attacks") |
+| a ring / cloak bonus | an item part ("＋ Bonus while equipped" presets) or an option attached via "Belongs to item" |
+| ammunition options (Silver Arrows) | parts of the bow (migration v11 attaches them) |
+| non-magic to-hit adjustments | the attack's "Other to-hit bonus" |
+| temporary buffs | effects (`state.effects`) |
+
+Finarfin, before and after v11: Rapier +7 5–12, Dagger +7 5–8, Shortbow (very nice) +8 6–11 — identical;
+the bow's +1 moved to the item, Blinding Shot and the three arrows became parts of the bow, and the
+audit points at Stealth-Cloak (a bonus without an item).
+

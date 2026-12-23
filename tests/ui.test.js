@@ -705,6 +705,24 @@ setTimeout(() => {
     w.toggleArrange(false);
     check("Done: controls gone", !d.querySelector("#view-sheet .cardmove") && !d.querySelector("#view-sheet .arrangebar"));
 
+    // magic bonus in the item panel, options attach to items
+    G(`DB.currentId = DB.characters.find(c => c.name.startsWith("Sylas")).id; UI.tab = "sheet"; render()`);
+    const bowRowId = G(`currentChar().equipment.find(e => e.name === "Shortbow").id`), bowAct = G(`currentChar().actions.find(a => a.name === "Shortbow").id`);
+    const hit0 = G(`resolveSelection(currentChar(), currentChar().actions.find(a => a.name === "Shortbow"), { opts: new Set(), slotLevel: null, optSlots: {}, useFree: false }).attackBonus`);
+    w.openItem(bowRowId); w.itemSet("bonus", 1); w.closeModal();
+    check("Magic bonus +1: '+1' tag on the row, +1 to hit", /\+1/.test([...d.querySelectorAll("#view-sheet .equiprow")].find(r => /Shortbow/.test(r.textContent)).querySelector(".proftag.magic").textContent)
+      && G(`resolveSelection(currentChar(), currentChar().actions.find(a => a.name === "Shortbow"), { opts: new Set(), slotLevel: null, optSlots: {}, useFree: false }).attackBonus`) === hit0 + 1);
+    G(`UI.tab = "edit"; UI.editTab = "actions"; UI.editActionId = "${bowAct}"; render()`);
+    check("Edit → Actions: 'Part of Shortbow' with the item's +1, 'Other to-hit bonus'", /Part of Shortbow \(magic \+1/.test(d.querySelector("#view-edit").textContent) && /Other to-hit bonus/.test(d.querySelector("#view-edit").textContent));
+    G(`UI.editTab = "options"; render()`);
+    check("Edit → Options: no template picker any more, a pointer to the item panel", !d.querySelector("#itemPick") && /Magic items .* live in the inventory/.test(d.querySelector("#view-edit").textContent));
+    const optId = G(`(() => { const o = makeOption({ name: "Cloak", applies: { mode: "none", tags: [], actionIds: [] }, modifiers: [{ target: "skill.Stealth", op: "advantage" }], source: { type: "custom", name: "" } }); currentChar().options.push(o); return o.id; })()`);
+    const cloakId = G(`(() => { const e = { id: uid(), name: "Elven Cloak", qty: 1, equipped: true }; currentChar().equipment.push(e); return e.id; })()`);
+    w.attachOptionToItem(optId, cloakId);
+    G(`currentChar().equipment.find(e => e.id === "${cloakId}").equipped = false`);
+    check("an option attached to the cloak switches off when the cloak is off", G(`skillEffects(currentChar(), "Stealth").roll`) <= 0 && G(`currentChar().options.find(o => o.id === "${optId}").source.itemId`) === cloakId);
+    G(`currentChar().options = currentChar().options.filter(o => o.id !== "${optId}"); currentChar().equipment = currentChar().equipment.filter(e => e.id !== "${cloakId}"); currentChar().equipment.find(e => e.id === "${bowRowId}").bonus = 0; UI.tab = "sheet"; render()`);
+
     // phase 5: dice, prepared line, audit
     w.menuAction("new"); go("abilities"); w.crPickMethod("roll"); w.crRoll();
     check("4d6: six rolls of four dice, the lowest struck", modal().querySelectorAll(".crroll").length === 6 && modal().querySelectorAll(".die.dropped").length === 6 && modal().querySelector(".crdice.fresh"));
