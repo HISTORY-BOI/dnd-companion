@@ -355,7 +355,11 @@
           "name": "Assassin's Tools",
           "page": 134,
           "description": "You gain and are proficient with a Disguise Kit and a Poisoner's Kit.",
-          "procedure": "Both are already in your equipment list."
+          "grantsTools": [
+            "Disguise Kit",
+            "Poisoner's Kit"
+          ],
+          "procedure": "Both are in your equipment list, marked proficient."
         },
         {
           "level": 9,

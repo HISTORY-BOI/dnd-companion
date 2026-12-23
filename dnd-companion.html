@@ -758,7 +758,10 @@ const CLASS_INFO = {
 //           WEAPON_LIBRARY / ARMOR_LIBRARY, "Shield" is the shield); a third element "choice" means
 //           "one of your choice of this kind", "tool" means "the tool you chose above".
 //  level1:  cantrips / prepared (level-1 spells to prepare) / spellbook, weaponMastery (kinds),
-//           expertise, languages (fixed) + extraLanguages, choices (picked once, text for now).
+//           languages (fixed), choices (picked once, text for now).
+//  asi:     levels with "Ability Score Improvement or a feat" when not 4/8/12/16 (ASI_LEVELS);
+//           every class also gets an Epic Boon at 19.
+//  expertise / extraLanguages: { classLevel: count } gained over the levels (pp. 59, 120, 129, 166).
 const CLASS_CORE = {
   "Barbarian": { page: 51,
     skills: { choose: 2, from: ["Animal Handling", "Athletics", "Intimidation", "Nature", "Perception", "Survival"] },
@@ -767,7 +770,7 @@ const CLASS_CORE = {
       { id: "A", items: [["Greataxe", 1], ["Handaxe", 4], ["Explorer's Pack", 1]], gp: 15 },
       { id: "B", items: [], gp: 75 }],
     level1: { weaponMastery: 2 } },
-  "Bard": { page: 59,
+  "Bard": { page: 59, expertise: { 2: 2, 9: 2 },
     skills: { choose: 3, from: "any" },
     weapons: { simple: true }, armor: ["light"], tools: { choose: 3, kind: "Musical Instrument" },
     equipment: [
@@ -794,7 +797,7 @@ const CLASS_CORE = {
       choices: [{ name: "Primal Order", page: 80, options: [
         { name: "Magician", text: "One extra Druid cantrip; INT (Arcana or Nature) checks + WIS modifier (min +1)." },
         { name: "Warden", text: "Proficiency with Martial weapons and training with Medium armor." }] }] } },
-  "Fighter": { page: 91,
+  "Fighter": { page: 91, asi: [4, 6, 8, 12, 14, 16],
     skills: { choose: 2, from: ["Acrobatics", "Animal Handling", "Athletics", "History", "Insight", "Intimidation", "Persuasion", "Perception", "Survival"] },
     weapons: { simple: true, martial: true }, armor: ["light", "medium", "heavy", "shield"], tools: [],
     equipment: [
@@ -817,20 +820,20 @@ const CLASS_CORE = {
       { id: "A", items: [["Chain Mail", 1], ["Shield", 1], ["Longsword", 1], ["Javelin", 6], ["Holy Symbol", 1], ["Priest's Pack", 1]], gp: 9 },
       { id: "B", items: [], gp: 150 }],
     level1: { prepared: 2, weaponMastery: 2 } },
-  "Ranger": { page: 119,
+  "Ranger": { page: 119, expertise: { 2: 1, 9: 2 }, extraLanguages: { 2: 2 },
     skills: { choose: 3, from: ["Animal Handling", "Athletics", "Insight", "Investigation", "Nature", "Perception", "Stealth", "Survival"] },
     weapons: { simple: true, martial: true }, armor: ["light", "medium", "shield"], tools: [],
     equipment: [
       { id: "A", items: [["Studded Leather Armor", 1], ["Scimitar", 1], ["Shortsword", 1], ["Longbow", 1], ["Arrows", 20], ["Quiver", 1], ["Druidic Focus (sprig of mistletoe)", 1], ["Explorer's Pack", 1]], gp: 7 },
       { id: "B", items: [], gp: 150 }],
     level1: { prepared: 2, weaponMastery: 2 } },
-  "Rogue": { page: 129,
+  "Rogue": { page: 129, asi: [4, 8, 10, 12, 16], expertise: { 1: 2, 6: 2 }, extraLanguages: { 1: 1 },
     skills: { choose: 4, from: ["Acrobatics", "Athletics", "Deception", "Insight", "Intimidation", "Investigation", "Perception", "Persuasion", "Sleight of Hand", "Stealth"] },
     weapons: { simple: true, martial: ["finesse", "light"] }, armor: ["light"], tools: ["Thieves' Tools"],
     equipment: [
       { id: "A", items: [["Leather Armor", 1], ["Dagger", 2], ["Shortsword", 1], ["Shortbow", 1], ["Arrows", 20], ["Quiver", 1], ["Thieves' Tools", 1], ["Burglar's Pack", 1]], gp: 8 },
       { id: "B", items: [], gp: 100 }],
-    level1: { weaponMastery: 2, expertise: 2, languages: ["Thieves' Cant"], extraLanguages: 1 } },
+    level1: { weaponMastery: 2, languages: ["Thieves' Cant"] } },
   "Sorcerer": { page: 139,
     skills: { choose: 2, from: ["Arcana", "Deception", "Insight", "Intimidation", "Persuasion", "Religion"] },
     weapons: { simple: true }, armor: [], tools: [],
@@ -846,7 +849,7 @@ const CLASS_CORE = {
       { id: "B", items: [], gp: 100 }],
     level1: { cantrips: 2, prepared: 2,
       choices: [{ name: "Eldritch Invocations", page: 153, text: "One invocation of your choice, such as Pact of the Tome." }] } },
-  "Wizard": { page: 165,
+  "Wizard": { page: 165, expertise: { 2: 1 },
     skills: { choose: 2, from: ["Arcana", "History", "Insight", "Investigation", "Medicine", "Nature", "Religion"] },
     weapons: { simple: true }, armor: [], tools: [],
     equipment: [
@@ -869,6 +872,7 @@ const STANDARD_ARRAY_BY_CLASS = {
 // never above 20). Random Generation: 4d6, drop the lowest, six times.
 const POINT_COSTS = { 8: 0, 9: 1, 10: 2, 11: 3, 12: 4, 13: 5, 14: 7, 15: 9 };
 const POINT_BUDGET = 27;
+const ASI_LEVELS = [4, 8, 12, 16];
 // PHB ch. 2, Step 5 (p. 39).
 const ALIGNMENTS = ["Lawful Good", "Neutral Good", "Chaotic Good", "Lawful Neutral", "Neutral",
   "Chaotic Neutral", "Lawful Evil", "Neutral Evil", "Chaotic Evil"];
@@ -1037,7 +1041,8 @@ const CLASS_LIBRARY = {
           effects: { advantage: true, dice: [{ expr: "ROGUE", type: "" }],
             note: "Round 1 only, against a creature that hasn't taken its turn. The extra {ROGUE} damage needs the attack to include a Sneak Attack hit." } },
         { level: 3, name: "Assassin's Tools", page: 134, description: "You gain and are proficient with a Disguise Kit and a Poisoner's Kit.",
-          procedure: "Both are already in your equipment list." },
+          grantsTools: ["Disguise Kit", "Poisoner's Kit"],
+          procedure: "Both are in your equipment list, marked proficient." },
         { level: 9, name: "Infiltration Expertise", page: 134, description: "Mimic speech or handwriting after an hour of study; Steady Aim no longer drops your Speed to 0.",
           procedure: "Roving Aim means you can move and still use Steady Aim." },
         { level: 13, name: "Envenom Weapons", page: 134, as: "option",
@@ -2347,9 +2352,11 @@ const BACKGROUND_LIBRARY = [
 // Ability Score Increases are left out on purpose — you edit the scores directly.
 const FEAT_LIBRARY = [
   /* ---------- ORIGIN FEATS (PHB p. 200) ---------- */
-  { name: "Alert (feat)", page: 200, cat: "Origin", as: "feature", time: "none",
+  { name: "Alert (feat)", page: 200, cat: "Origin", as: "option",
     description: "Add your Proficiency Bonus to Initiative, and you can swap Initiative with a willing ally.",
-    procedure: "Initiative Proficiency: add PB to your Initiative roll. Initiative Swap: right after rolling, trade your Initiative with one willing ally (neither of you may be Incapacitated)." },
+    applies: { mode: "none", tags: [], actionIds: [] }, requires: "any", defaultOn: true,
+    modifiers: [{ target: "init", op: "add", value: "PB" }],
+    effects: { note: "Initiative Proficiency: +{PB} to Initiative (already in the sheet's number). Initiative Swap: right after rolling, trade your Initiative with one willing ally (neither of you may be Incapacitated)." } },
   { name: "Crafter (feat)", page: 200, cat: "Origin", as: "feature", time: "none",
     description: "Proficiency with three Artisan's Tools, 20% discount on nonmagical items, and one free piece of gear per Long Rest.",
     procedure: "Fast Crafting: on a Long Rest, craft one item from the Fast Crafting table using tools you're proficient with. It falls apart after your next Long Rest." },
@@ -3406,10 +3413,16 @@ function featOption(name, overrides) {
 
 // Add a class's features (and its subclass's) up to the character's level.
 // Returns how many were added; features already present by name are skipped.
+// UI wrapper around applyClassFeatures (which only touches `ch`).
 function addClassFeatures(clsName, subclass, level, ch, onlyLevel) {
+  const added = applyClassFeatures(ch || currentChar(), clsName, subclass, level, onlyLevel);
+  saveDB(); renderEdit();
+  return added;
+}
+
+function applyClassFeatures(ch, clsName, subclass, level, onlyLevel) {
   const entry = CLASS_LIBRARY[clsName];
   if (!entry) return 0;
-  ch = ch || currentChar();
   const want = f => onlyLevel ? f.level === level : f.level <= level;
   const subFeats = ((entry.subclasses || {})[subclass] || []).filter(want);
   const picked = entry.features.filter(want).concat(subFeats);
@@ -3428,9 +3441,14 @@ function addClassFeatures(clsName, subclass, level, ch, onlyLevel) {
         ch.actions.push(sp); added++;
       }
     }
+    // Tools a feature hands over, with proficiency (Assassin's Tools).
+    for (const t of f.grantsTools || []) {
+      const have = ch.equipment.find(e => e.name === t);
+      if (have) have.prof = true; else ch.equipment.push({ id: uid(), name: t, qty: 1, prof: true });
+    }
     if (ch.options.some(has) || ch.actions.some(has)) continue;
     const copy = JSON.parse(JSON.stringify(f));
-    delete copy.as; delete copy.level; delete copy.grantsSpells; delete copy.freeCast;
+    delete copy.as; delete copy.level; delete copy.grantsSpells; delete copy.freeCast; delete copy.grantsTools;
     const source = subFeats.includes(f) ? { type: "class", name: clsName, sub: subclass } : { type: "class", name: clsName };
     if (f.as === "option") {
       ch.options.push(makeOption(Object.assign(copy, { name: label, source })));
@@ -3441,7 +3459,6 @@ function addClassFeatures(clsName, subclass, level, ch, onlyLevel) {
     }
     added++;
   }
-  saveDB(); renderEdit();
   return added;
 }
 
@@ -3484,11 +3501,16 @@ function spellFromLibrary(name, ch) {
   });
 }
 
-// Add every trait of a species to the current character.
+// Add every trait of a species to the current character (UI wrapper).
 function addSpecies(name) {
+  if (!applySpecies(currentChar(), name)) return;
+  saveDB(); renderEdit();
+}
+
+// Add every trait of a species to `ch`. Returns the species entry (null if unknown).
+function applySpecies(ch, name) {
   const sp = SPECIES_LIBRARY.find(x => x.name === name);
-  if (!sp) return;
-  const ch = currentChar();
+  if (!sp) return null;
   // Never lower a Speed set by hand: e.g. a Wood Elf's Elven Lineage gives 35 ft, the base Elf 30.
   ch.speed = Math.max(ch.speed || 0, sp.speed);
   for (const t of sp.traits) {
@@ -3503,34 +3525,42 @@ function addSpecies(name) {
       ch.actions.push(featureAction(Object.assign(a, { name: label, tags: ["species"], source })));
     }
   }
-  saveDB(); renderEdit();
+  return sp;
 }
 
-// Apply a background: skill proficiencies, tool, starting gear, coins and its Origin feat.
+// Apply a background to the current character (UI wrapper, explains what's left to do).
 function addBackground(name) {
-  const bg = BACKGROUND_LIBRARY.find(x => x.name === name);
+  const bg = applyBackground(currentChar(), name);
   if (!bg) return;
-  const ch = currentChar();
+  saveDB(); renderEdit();
+  alert(`${bg.name}: skills, tool, gear and ${bg.gp} GP added, plus the ${bg.feat} feat` +
+    (bg.featNote ? ` (${bg.featNote})` : "") +
+    `.\nAbility scores (+2/+1 or +1/+1/+1 across ${bg.abilities.map(a => ABILITY_NAMES[a]).join(", ")}) are yours to set.`);
+}
+
+// Apply a background to `ch`: skill proficiencies, tool, coins, its Origin feat and — unless
+// opts.gold (the "50 GP instead" choice) — its starting gear. Returns the entry (null if unknown).
+function applyBackground(ch, name, opts) {
+  const bg = BACKGROUND_LIBRARY.find(x => x.name === name);
+  if (!bg) return null;
+  const gold = opts && opts.gold;
   for (const sk of bg.skills) if (!ch.skills[sk]) ch.skills[sk] = 1;
-  for (const [item, qty] of bg.equipment) {
+  for (const [item, qty] of gold ? [] : bg.equipment) {
     const have = ch.equipment.find(e => e.name === item);
     if (have) have.qty += qty; else ch.equipment.push({ id: uid(), name: item, qty });
   }
   if (bg.tool) { // backgrounds grant proficiency with their tool
     const t = ch.equipment.find(e => e.name === bg.tool);
-    if (t) t.prof = true; else ch.equipment.push({ id: uid(), name: bg.tool, qty: 1, prof: true });
+    if (t) t.prof = true; else ch.equipment.push({ id: uid(), name: bg.tool, qty: gold ? 0 : 1, prof: true });
   }
-  ch.coins.gp = (ch.coins.gp || 0) + bg.gp;
+  ch.coins.gp = (ch.coins.gp || 0) + (gold ? 50 : bg.gp);
   const feat = findFeat(bg.feat);
   if (feat && !ch.options.some(o => o.name === feat.name) && !ch.actions.some(a => a.name === feat.name)) {
     const source = { type: "feat", name: featBaseName(feat.name), via: bg.name };   // the background's Origin feat
     if (feat.as === "feature") ch.actions.push(featFeature(feat.name, { source }));
     else ch.options.push(featOption(feat.name, { source }));
   }
-  saveDB(); renderEdit();
-  alert(`${bg.name}: skills, tool, gear and ${bg.gp} GP added, plus the ${bg.feat} feat` +
-    (bg.featNote ? ` (${bg.featNote})` : "") +
-    `.\nAbility scores (+2/+1 or +1/+1/+1 across ${bg.abilities.map(a => ABILITY_NAMES[a]).join(", ")}) are yours to set.`);
+  return bg;
 }
 
 // Feats that don't change a roll become a no-cost Feature action: a reference
@@ -3541,6 +3571,300 @@ function featFeature(name, overrides) {
     name: f.name, time: f.time || "none", tags: ["feat"], source: { type: "feat", name: featBaseName(f.name) },
     description: f.description, procedure: f.procedure || ""
   }, overrides || {}));
+}
+
+// --- Character creation (roadmap #37, docs/plan-creation.md) ---------------------------------
+// A *draft* holds every choice of the creation dialog; nothing is stored until it is built.
+//  { name, level, cls, subclass, skills[], expertise[], tools[], equipment: "A"|"B"|"C",
+//    equipChoices: { kind: name }, choices: { "Divine Order": "Protector", "Fighting Style": feat },
+//    background, bgEquipment: "A"|"gold", bonus: { dex: 2, int: 1 },
+//    species, size, lineage, spellAbility, speciesSkills[], originFeat,
+//    languages[] (incl. Common; the class's fixed ones are added by themselves),
+//    method: "standard"|"points"|"roll", base: { str…cha }, rolls[] (the six 4d6 totals),
+//    levels: [{ level, feat, abilities: { dex: 1 } }] (ASI / feat picks from level 4),
+//    hp: "average" | [rolled Hit Die per level from 2], spells[] (cantrips + prepared),
+//    alignment, notes, portrait }
+function emptyDraft() {
+  return { name: "", level: 1, cls: "", subclass: "", skills: [], expertise: [], tools: [], equipment: "A",
+    equipChoices: {}, choices: {}, background: "", bgEquipment: "A", bonus: {}, species: "", size: "",
+    lineage: "", spellAbility: "", speciesSkills: [], originFeat: "", languages: ["Common"],
+    method: "standard", base: { str: 8, dex: 8, con: 8, int: 8, wis: 8, cha: 8 }, rolls: [],
+    levels: [], hp: "average", spells: [], alignment: "", notes: "", portrait: null };
+}
+
+// Sum of a { classLevel: count } map up to a level (Expertise, extra languages).
+function countUpTo(map, level) {
+  return Object.entries(map || {}).reduce((n, [l, c]) => n + (+l <= level ? c : 0), 0);
+}
+function asiLevels(cls) { return ((CLASS_CORE[cls] || {}).asi || ASI_LEVELS).concat(19); }
+function pointCost(base) { return ABILITIES.reduce((n, ab) => n + (POINT_COSTS[base[ab]] ?? 99), 0); }
+// Is this weapon (a WEAPON_LIBRARY entry) covered by the class's training? Cleric Protector and
+// Druid Warden add Martial weapons.
+function weaponTrained(draft, w) {
+  const core = CLASS_CORE[draft.cls]; if (!core) return false;
+  const kind = w.cat.split(" ")[0].toLowerCase();
+  const ch = draft.choices || {};
+  if (kind === "martial" && (ch["Divine Order"] === "Protector" || ch["Primal Order"] === "Warden")) return true;
+  const rule = core.weapons[kind];
+  return rule === true || (Array.isArray(rule) && rule.some(p => w.tags.includes(p)));
+}
+// Final ability scores: base + background bonus + every level pick's increases.
+function draftAbilities(d) {
+  const out = {};
+  for (const ab of ABILITIES) out[ab] = (+d.base[ab] || 0) + (+(d.bonus || {})[ab] || 0)
+    + (d.levels || []).reduce((n, l) => n + (+(l.abilities || {})[ab] || 0), 0);
+  return out;
+}
+// Skills the draft is proficient in, and where each comes from (class / background / species).
+function draftSkillSources(d) {
+  const out = {};
+  const add = (sk, from) => { (out[sk] = out[sk] || []).push(from); };
+  (d.skills || []).forEach(sk => add(sk, d.cls || "class"));
+  const bg = BACKGROUND_LIBRARY.find(b => b.name === d.background);
+  if (bg) bg.skills.forEach(sk => add(sk, bg.name));
+  (d.speciesSkills || []).forEach(sk => add(sk, d.species || "species"));
+  return out;
+}
+function draftLineage(d) {
+  const sc = SPECIES_CHOICES[d.species];
+  return sc && sc.lineage ? sc.lineage.options.find(o => o.name === d.lineage) || null : null;
+}
+
+// Every rule check of the dialog, per step. Pure. { ok, steps: { step: [problems] }, problems[] }
+function validateDraft(d) {
+  const steps = { start: [], class: [], background: [], species: [], languages: [], abilities: [], levels: [], spells: [], details: [] };
+  const P = (step, msg) => steps[step].push(msg);
+  const level = +d.level;
+  if (!String(d.name || "").trim()) P("start", "Give the character a name.");
+  if (!(Number.isInteger(level) && level >= 1 && level <= 20)) P("start", "The starting level is 1 to 20.");
+
+  // Class (p. 34)
+  const core = CLASS_CORE[d.cls];
+  if (!core) P("class", "Choose a class.");
+  else {
+    const lib = CLASS_LIBRARY[d.cls];
+    if (level >= 3 && lib && lib.subclasses && !lib.subclasses[d.subclass])
+      P("class", `Choose a ${d.cls} subclass (level 3+).`);
+    const sk = d.skills || [];
+    const from = core.skills.from === "any" ? Object.keys(SKILLS) : core.skills.from;
+    if (sk.length !== core.skills.choose) P("class", `Choose ${core.skills.choose} ${d.cls} skills (${sk.length} chosen).`);
+    sk.filter(s => !from.includes(s)).forEach(s => P("class", `${s} isn't on the ${d.cls} skill list.`));
+    if (new Set(sk).size !== sk.length) P("class", "A skill is chosen twice.");
+    const bg = BACKGROUND_LIBRARY.find(b => b.name === d.background);
+    if (bg) sk.filter(s => bg.skills.includes(s)).forEach(s => P("class", `${s} already comes from the ${bg.name} background — pick another.`));
+    if (core.tools && core.tools.choose && (d.tools || []).length !== core.tools.choose)
+      P("class", `Choose ${core.tools.choose} × ${core.tools.kind} for the tool proficiency.`);
+    if (!core.equipment.some(o => o.id === d.equipment)) P("class", "Choose the starting equipment option.");
+    for (const c of (core.level1.choices || [])) {
+      const v = (d.choices || {})[c.name];
+      if (c.options && !c.options.some(o => o.name === v)) P("class", `Choose your ${c.name}.`);
+      if (c.feat) {
+        const f = findFeat(v || "\u0000");
+        if (!f || f.cat !== c.feat) P("class", `Choose a ${c.feat} feat.`);
+      }
+    }
+    const wantExp = countUpTo(core.expertise, level), exp = d.expertise || [];
+    if (exp.length !== wantExp) P("class", wantExp ? `Choose ${wantExp} skills for Expertise (${exp.length} chosen).` : "This class has no Expertise at this level.");
+    const prof = draftSkillSources(d);
+    exp.filter(s => !prof[s]).forEach(s => P("class", `Expertise needs proficiency: ${s} isn't one of your skills.`));
+  }
+
+  // Background (p. 36)
+  const bg = BACKGROUND_LIBRARY.find(b => b.name === d.background);
+  if (!bg) P("background", "Choose a background.");
+  if (!["A", "gold"].includes(d.bgEquipment)) P("background", "Choose the background's equipment or 50 GP.");
+
+  // Species (p. 37)
+  const sc = SPECIES_CHOICES[d.species];
+  if (!sc) P("species", "Choose a species.");
+  else {
+    if (sc.sizes && !sc.sizes.includes(d.size)) P("species", "Choose Medium or Small.");
+    if (sc.lineage && !draftLineage(d)) P("species", `Choose your ${sc.lineage.label}.`);
+    if (sc.spellAbility && !sc.spellAbility.includes(d.spellAbility)) P("species", "Choose Intelligence, Wisdom or Charisma for your species' spells.");
+    const ss = d.speciesSkills || [];
+    if (sc.skill) {
+      const from = sc.skill.from === "any" ? Object.keys(SKILLS) : sc.skill.from;
+      if (ss.length !== sc.skill.choose || ss.some(s => !from.includes(s))) P("species", `Choose ${sc.skill.choose} skill: ${sc.skill.from === "any" ? "any" : from.join(", ")}.`);
+      const other = draftSkillSources(Object.assign({}, d, { speciesSkills: [] }));
+      ss.filter(s => other[s]).forEach(s => P("species", `${s} is already proficient (${other[s].join(", ")}) — pick another.`));
+    }
+    if (sc.originFeat) { const f = findFeat(d.originFeat || "\u0000"); if (!f || f.cat !== "Origin") P("species", "Choose an Origin feat (Versatile)."); }
+  }
+
+  // Languages (p. 37): Common + 2 Standard, plus the class's own.
+  const fixed = core ? (core.level1.languages || []) : [];
+  const extra = core ? countUpTo(core.extraLanguages, level) : 0;
+  const langs = (d.languages || []).filter(l => l !== "Common" && !fixed.includes(l));
+  if (!(d.languages || []).includes("Common")) P("languages", "Every character knows Common.");
+  if (new Set(d.languages || []).size !== (d.languages || []).length) P("languages", "A language is listed twice.");
+  if (langs.length !== 2 + extra) P("languages", `Choose ${2 + extra} languages besides Common${fixed.length ? " and " + fixed.join(", ") : ""} (${langs.length} chosen).`);
+  const nonStd = langs.filter(l => !LANGUAGES.standard.includes(l)).length;
+  if (nonStd > extra) P("languages", "The two origin languages come from the Standard Languages table.");
+
+  // Ability scores (p. 38)
+  const base = ABILITIES.map(ab => +d.base[ab]);
+  const sorted = a => a.slice().sort((x, y) => x - y).join(",");
+  if (d.method === "standard" && sorted(base) !== sorted(STANDARD_ARRAY)) P("abilities", "Use each Standard Array score (15, 14, 13, 12, 10, 8) once.");
+  if (d.method === "points") {
+    if (base.some(v => v < 8 || v > 15)) P("abilities", "Point Cost scores are 8 to 15.");
+    else if (pointCost(d.base) > POINT_BUDGET) P("abilities", `${pointCost(d.base)} points spent — the budget is ${POINT_BUDGET}.`);
+  }
+  if (d.method === "roll" && ((d.rolls || []).length !== 6 || sorted(base) !== sorted(d.rolls))) P("abilities", "Assign each of the six rolled totals once.");
+  if (!["standard", "points", "roll"].includes(d.method)) P("abilities", "Choose how to generate the scores.");
+  const bonus = Object.entries(d.bonus || {}).filter(([, v]) => +v);
+  const vals = bonus.map(([, v]) => +v).sort().join(",");
+  if (bg && bonus.some(([ab]) => !bg.abilities.includes(ab))) P("abilities", `The ${bg.name} background raises only ${bg.abilities.map(a => ABILITY_NAMES[a]).join(", ")}.`);
+  if (vals !== "1,2" && vals !== "1,1,1") P("abilities", "Background increase: +2 and +1, or +1 to all three.");
+
+  // Higher levels: one ASI or feat per ASI level reached.
+  if (core) {
+    const due = asiLevels(d.cls).filter(l => l <= level);
+    for (const l of due) {
+      const pick = (d.levels || []).find(x => +x.level === l);
+      if (!pick || !pick.feat) { P("levels", `Level ${l}: choose an Ability Score Improvement or a feat.`); continue; }
+      const f = findFeat(pick.feat);
+      if (!f) { P("levels", `Level ${l}: unknown feat "${pick.feat}".`); continue; }
+      if (l === 19 && f.cat !== "Epic Boon" && f.name !== "Ability Score Improvement (feat)") P("levels", "Level 19 grants an Epic Boon feat (or an Ability Score Improvement).");
+      const inc = Object.values(pick.abilities || {}).map(Number).filter(Boolean);
+      if (f.name === "Ability Score Improvement (feat)" && !(inc.join() === "2" || inc.sort().join() === "1,1"))
+        P("levels", `Level ${l}: Ability Score Improvement is +2 to one score or +1 to two.`);
+    }
+    (d.levels || []).filter(x => !due.includes(+x.level)).forEach(x => P("levels", `Level ${x.level} grants no feat for a ${d.cls}${+x.level > level ? " at this starting level" : ""}.`));
+  }
+  const fin = draftAbilities(d);
+  ABILITIES.filter(ab => fin[ab] > 20).forEach(ab => P(bonus.some(([a]) => a === ab) && !(d.levels || []).length ? "abilities" : "levels", `${ABILITY_NAMES[ab]} would be ${fin[ab]} — the maximum is 20.`));
+
+  // Spells known/prepared at level 1 (higher levels: phase 4).
+  if (core && level === 1) {
+    const sp = (d.spells || []).map(n => SPELL_LIBRARY.find(s => s.name === n));
+    (d.spells || []).filter((n, i) => !sp[i]).forEach(n => P("spells", `${n} isn't in the spell library.`));
+    const list = d.cls.toLowerCase();
+    sp.filter(s => s && !s.classes.includes(list)).forEach(s => P("spells", `${s.name} isn't on the ${d.cls} spell list here.`));
+    const extraCantrip = ["Thaumaturge", "Magician"].includes((d.choices || {})["Divine Order"] || (d.choices || {})["Primal Order"]) ? 1 : 0;
+    const want = { 0: (core.level1.cantrips || 0) + extraCantrip, 1: core.level1.spellbook || core.level1.prepared || 0 };
+    for (const lv of [0, 1]) {
+      const n = sp.filter(s => s && s.level === lv).length;
+      if (n > want[lv]) P("spells", `${n} ${lv ? "level-1 spells" : "cantrips"} chosen — a level-1 ${d.cls} has ${want[lv]}.`);
+    }
+    sp.filter(s => s && s.level > 1).forEach(s => P("spells", `${s.name} is level ${s.level} — a level-1 character casts level 1 spells.`));
+  }
+
+  if (d.alignment && !ALIGNMENTS.includes(d.alignment)) P("details", "Unknown alignment.");
+  const problems = Object.values(steps).flat();
+  return { ok: !problems.length, steps, problems };
+}
+
+// Add a feat from FEAT_LIBRARY as the library says (Option or Feature card), once.
+function applyFeat(ch, name, source) {
+  const f = findFeat(name);
+  if (!f || ch.options.some(o => o.name === f.name) || ch.actions.some(a => a.name === f.name)) return null;
+  const src = Object.assign({ type: "feat", name: featBaseName(f.name) }, source || {});
+  if (f.as === "option") ch.options.push(featOption(f.name, { source: src }));
+  else ch.actions.push(featFeature(f.name, { source: src }));
+  return f;
+}
+
+// Build a complete character from a draft. Pure apart from fresh ids; never touches DB.
+// Doesn't validate — run validateDraft first (the dialog only enables Create when it is ok).
+function buildCharacter(d) {
+  const level = +d.level || 1, core = CLASS_CORE[d.cls], info = CLASS_INFO[d.cls];
+  const ch = blankCharacter(String(d.name || "").trim() || "New Character");
+  ch.classes = [{ cls: d.cls, subclass: d.subclass || "", level }];
+  ch.hitDie = info.hitDie;
+  ch.abilities = draftAbilities(d);
+  ch.portrait = d.portrait || null;
+  ch.notes = d.notes || "";
+  const sc = SPECIES_CHOICES[d.species] || {}, lin = draftLineage(d);
+  ch.spellAbility = info.spellAbility || d.spellAbility || "int";
+
+  // Skills: class + background + species picks, then Expertise.
+  for (const sk of Object.keys(draftSkillSources(d))) ch.skills[sk] = 1;
+  for (const sk of d.expertise || []) ch.skills[sk] = 2;
+
+  // Starting equipment (class option + background), armor worn, weapons as actions.
+  const opt = core.equipment.find(o => o.id === d.equipment) || core.equipment[core.equipment.length - 1];
+  const addItem = (name, qty, prof) => {
+    const have = ch.equipment.find(e => e.name === name);
+    if (have) { have.qty += qty; if (prof) have.prof = true; }
+    else ch.equipment.push(Object.assign({ id: uid(), name, qty }, prof ? { prof: true } : {}));
+  };
+  const weapons = [];
+  for (const [name0, qty, kind] of opt.items) {
+    const name = kind === "tool" ? ((d.tools || [])[0] || name0) : kind === "choice" ? ((d.equipChoices || {})[name0] || name0) : name0;
+    if (armorEntry(name)) { ch.armorName = ch.armorName || name; continue; }
+    if (name === "Shield") { ch.shield = true; continue; }
+    const w = WEAPON_LIBRARY.find(x => x.name === name);
+    if (w && !weapons.includes(w)) weapons.push(w);
+    addItem(name, qty);
+  }
+  ch.coins.gp = opt.gp;
+  applyBackground(ch, d.background, { gold: d.bgEquipment === "gold" });
+  // Background weapons (Guard's Spear, Guide's Shortbow…) become actions too.
+  for (const e of ch.equipment) { const w = WEAPON_LIBRARY.find(x => x.name === e.name); if (w && !weapons.includes(w)) weapons.push(w); }
+  for (const w of weapons) ch.actions.push(weaponAction(w.name, { proficient: weaponTrained(d, w) }));
+  // Tool proficiencies: fixed ones and the ones chosen (a row with qty 0 if not owned).
+  const tools = Array.isArray(core.tools) ? core.tools : (d.tools || []);
+  for (const t of tools) { const have = ch.equipment.find(e => e.name === t); if (have) have.prof = true; else ch.equipment.push({ id: uid(), name: t, qty: 0, prof: true }); }
+  syncArmorEquipment(ch);
+
+  // Species: trait cards, then the chosen lineage.
+  applySpecies(ch, d.species);
+  const spName = d.species;
+  if (lin) {
+    if (lin.speed) ch.speed = Math.max(ch.speed, lin.speed);
+    const card = [...ch.actions, ...ch.options].find(x => x.name === `${sc.lineage.label} (${spName})`);
+    if (card) card.description = `${lin.name}${lin.damage ? " (" + lin.damage + ")" : ""}${lin.resistance ? ": Resistance to " + lin.resistance[0].toUpperCase() + lin.resistance.slice(1) + " damage" : ""}${lin.boon ? ": " + lin.boon : ""}. ${card.description}`;
+    if (lin.damage) { const bw = ch.actions.find(a => a.name === `Breath Weapon (${spName})`); if (bw) bw.damage.forEach(r => { r.type = lin.damage; }); }
+    if (lin.boon) {
+      const ga = ch.options.find(o => o.name === `Giant Ancestry (${spName})`);
+      if (ga) ga.effects.dice = lin.boon === "Fire's Burn" ? [{ expr: "1d10", type: "fire" }] : lin.boon === "Frost's Chill" ? [{ expr: "1d6", type: "cold" }] : [];
+    }
+  }
+  const species = { type: "species", name: spName };
+  const lineageSpell = (name, extra) => {
+    if (ch.actions.some(a => a.name === name)) return;
+    const sp = spellFromLibrary(name, ch);
+    if (sp) ch.actions.push(Object.assign(sp, { source: Object.assign({}, species, lin ? { sub: lin.name } : {}) }, extra || {}));
+  };
+  for (const n of [...(sc.cantrips || []), ...((lin && lin.cantrips) || [])]) lineageSpell(n);
+  for (const [at, n] of Object.entries((lin && lin.spells) || {})) if (level >= +at) lineageSpell(n, { freeCast: { uses: 1, reset: "long" } });
+  for (const f of (lin && lin.freeSpells) || []) lineageSpell(f.name, { freeCast: { uses: f.uses, reset: "long" } });
+  if (sc.originFeat && d.originFeat) applyFeat(ch, d.originFeat, { via: spName });
+
+  // Class: features from the library, level-1 choices, languages, feats, spells.
+  applyClassFeatures(ch, d.cls, d.subclass || "", level);
+  const fs = (d.choices || {})["Fighting Style"];
+  if (fs) applyFeat(ch, fs, { via: d.cls });
+  for (const pick of (d.levels || []).slice().sort((a, b) => a.level - b.level))
+    if (pick.feat && findFeat(pick.feat) && findFeat(pick.feat).name !== "Ability Score Improvement (feat)")
+      applyFeat(ch, pick.feat, { via: `${d.cls} ${pick.level}` });
+  ch.languages = [...new Set(["Common", ...(d.languages || []), ...(core.level1.languages || [])])];
+  for (const n of d.spells || []) {
+    if (ch.actions.some(a => a.name === n)) continue;
+    const sp = spellFromLibrary(n, ch); if (sp) ch.actions.push(sp);
+  }
+
+  // Hit Points (p. 42): max Hit Die + CON at level 1, then the fixed value (or a roll) + CON.
+  const die = parseInt(info.hitDie.slice(1), 10), con = mod(ch.abilities.con);
+  let hp = die + con;
+  for (let l = 2; l <= level; l++) {
+    const roll = Array.isArray(d.hp) ? +d.hp[l - 2] : NaN;
+    hp += Math.max(1, (roll >= 1 && roll <= die ? roll : die / 2 + 1) + con);
+  }
+  if (spName === "Dwarf") hp += level;                                   // Dwarven Toughness
+  if ([...ch.actions, ...ch.options].some(x => x.name === "Tough (feat)")) hp += 2 * level;
+  ch.maxHp = hp; ch.state.hp = hp;
+
+  // Armor Class from what's worn; Unarmored Defense for Barbarian / Monk.
+  ch.ac = computeAC(ch);
+  if (!ch.armorName && d.cls === "Barbarian") ch.ac = 10 + mod(ch.abilities.dex) + mod(ch.abilities.con) + (ch.shield ? SHIELD_BONUS : 0);
+  if (!ch.armorName && !ch.shield && d.cls === "Monk") ch.ac = 10 + mod(ch.abilities.dex) + mod(ch.abilities.wis);
+
+  // What the dialog chose, for the record (and a later audit).
+  ch.origin = { species: spName, lineage: d.lineage || "", size: d.size || (SPECIES_LIBRARY.find(s => s.name === spName) || {}).size || "",
+    background: d.background, alignment: d.alignment || "", method: d.method,
+    base: Object.assign({}, d.base), bonus: Object.assign({}, d.bonus), choices: Object.assign({}, d.choices) };
+  return ch;
 }
 
 function seedRogue() {

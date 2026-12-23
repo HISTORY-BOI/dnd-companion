@@ -431,8 +431,98 @@ check("Wood Elf: Speed 35, Druidcraft, Longstrider at 3", (o => o.speed === 35 &
 check("Faerie Fire and Hellish Rebuke added", spellNames.has("Faerie Fire") && spellNames.has("Hellish Rebuke"));
 const hr = SPELL_LIBRARY.find(s => s.name === "Hellish Rebuke");
 check("Hellish Rebuke: reaction, DEX half, 2d10 fire", hr.time === "reaction" && hr.saveAbility === "dex" && hr.saveHalf && hr.damage[0].expr === "2d10");
-check("Rogue level 1: Thieves' Cant + 1 language, 2 Expertise", CLASS_CORE.Rogue.level1.languages[0] === "Thieves' Cant" && CLASS_CORE.Rogue.level1.extraLanguages === 1 && CLASS_CORE.Rogue.level1.expertise === 2);
+check("Rogue level 1: Thieves' Cant + 1 language, 2 Expertise", CLASS_CORE.Rogue.level1.languages[0] === "Thieves' Cant" && CLASS_CORE.Rogue.extraLanguages[1] === 1 && CLASS_CORE.Rogue.expertise[1] === 2);
 check("9 alignments", ALIGNMENTS.length === 9);
+}
+
+// Character creation, phase 2: validateDraft + buildCharacter (pure).
+{
+const empty = validateDraft(emptyDraft());
+check("empty draft: problems in start/class/background/species", !empty.ok && ["start", "class", "background", "species"].every(s => empty.steps[s].length), JSON.stringify(empty.steps));
+
+// A Wood Elf Rogue 5 Assassin, built the way the book says (same choices as the user's real character).
+const elf = () => Object.assign(emptyDraft(), {
+  name: "Wood Elf Assassin", level: 5, cls: "Rogue", subclass: "Assassin",
+  skills: ["Acrobatics", "Athletics", "Deception", "Investigation"], expertise: ["Stealth", "Sleight of Hand"],
+  equipment: "A", background: "Criminal", bgEquipment: "A", bonus: { dex: 2, int: 1 },
+  species: "Elf", lineage: "Wood Elf", spellAbility: "wis", speciesSkills: ["Insight"],
+  languages: ["Common", "Elvish", "Dwarvish", "Halfling"],
+  method: "points", base: { str: 12, dex: 15, con: 13, int: 12, wis: 10, cha: 8 },
+  levels: [{ level: 4, feat: "Sharpshooter", abilities: { dex: 1 } }], alignment: "Chaotic Good" });
+const v = validateDraft(elf());
+check("Wood Elf Assassin draft is valid", v.ok, JSON.stringify(v.problems));
+const ch = buildCharacter(elf());
+check("built: abilities 12/18/13/13/10/8", JSON.stringify(ABILITIES.map(a => ch.abilities[a])) === "[12,18,13,13,10,8]", JSON.stringify(ch.abilities));
+check("built: skills + Expertise", ch.skills.Stealth === 2 && ch.skills["Sleight of Hand"] === 2 && ["Acrobatics", "Athletics", "Deception", "Investigation", "Insight"].every(s => ch.skills[s] === 1) && Object.keys(ch.skills).length === 7, JSON.stringify(ch.skills));
+check("built: Wood Elf Speed 35, Leather AC 15", ch.speed === 35 && ch.armorName === "Leather Armor" && ch.ac === 15);
+check("built: HP 8+1 then 4 × (5+1) = 33", ch.maxHp === 33 && ch.state.hp === 33, ch.maxHp);
+check("built: Alert puts +PB into Initiative (+7)", computeStat(ch, "init").total === 7, computeStat(ch, "init").total);
+check("built: languages incl. Thieves' Cant", JSON.stringify(ch.languages) === JSON.stringify(["Common", "Elvish", "Dwarvish", "Halfling", "Thieves' Cant"]), JSON.stringify(ch.languages));
+const act = n => ch.actions.find(a => a.name === n);
+check("built: lineage spells — Druidcraft, Longstrider + Pass without Trace free 1/LR",
+  act("Druidcraft") && act("Longstrider").freeCast.uses === 1 && act("Pass without Trace").freeCast.reset === "long" && act("Longstrider").source.type === "species" && act("Longstrider").source.sub === "Wood Elf");
+check("built: Rogue weapons, all proficient", ["Shortsword", "Dagger", "Shortbow"].every(n => act(n) && act(n).proficient) && ch.actions.filter(a => a.name === "Dagger").length === 1);
+check("built: Thieves' Tools proficient (class + background, qty 2)", (t => t && t.prof && t.qty === 2)(ch.equipment.find(e => e.name === "Thieves' Tools")));
+check("built: Dagger ×4 in the pack (class 2 + background 2)", ch.equipment.find(e => e.name === "Dagger").qty === 4);
+check("built: Assassin's Tools adds proficient Disguise + Poisoner's Kit", ["Disguise Kit", "Poisoner's Kit"].every(n => (e => e && e.prof && e.qty === 1)(ch.equipment.find(e => e.name === n))));
+check("built: coins 8 + 16 GP", ch.coins.gp === 24, ch.coins.gp);
+check("built: Alert via Criminal, Sharpshooter via Rogue 4", ch.options.some(o => o.name === "Alert (feat)" && o.source.via === "Criminal") && ch.options.some(o => o.name === "Sharpshooter (feat)" && o.source.via === "Rogue 4"));
+check("built: Rogue + Assassin features up to 5", ["Sneak Attack", "Steady Aim", "Assassinate"].every(n => ch.options.some(o => o.name === n || o.name.startsWith(n))) && act("Uncanny Dodge (5)"));
+check("built: origin recorded", ch.origin.lineage === "Wood Elf" && ch.origin.background === "Criminal" && ch.origin.alignment === "Chaotic Good");
+check("built: saves DEX/INT", saveMod(ch, "dex") === 7 && saveMod(ch, "int") === 4);
+
+const bad = (patch, step, re) => {
+  const d = Object.assign(elf(), patch), r = validateDraft(d);
+  return !r.ok && r.steps[step].some(p => re.test(p)) || (console.log("   got:", JSON.stringify(r.steps[step])), false);
+};
+check("rule: point buy over 27", bad({ base: { str: 15, dex: 15, con: 15, int: 12, wis: 10, cha: 8 } }, "abilities", /points spent/));
+check("rule: point buy above 15", bad({ base: { str: 16, dex: 15, con: 8, int: 8, wis: 8, cha: 8 } }, "abilities", /8 to 15/));
+check("rule: standard array used once", bad({ method: "standard", base: { str: 15, dex: 15, con: 13, int: 12, wis: 10, cha: 8 } }, "abilities", /Standard Array/));
+check("rule: bonus only on the background's abilities", bad({ bonus: { str: 2, dex: 1 } }, "abilities", /raises only/));
+check("rule: bonus is +2/+1 or +1/+1/+1", bad({ bonus: { dex: 2, int: 2 } }, "abilities", /\+2 and \+1/));
+check("rule: skill count", bad({ skills: ["Acrobatics"] }, "class", /Choose 4/));
+check("rule: skill off the class list", bad({ skills: ["Acrobatics", "Athletics", "Deception", "Arcana"] }, "class", /isn't on the Rogue/));
+check("rule: class skill already from the background", bad({ skills: ["Acrobatics", "Athletics", "Deception", "Stealth"] }, "class", /already comes from the Criminal/));
+check("rule: Expertise count at Rogue 6", bad({ level: 6 }, "class", /Choose 4 skills for Expertise/));
+check("rule: Expertise needs proficiency", bad({ expertise: ["Stealth", "Arcana"] }, "class", /Arcana isn't one of your skills/));
+check("rule: subclass at level 3+", bad({ subclass: "" }, "class", /subclass/));
+check("rule: Keen Senses from its list only", bad({ speciesSkills: ["Arcana"] }, "species", /Insight, Perception, Survival/));
+check("rule: lineage required", bad({ lineage: "" }, "species", /Elven Lineage/));
+check("rule: languages = Common + 2 + Rogue's 1", bad({ languages: ["Common", "Elvish"] }, "languages", /Choose 3 languages/));
+check("rule: origin languages are Standard", bad({ languages: ["Common", "Abyssal", "Infernal", "Elvish"] }, "languages", /Standard Languages/));
+check("rule: ASI or feat at level 4", bad({ levels: [] }, "levels", /Level 4/));
+check("rule: ASI is +2 or +1/+1", bad({ levels: [{ level: 4, feat: "Ability Score Improvement", abilities: { dex: 1 } }] }, "levels", /\+2 to one score/));
+check("rule: no feat at a level without one", bad({ levels: [{ level: 4, feat: "Sharpshooter", abilities: { dex: 1 } }, { level: 5, feat: "Tough" }] }, "levels", /Level 5 grants no feat/));
+check("rule: scores max 20", bad({ level: 8, levels: [{ level: 4, feat: "Ability Score Improvement", abilities: { dex: 2 } }, { level: 8, feat: "Ability Score Improvement", abilities: { dex: 2 } }] }, "levels", /Dexterity would be 21/));
+check("rule: rolled scores must be the rolls", bad({ method: "roll", rolls: [16, 14, 12, 11, 9, 7] }, "abilities", /rolled totals/));
+check("rule: rolled scores ok", validateDraft(Object.assign(elf(), { method: "roll", rolls: [12, 15, 13, 12, 10, 8] })).steps.abilities.length === 0);
+check("background gold: 50 GP, no gear, tool still proficient", (c => c.coins.gp === 58 && !c.equipment.some(e => e.name === "Crowbar"))(buildCharacter(Object.assign(elf(), { bgEquipment: "gold" }))));
+
+// Every class at level 1: standard array by class, option A, a Dwarf Soldier.
+const results = [];
+for (const cls of Object.keys(CLASS_CORE)) {
+  const core = CLASS_CORE[cls], bg = BACKGROUND_LIBRARY.find(b => b.name === "Soldier");
+  const from = core.skills.from === "any" ? Object.keys(SKILLS) : core.skills.from;
+  const arr = STANDARD_ARRAY_BY_CLASS[cls];
+  const d = Object.assign(emptyDraft(), { name: cls + " test", level: 1, cls, equipment: "A",
+    skills: from.filter(s => !bg.skills.includes(s)).slice(0, core.skills.choose),
+    tools: core.tools.choose ? ["Lute", "Flute", "Drum"].slice(0, core.tools.choose) : [],
+    choices: Object.fromEntries((core.level1.choices || []).map(c => [c.name, c.options ? c.options[0].name : c.feat ? "Defense" : "Pact of the Tome"])),
+    background: "Soldier", bonus: { str: 2, dex: 1 }, species: "Dwarf",
+    languages: ["Common", "Dwarvish", "Giant"].concat(countUpTo(core.extraLanguages, 1) ? ["Orc"] : []),
+    method: "standard", base: Object.fromEntries(ABILITIES.map((a, i) => [a, arr[i]])) });
+  d.expertise = d.skills.slice(0, countUpTo(core.expertise, 1));
+  const r = validateDraft(d);
+  if (!r.ok) { results.push(cls + ": " + r.problems.join("; ")); continue; }
+  const c = buildCharacter(d);
+  const die = +CLASS_INFO[cls].hitDie.slice(1);
+  if (c.maxHp !== die + mod(c.abilities.con) + 1) results.push(`${cls}: HP ${c.maxHp}`);
+  results.push(`${cls}=${c.ac}`);
+}
+const acs = Object.fromEntries(results.filter(r => /=/.test(r)).map(r => r.split("=")).map(([k, v]) => [k, +v]));
+check("all 12 classes build at level 1", Object.keys(acs).length === 12, results.filter(r => !/=/.test(r)).join(" | "));
+check("level-1 AC: Fighter 16, Cleric 14, Barbarian 14, Monk 15, Wizard 11, Paladin 18",
+  acs.Fighter === 16 && acs.Cleric === 14 && acs.Barbarian === 14 && acs.Monk === 15 && acs.Wizard === 11 && acs.Paladin === 18, JSON.stringify(acs));
 }
 
 console.log(fails ? `\n${fails} FAILURES` : "\nALL TESTS PASSED");

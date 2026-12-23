@@ -1,6 +1,6 @@
 # Plan: character creation dialog (#37)
 
-Status: phase 1 done · Roadmap: #37 · Rules: PHB 2024 chapter 2 (pp. 34–43), class "Core
+Status: phases 1–2 done · Roadmap: #37 · Rules: PHB 2024 chapter 2 (pp. 34–43), class "Core
 Traits" boxes in chapter 3, species and backgrounds in chapter 4.
 
 ## Why
@@ -97,8 +97,19 @@ page image.
    an Invocation) are text options for now. Added Faerie Fire and Hellish Rebuke (lineage
    spells); the spell picker's class filter now comes from the library, so Bard/Warlock appear.
    No "Unaligned": the PHB lists nine alignments for characters.
-2. **Pure builder** — `applyX` refactor, `buildCharacter`, `validateDraft`, unit tests, the
+2. **Pure builder** ✅ — `applyX` refactor, `buildCharacter`, `validateDraft`, unit tests, the
    Finarfin rebuild.
+   *As built:* the draft also carries `levels` (ASI/feat per ASI level, so a level-5 character
+   can be built now — phase 4 only adds the UI) and `hp` (average or rolls). `CLASS_CORE` gained
+   `asi`, `expertise` and `extraLanguages` level maps (Fighter 6/14, Rogue 10 ASIs; Bard/Ranger/
+   Rogue/Wizard Expertise; Ranger's Deft Explorer languages). Fixes found on the way: Alert now adds
+   PB to Initiative (it was a text card), Assassin's Tools now adds the two kits as proficient,
+   a background taken as 50 GP keeps its tool proficiency without the tool (qty 0).
+   The Finarfin rebuild (`tests/rebuild-compare.js`, run locally) matches abilities, Speed, AC,
+   saves and skills exactly; the differences left are hand edits or play: HP 29 rolled vs 33
+   average, Initiative +4 typed vs Alert's +3, a missing language (Thieves' Cant gives one more),
+   Thieves' Tools without PROF, coins and gear changed in play. Spell counts are checked at
+   level 1 only (higher levels: phase 4).
 3. **Dialog for level 1** — steps 0–5, 7, 8; "New character" opens it.
 4. **Higher starting levels** — step 6 on top of `levelUpPreview()`; ASI/feat choice.
 5. **Polish** — roll animation for 4d6, prepared-spell count (roadmap #6) on the review.

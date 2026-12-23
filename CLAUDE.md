@@ -152,6 +152,18 @@ Decisions already made with the user (don't relitigate):
   numbers), `STANDARD_ARRAY(_BY_CLASS)`, `POINT_COSTS`/`POINT_BUDGET`, `ALIGNMENTS`, and
   `SPECIES_CHOICES` (size, lineage/ancestry tables, spellcasting ability, Keen Senses / Skillful,
   Versatile). Equipment names match `WEAPON_LIBRARY`/`ARMOR_LIBRARY` exactly (a test checks it).
+- Character builder (phase 2): a *draft* (`emptyDraft()`, all creation choices) →
+  `validateDraft(d)` (pure; `{ok, steps:{start,class,background,species,languages,abilities,levels,
+  spells,details}, problems}`) → `buildCharacter(d)` (pure apart from ids; a complete v7 character
+  plus `ch.origin` = species/lineage/size/background/alignment/method/base/bonus/choices, optional,
+  only on built characters). It reuses the pure `applySpecies(ch, name)`, `applyBackground(ch,
+  name, {gold})`, `applyClassFeatures(ch, cls, sub, level, onlyLevel)`, `applyFeat(ch, name, source)`;
+  `addSpecies`/`addBackground`/`addClassFeatures` are only their UI wrappers (save + render + alert).
+  Level-1 HP = max die + CON, later levels the fixed value unless `d.hp` holds rolls. Features may
+  carry `grantsTools` (Assassin's Tools). The Alert feat is a sheet-only option with an
+  `init +PB` modifier. `node tests/rebuild-compare.js <export.json> <draft.json>` rebuilds a
+  character from its choices and prints the differences to its export (manual; drafts of real
+  characters are named `*_.json` so git ignores them).
 - 2024 rules gotchas already encoded: Assassinate is **not** auto-crit (advantage +
   initiative advantage + rogue-level bonus damage); Paladins get slots at level 1;
   Cure Wounds/Healing Word are 2d8/2d4 and upcast by the same amount; Inflict Wounds

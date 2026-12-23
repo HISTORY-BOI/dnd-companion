@@ -53,6 +53,10 @@
   },
   "Bard": {
     "page": 59,
+    "expertise": {
+      "2": 2,
+      "9": 2
+    },
     "skills": {
       "choose": 3,
       "from": "any"
@@ -265,6 +269,14 @@
   },
   "Fighter": {
     "page": 91,
+    "asi": [
+      4,
+      6,
+      8,
+      12,
+      14,
+      16
+    ],
     "skills": {
       "choose": 2,
       "from": [
@@ -493,6 +505,13 @@
   },
   "Ranger": {
     "page": 119,
+    "expertise": {
+      "2": 1,
+      "9": 2
+    },
+    "extraLanguages": {
+      "2": 2
+    },
     "skills": {
       "choose": 3,
       "from": [
@@ -568,6 +587,20 @@
   },
   "Rogue": {
     "page": 129,
+    "asi": [
+      4,
+      8,
+      10,
+      12,
+      16
+    ],
+    "expertise": {
+      "1": 2,
+      "6": 2
+    },
+    "extraLanguages": {
+      "1": 1
+    },
     "skills": {
       "choose": 4,
       "from": [
@@ -643,11 +676,9 @@
     ],
     "level1": {
       "weaponMastery": 2,
-      "expertise": 2,
       "languages": [
         "Thieves' Cant"
-      ],
-      "extraLanguages": 1
+      ]
     }
   },
   "Sorcerer": {
@@ -774,6 +805,9 @@
   },
   "Wizard": {
     "page": 165,
+    "expertise": {
+      "2": 1
+    },
     "skills": {
       "choose": 2,
       "from": [

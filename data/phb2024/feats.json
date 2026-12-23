@@ -3,10 +3,25 @@
     "name": "Alert (feat)",
     "page": 200,
     "cat": "Origin",
-    "as": "feature",
-    "time": "none",
+    "as": "option",
     "description": "Add your Proficiency Bonus to Initiative, and you can swap Initiative with a willing ally.",
-    "procedure": "Initiative Proficiency: add PB to your Initiative roll. Initiative Swap: right after rolling, trade your Initiative with one willing ally (neither of you may be Incapacitated)."
+    "applies": {
+      "mode": "none",
+      "tags": [],
+      "actionIds": []
+    },
+    "requires": "any",
+    "defaultOn": true,
+    "modifiers": [
+      {
+        "target": "init",
+        "op": "add",
+        "value": "PB"
+      }
+    ],
+    "effects": {
+      "note": "Initiative Proficiency: +{PB} to Initiative (already in the sheet's number). Initiative Swap: right after rolling, trade your Initiative with one willing ally (neither of you may be Incapacitated)."
+    }
   },
   {
     "name": "Crafter (feat)",
