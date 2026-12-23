@@ -592,6 +592,8 @@ details.editgroup > summary .count { font-weight: 500; opacity: .7; }
 .acline { font-size: 13px; margin: -4px 0 8px; }
 .worntag.attune.on { background: #7a4dd8; }
 .partcount { font-size: 11px; }
+.eqnote { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-wrap;
+  font-size: 12px; color: var(--ink-soft); font-weight: 400; margin-top: 1px; }
 .charges { font-size: 13px; color: #b07800; white-space: nowrap; }
 .pill.mastery { background: rgba(122,77,216,.13); color: #6b3fd0; }
 .seg.modes button { white-space: nowrap; }
@@ -3066,6 +3068,8 @@ function renderItemPanel() {
       <label>Quantity <input type="number" min="0" style="width:70px" value="${e.qty}" onchange="itemSet('qty', Math.max(0, parseInt(this.value) || 0))"></label>
     </div>
     <div class="formrow"><label>It is a… <select onchange="itemSet('base', this.value)">${bases}</select></label></div>
+    <label class="formrow" style="flex-direction:column;align-items:stretch">Notes
+      <textarea rows="3" placeholder="What's inside, what it looks like, where it's hidden…" onchange="itemSet('notes', this.value)">${esc(e.notes || "")}</textarea></label>
     <div class="formrow" style="gap:16px">
       <label style="flex-direction:row;align-items:center;gap:6px">${armor ? "Worn" : "Equipped"} <input type="checkbox" ${e.equipped ? "checked" : ""} onchange="itemSet('equipped', this.checked)"></label>
       <label style="flex-direction:row;align-items:center;gap:6px">Requires attunement <input type="checkbox" ${e.attunement ? "checked" : ""} onchange="itemSet('attunement', this.checked)"></label>
@@ -3104,6 +3108,7 @@ function itemSet(field, value) {
     }
   }
   if (field === "base") { if (value && value !== e.name) e.base = value; else delete e.base; }
+  else if (field === "notes") { if (String(value).trim()) e.notes = String(value); else delete e.notes; }
   else e[field] = value;
   if (field === "equipped" && value && armorEntry(itemKind(e))) ch.equipment.forEach(x => { if (x !== e && armorEntry(itemKind(x))) x.equipped = false; });
   if (field === "attunement" && !value) delete e.attuned;
@@ -5298,7 +5303,7 @@ function renderSheet() {
       ${ch.equipment.map((e, i) => `<div class="equiprow">
         <span class="eqname">${esc(e.name)}${e.prof ? ` <span class="proftag" title="Proficient: add your Proficiency Bonus (${fmtMod(ctx.pb)}) when you use it">PROF</span>` : ""}${itemCanEquip(ch, e)
           ? ` <button class="worntag ${e.equipped ? "on" : ""}" onclick="toggleWorn(${i})" title="${isArmorItem(e) ? (e.equipped ? "Worn — tap to take it off" : "Tap to wear it (AC is computed from what you wear)") : (e.equipped ? "Equipped — its attacks and bonuses count; tap to unequip" : "Not equipped — its attacks are greyed out; tap to equip")}">${isArmorItem(e) ? (e.equipped ? "WORN" : "wear") : (e.equipped ? "EQUIPPED" : "equip")}</button>` : ""}${e.attunement
-          ? ` <button class="worntag attune ${e.attuned ? "on" : ""}" onclick="toggleAttuned(${i})" title="Requires attunement (max ${MAX_ATTUNED})">${e.attuned ? "ATTUNED" : "attune"}</button>` : ""}${(n => n ? ` <span class="muted partcount" title="Linked actions and options">${n} part${n === 1 ? "" : "s"}</span>` : "")(itemParts(ch, e).actions.length + itemParts(ch, e).options.length)}</span>
+          ? ` <button class="worntag attune ${e.attuned ? "on" : ""}" onclick="toggleAttuned(${i})" title="Requires attunement (max ${MAX_ATTUNED})">${e.attuned ? "ATTUNED" : "attune"}</button>` : ""}${(n => n ? ` <span class="muted partcount" title="Linked actions and options">${n} part${n === 1 ? "" : "s"}</span>` : "")(itemParts(ch, e).actions.length + itemParts(ch, e).options.length)}${e.notes ? `<span class="eqnote" title="${esc(e.notes)}">${esc(e.notes)}</span>` : ""}</span>
         ${e.charges ? `<span class="charges" title="Charges (${esc(e.charges.reset === "dawn" ? "regain " + (e.charges.regain || "all") + " at dawn" : e.charges.reset === "short" ? "back on a Short or Long Rest" : "back on a Long Rest")})">⚡ ${chargesLeft(ch, e)}/${e.charges.max}
           <span class="stepper"><button onclick="adjustCharges(${i},-1)" title="spend">−</button><button onclick="adjustCharges(${i},1)" title="regain">+</button></span></span>` : ""}
         <button class="eqgear" onclick="openItem('${e.id}')" title="Item: base, attunement, charges, its attacks and bonuses">⚙</button>

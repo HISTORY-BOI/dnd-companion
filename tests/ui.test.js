@@ -579,6 +579,9 @@ setTimeout(() => {
     w.addItemPart("attack"); w.addItemPart("damage"); w.addItemPart("action");
     w.itemSet("attunement", true); w.itemSet("attuned", true);
     check("Fire Spear: attack, extra damage, power; attuned", /Fire Spear/.test(ip().textContent) && ip().querySelectorAll(".itempart").length === 3 && G(`attunedCount(currentChar())`) === 1);
+    w.itemSet("notes", "Hidden in a walking cane.\nGlows faintly near fire.");
+    check("item notes: kept, shown under the row", G(`currentChar().equipment.find(e => e.name === "Fire Spear").notes`).startsWith("Hidden")
+      && /Hidden in a walking cane/.test([...d.querySelectorAll("#view-sheet .equiprow")].find(r => /Fire Spear/.test(r.textContent)).querySelector(".eqnote").textContent));
     w.closeModal();
     const fsId = G(`currentChar().actions.find(a => a.name === "Fire Spear").id`);
     w.openAction(fsId);
