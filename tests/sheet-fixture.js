@@ -72,6 +72,7 @@ function buildFixtureCharacters(w) {
     if (typeof migrateCharacterV7 === "function") migrateCharacterV7(c);
     if (typeof migrateCharacterV8 === "function") migrateCharacterV8(c);
     if (typeof migrateCharacterV9 === "function") migrateCharacterV9(c);
+    if (typeof migrateCharacterV10 === "function") migrateCharacterV10(c);
   })`);
   return G(`DB.characters.filter(c => c.name.startsWith("Fixture"))`);
 }

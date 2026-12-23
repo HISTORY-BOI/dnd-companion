@@ -72,7 +72,13 @@ Decisions already made with the user (don't relitigate):
   (0 without Shield training); untrained armor adds DIS on STR/DEX tests (`armorModifiers`,
   `armorTraining` — Cleric/Druid with no recorded order get the benefit of the doubt),
   `abilities`, `skills{name:0|1|2}` (1 = proficient, 2 = expertise; list in `SKILLS`),
-  `equipment[{id,name,qty,prof?,equipped?}]`, `coins{pp,gp,ep,sp,cp}`, `languages[]` (strings; quick-pick from
+  `equipment[{id,name,qty,prof?,equipped?,base?,attunement?,attuned?}]` — an inventory row is a
+  *hub* (v10, docs/plan-items.md): actions/options with `source:{type:"item",itemId}` belong to it and
+  count only while it's active (`itemState`: equipped, and attuned if it needs it; max 3 attuned);
+  an inactive item's attacks stay in Actions greyed out (`partActive`). Weapons are created as
+  row + linked attack (`addWeaponItem`); `applies.mode:"item"` = every attack of that item; the
+  item panel (`openItem`, ⚙ on a row / "＋ Magic item") builds parts. `base` = the library
+  weapon/armor a renamed item is (`itemKind`). Actions may carry `dcFixed` (a save DC like 15), `coins{pp,gp,ep,sp,cp}`, `languages[]` (strings; quick-pick from
   `LANGUAGES`, any custom name allowed), `notes` (free text, saved on input without re-render),
   `resources[{id,name,max,reset,style}]`, `actions[]`, `options[]`,
   `portrait` (data-URI or null), `saveProfs` (optional ability list; unset = first class's
@@ -149,7 +155,8 @@ Decisions already made with the user (don't relitigate):
   v3 = skills/equipment/coins, v4 = armor, v5 = multiclass via
   `migrateCharacterV5()`, v6 = languages/notes via `migrateCharacterV6()`, v7 = generic modifiers via
   `migrateCharacterV7()`, v8 = the Initiative bonus field becomes an option via `migrateCharacterV8()`,
-  v9 = armor into the inventory via `migrateCharacterV9()` (a typed AC that differs → "AC adjustment" option);
+  v9 = armor into the inventory via `migrateCharacterV9()` (a typed AC that differs → "AC adjustment" option),
+  v10 = weapon actions linked to inventory rows via `migrateCharacterV10()`;
   JSON import runs all of them). There is no `initExtra` any more: bonuses are options with modifiers.
 - Every library entry carries `page` (printed PHB page; class/subclass features too).
 - Library coverage: all 38 weapons (incl. Musket and Pistol), all 12 armors (Shield is a

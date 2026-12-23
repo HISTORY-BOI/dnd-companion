@@ -223,6 +223,45 @@ check("sheet-only option never on an action", !optionApplies(cloak, ibow));
   check("adds still stack on top", computeStat(ma, "ac").total === 15);
 }
 
+// --- items as hubs (v10, docs/plan-items.md) ---
+{
+  const syl = seedRogue(); migrateCharacterV9(syl); migrateCharacterV10(syl);
+  const bow = syl.actions.find(a => a.name === "Shortbow"), row = itemOf(syl, bow);
+  check("v10: weapon actions linked to equipped rows", row && row.name === "Shortbow" && row.equipped && syl.actions.filter(a => a.kind === "weapon").every(a => itemOf(syl, a)));
+  const n = syl.equipment.length; migrateCharacterV10(syl);
+  check("v10: idempotent", syl.equipment.length === n);
+  check("library weapon from a renamed attack", weaponBaseOf(syl, { name: "Shortbow (very nice)" }).name === "Shortbow" && weaponBaseOf(syl, { name: "+1 Hand Crossbow" }).name === "Hand Crossbow");
+  const sel = () => ({ opts: new Set(), slotLevel: null, optSlots: {}, useFree: false });
+  check("equipped bow: no warning", !resolveSelection(syl, bow, sel()).warnings.some(w => /not equipped/.test(w)));
+  row.equipped = false;
+  check("unequipped bow: greyed (partActive false) and a warning on use", !partActive(syl, bow) && resolveSelection(syl, bow, sel()).warnings.some(w => /Shortbow is not equipped/.test(w)));
+  row.equipped = true;
+  // a magic ring: sheet bonus counts only while equipped and attuned
+  const ring = { id: uid(), name: "Ring of Protection", qty: 1, equipped: true, attunement: true };
+  syl.equipment.push(ring);
+  syl.options.push(makeOption({ name: "Ring of Protection", applies: { mode: "none", tags: [], actionIds: [] }, modifiers: [{ target: "ac", op: "add", value: 1 }], source: { type: "item", name: ring.name, itemId: ring.id } }));
+  const ac0 = computeAC(syl);
+  check("attunement item not attuned: no AC", computeStat(syl, "ac").total === ac0 && !alwaysOnOptions(syl).some(o => o.name === "Ring of Protection"));
+  ring.attuned = true;
+  check("attuned: +1 AC", computeStat(syl, "ac").total === ac0 + 1);
+  ring.equipped = false;
+  check("attuned but taken off: no AC", computeStat(syl, "ac").total === ac0);
+  // a Fire Spear: one item, two parts reach every attack of the item
+  const sp = addWeaponItem(syl, "Spear", { name: "Fire Spear" });
+  const spRow = itemOf(syl, sp);
+  const flames = makeOption({ name: "Fire Spear: extra damage", applies: { mode: "item", tags: [], actionIds: [], itemId: spRow.id }, requires: "attack", defaultOn: true,
+    effects: { dice: [{ expr: "1d6", type: "fire" }] }, source: { type: "item", name: "Fire Spear", itemId: spRow.id } });
+  syl.options.push(flames);
+  check("Fire Spear row: base Spear, attack linked", spRow.base === "Spear" && sp.name === "Fire Spear" && sp.weapon === "Spear");
+  check("'item' options apply to that item's attacks only", optionApplies(flames, sp) && !optionApplies(flames, bow));
+  const burst = featureAction({ name: "Fire Spear: power", kind: "weapon", attack: "save", saveAbility: "dex", saveHalf: true, dcFixed: 15, damage: [{ expr: "3d6", type: "fire" }],
+    source: { type: "item", name: "Fire Spear", itemId: spRow.id } });
+  syl.actions.push(burst);
+  const rb = resolveSelection(syl, burst, sel());
+  check("fixed DC 15 on the item power; extra damage (needs an attack roll) doesn't apply", rb.save.dc === 15 && !optionApplies(flames, burst));
+  check("item parts listed", itemParts(syl, spRow).actions.length === 2 && itemParts(syl, spRow).options.length === 1);
+}
+
 // --- temporary effects (roadmap #41) ---
 {
   const w = seedWizard(); migrateCharacterV9(w);
@@ -553,6 +592,8 @@ const act = n => ch.actions.find(a => a.name === n);
 check("built: lineage spells — Druidcraft, Longstrider + Pass without Trace free 1/LR",
   act("Druidcraft") && act("Longstrider").freeCast.uses === 1 && act("Pass without Trace").freeCast.reset === "long" && act("Longstrider").source.type === "species" && act("Longstrider").source.sub === "Wood Elf");
 check("built: Rogue weapons, all proficient", ["Shortsword", "Dagger", "Shortbow"].every(n => act(n) && act(n).proficient) && ch.actions.filter(a => a.name === "Dagger").length === 1);
+check("built: weapons linked to their rows (Dagger ×4 = one row, one attack)", ["Shortsword", "Dagger", "Shortbow"].every(n => itemOf(ch, act(n)) && itemOf(ch, act(n)).name === n && itemOf(ch, act(n)).equipped)
+  && itemOf(ch, act("Dagger")).qty === 4);
 check("built: Thieves' Tools proficient (class + background, qty 2)", (t => t && t.prof && t.qty === 2)(ch.equipment.find(e => e.name === "Thieves' Tools")));
 check("built: Dagger ×4 in the pack (class 2 + background 2)", ch.equipment.find(e => e.name === "Dagger").qty === 4);
 check("built: Assassin's Tools adds proficient Disguise + Poisoner's Kit", ["Disguise Kit", "Poisoner's Kit"].every(n => (e => e && e.prof && e.qty === 1)(ch.equipment.find(e => e.name === n))));

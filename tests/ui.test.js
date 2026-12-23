@@ -562,6 +562,29 @@ setTimeout(() => {
     check("custom effect: +2 AC until ended", G(`activeEffects(currentChar()).some(e => e.name === "Potion of Speed")`) && /Potion of Speed/.test(d.querySelector(".combatbar").textContent));
     w.endEffect(G(`activeEffects(currentChar())[0].id`));
 
+    // items as hubs: unequip greys the attack, the item panel builds a Fire Spear
+    G(`DB.currentId = DB.characters.find(c => c.name.startsWith("Sylas")).id; UI.tab = "sheet"; render()`);
+    const bowRow = () => G(`currentChar().equipment.findIndex(e => e.name === "Shortbow")`);
+    check("Shortbow row: EQUIPPED tag and ⚙", /EQUIPPED/.test(d.querySelectorAll("#view-sheet .equiprow")[bowRow()].textContent) && d.querySelectorAll("#view-sheet .equiprow")[bowRow()].querySelector(".eqgear"));
+    w.toggleWorn(bowRow());
+    G(`UI.tab = "actions"; render()`);
+    check("unequipped: the bow is greyed out in Actions", [...d.querySelectorAll("#view-actions .actionitem.inactive")].some(x => /Shortbow/.test(x.textContent) && /not equipped/.test(x.textContent)));
+    G(`UI.tab = "sheet"; render()`); w.toggleWorn(bowRow());
+    w.openItem(null);
+    const ip = () => d.querySelector("#modalRoot .modal-body");
+    check("＋ Magic item opens the item panel", G("UI.modal.kind") === "item" && /What it does/.test(ip().textContent));
+    w.itemSet("name", "Fire Spear"); w.itemSet("base", "Spear");
+    w.addItemPart("attack"); w.addItemPart("damage"); w.addItemPart("action");
+    w.itemSet("attunement", true); w.itemSet("attuned", true);
+    check("Fire Spear: attack, extra damage, power; attuned", /Fire Spear/.test(ip().textContent) && ip().querySelectorAll(".itempart").length === 3 && G(`attunedCount(currentChar())`) === 1);
+    w.closeModal();
+    const fsId = G(`currentChar().actions.find(a => a.name === "Fire Spear").id`);
+    w.openAction(fsId);
+    check("Use dialog: the extra damage is pre-ticked", /Fire Spear: extra damage/.test(d.querySelector("#modalRoot").textContent) && G(`UI.modal.sel.opts.size`) >= 1);
+    w.closeModal();
+    w.removeEquip(G(`currentChar().equipment.findIndex(e => e.name === "Fire Spear")`));
+    check("deleting the item removes its parts (confirmed)", !G(`currentChar().actions.some(a => /^Fire Spear/.test(a.name)) || currentChar().options.some(o => /^Fire Spear/.test(o.name))`));
+
     // phase 5: dice, prepared line, audit
     w.menuAction("new"); go("abilities"); w.crPickMethod("roll"); w.crRoll();
     check("4d6: six rolls of four dice, the lowest struck", modal().querySelectorAll(".crroll").length === 6 && modal().querySelectorAll(".die.dropped").length === 6 && modal().querySelector(".crdice.fresh"));

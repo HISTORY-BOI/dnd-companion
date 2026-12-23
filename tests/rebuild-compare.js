@@ -18,7 +18,7 @@ ctx.__draft = JSON.parse(fs.readFileSync(draftPath, "utf8"));
 const out = vm.runInContext(`(() => {
   const list = Array.isArray(__export) ? __export : (__export.characters || [__export]);
   const live = JSON.parse(JSON.stringify(list[0]));     // same migrations as the app's JSON import
-  migrateCharacterV5(live); migrateCharacterV6(live); migrateCharacterV7(live); migrateCharacterV8(live); migrateCharacterV9(live);
+  migrateCharacterV5(live); migrateCharacterV6(live); migrateCharacterV7(live); migrateCharacterV8(live); migrateCharacterV9(live); migrateCharacterV10(live);
   const draft = Object.assign(emptyDraft(), __draft);
   const built = buildCharacter(draft);
   const plain = n => String(n).replace(/\\s*\\((\\d+|feat|first round)\\)\\s*$/i, "").trim();

@@ -20,7 +20,7 @@ refer back to them; add new ideas at the end of their section with the next free
   0 HP → Unconscious (healing leaves you Prone). Attacker-side effects are notes.
 - [x] **4. Concentration helper** — taking damage while concentrating prompts a CON save vs.
   DC max(10, half the damage, capped at 30); casting a second Concentration spell replaces the first. *(2026-12-22)*
-- [ ] **5. Attunement** — mark items attuned, max 3 ("2/3").
+- [x] **5. Attunement** — mark items attuned, max 3 ("2/3"). *(v10: items that need it count only while attuned)*
 - [x] **6. Prepared-spell count** — "prepared 6 / 6" from the class tables; always-prepared don't count.
   *Done:* `SPELL_COUNTS` (8 casting classes, from the Features tables) → a "Prepared n / m · Cantrips n / m" line in the Spell Slots card; spells from class features, species or feats don't count.
 
@@ -48,7 +48,7 @@ refer back to them; add new ideas at the end of their section with the next free
 
 - [ ] **14. Weight & carrying capacity** — STR × 15 lb; optional weight per item.
 - [ ] **15. Containers & give-to-character** — backpack, Bag of Holding; move loot between characters.
-- [ ] **16. Equipped flag** — equipping armor/weapons updates AC / actions.
+- [x] **16. Equipped flag** — equipping armor/weapons updates AC / actions. *(v9 armor, v10 weapons and items)*
 - [ ] **23. Item rarity** — common…legendary colour tag on magic items (Tidy 5e).
 
 ## D. Sharing & safety
@@ -83,7 +83,7 @@ Structural differences to the other tools rather than single features. Agreed or
   "where does this number come from" build on it. Needs a v7 migration.
 - [x] **33. Explicit `source` on every action / option** *(2026-12-22, schema v7)* — `{type: class|species|background|feat|item,
   name}` instead of inferring from tags and name suffixes (DiceCloud's tree).
-- [ ] **34. Weapons as inventory items** — an inventory weapon carries its attack action; "equipped"
+- [x] **34. Weapons as inventory items** *(v10, docs/plan-items.md: the row is a hub for its attacks and options)* — an inventory weapon carries its attack action; "equipped"
   turns it on (Foundry, D&D Beyond). Pairs with #16.
 - [ ] **35. Rest dialog** — Short Rest: choose Hit Dice to spend and see what resets; Long Rest:
   summary. Merges #10 and #13.

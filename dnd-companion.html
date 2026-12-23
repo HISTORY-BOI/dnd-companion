@@ -590,6 +590,12 @@ details.editgroup > summary .count { font-weight: 500; opacity: .7; }
 .worntag { font: inherit; font-size: 10px; font-weight: 700; letter-spacing: .04em; padding: 1px 7px; border-radius: 6px; background: var(--bg2); color: var(--ink-soft); vertical-align: 2px; }
 .worntag.on { background: var(--accent); color: #fff; }
 .acline { font-size: 13px; margin: -4px 0 8px; }
+.worntag.attune.on { background: #7a4dd8; }
+.partcount { font-size: 11px; }
+.eqgear { font: inherit; background: none; border: none; color: var(--ink-soft); font-size: 15px; padding: 2px 6px; cursor: pointer; }
+.actionitem.inactive { opacity: .5; }
+.itempart { display: flex; align-items: center; gap: 8px; padding: 7px 0; box-shadow: 0 .5px 0 var(--line); font-size: 14px; }
+.itempart .grow { flex: 1; }
 .cb-tag.fx { background: rgba(10,132,255,.12); color: #0a6bd6; }
 .cb-tag.fx button { font: inherit; font-size: 11px; margin-left: 4px; padding: 0 2px; color: inherit; opacity: .7; }
 @media (prefers-color-scheme: dark) { .cb-tag.fx { color: #64b5ff; } }
@@ -2904,12 +2910,13 @@ function totalLevel(ch) { return ch.classes.reduce((s, c) => s + (c.level || 0),
 // (worn armor, Unarmored Defense, or 10 + DEX) + the Shield — everything else (magic +1, Ring of
 // Protection, a DM's house rule) is an Option or an effect.
 function armorEntry(name) { return ARMOR_LIBRARY.find(a => a.name === name) || null; }
-function isArmorItem(e) { return !!armorEntry(e.name) || e.name === "Shield"; }
+const itemKind = e => e.base || e.name;     // a renamed "+1 Chain Mail" keeps base "Chain Mail"
+function isArmorItem(e) { return !!armorEntry(itemKind(e)) || itemKind(e) === "Shield"; }
 function wornArmor(ch) {
-  const e = (ch.equipment || []).find(x => x.equipped && armorEntry(x.name));
-  return e ? armorEntry(e.name) : null;
+  const e = (ch.equipment || []).find(x => x.equipped && armorEntry(itemKind(x)));
+  return e ? armorEntry(itemKind(e)) : null;
 }
-function shieldWorn(ch) { return (ch.equipment || []).some(x => x.equipped && x.name === "Shield"); }
+function shieldWorn(ch) { return (ch.equipment || []).some(x => x.equipped && itemKind(x) === "Shield"); }
 // Armor training from the classes, a Divine/Primal Order and armor feats (PHB p. 219). An old sheet
 // that doesn't record its Cleric/Druid order gets the benefit of the doubt (Protector / Warden).
 function armorTraining(ch) {
@@ -2958,12 +2965,173 @@ function armorNotes(ch) {
 // Wear / take off an armor row (one armor at a time; the Shield is separate).
 function toggleWorn(i) {
   const ch = currentChar(), e = ch.equipment[i];
-  if (!e || !isArmorItem(e)) return;
-  snapshot(e.equipped ? `take off ${e.name}` : `wear ${e.name}`);
+  if (!e || !itemCanEquip(ch, e)) return;
+  snapshot(e.equipped ? `${isArmorItem(e) ? "take off" : "unequip"} ${e.name}` : `${isArmorItem(e) ? "wear" : "equip"} ${e.name}`);
   const on = !e.equipped;
-  if (on && armorEntry(e.name)) ch.equipment.forEach(x => { if (x !== e && armorEntry(x.name)) x.equipped = false; });
+  if (on && armorEntry(itemKind(e))) ch.equipment.forEach(x => { if (x !== e && armorEntry(itemKind(x))) x.equipped = false; });
   e.equipped = on;
   saveDB(); render();
+}
+// --- Items as hubs (v10, docs/plan-items.md) ---------------------------------------------------
+// An inventory row owns the actions and options whose source is { type: "item", itemId }. It is
+// active when equipped (and attuned, if it requires attunement); an inactive item's attacks stay
+// listed but greyed out, its options and sheet modifiers don't count.
+const MAX_ATTUNED = 3;   // PHB 2024: at most three magic items at a time
+function itemById(ch, id) { return (ch.equipment || []).find(e => e.id === id) || null; }
+function itemOf(ch, x) { const s = x && x.source; return s && s.type === "item" && s.itemId ? itemById(ch, s.itemId) : null; }
+function itemParts(ch, item) {
+  const mine = x => x.source && x.source.itemId === item.id;
+  return { actions: ch.actions.filter(mine), options: ch.options.filter(mine) };
+}
+function itemState(ch, item) {
+  if (!item) return { active: true, why: "" };
+  if (!item.equipped) return { active: false, why: isArmorItem(item) ? "not worn" : "not equipped" };
+  if (item.attunement && !item.attuned) return { active: false, why: "not attuned" };
+  return { active: true, why: "" };
+}
+// A part (action / option) of an item counts only while its item is active; unlinked ones always do.
+function partActive(ch, x) { return itemState(ch, itemOf(ch, x)).active; }
+function libraryWeapon(name) { return WEAPON_LIBRARY.find(w => w.name === name) || null; }
+// The library weapon an action is: its `weapon`, its item's base, or the name it starts with
+// ("Shortbow (very nice)" → Shortbow; the longest match wins, "Light Crossbow" over "Crossbow").
+function weaponBaseOf(ch, a) {
+  const it = itemOf(ch, a);
+  for (const n of [a.weapon, it && it.base, it && it.name, a.name]) if (n && libraryWeapon(n)) return libraryWeapon(n);
+  const words = " " + String(a.name).toLowerCase().replace(/[^a-z ]+/g, " ") + " ";   // weapon names are plain words
+  const hits = WEAPON_LIBRARY.filter(w => words.includes(" " + w.name.toLowerCase() + " "));
+  return hits.sort((x, y) => y.name.length - x.name.length)[0] || null;
+}
+// Rows that get an EQUIPPED toggle: armor, library weapons, and anything with parts or attunement.
+function itemCanEquip(ch, e) {
+  return isArmorItem(e) || !!libraryWeapon(itemKind(e)) || !!e.attunement || itemParts(ch, e).actions.length + itemParts(ch, e).options.length > 0;
+}
+function attunedCount(ch) { return (ch.equipment || []).filter(e => e.attuned).length; }
+function toggleAttuned(i) {
+  const ch = currentChar(), e = ch.equipment[i];
+  if (!e) return;
+  if (!e.attuned && attunedCount(ch) >= MAX_ATTUNED) { alert(`You can be attuned to at most ${MAX_ATTUNED} magic items — end another attunement first.`); return; }
+  snapshot(e.attuned ? `end attunement: ${e.name}` : `attune ${e.name}`);
+  e.attuned = !e.attuned;
+  logEvent(ch, `${e.attuned ? "Attuned to" : "Ended attunement to"} ${e.name}`);
+  saveDB(); render();
+}
+// A library weapon into the inventory with its attack, linked and equipped (or the attack onto an
+// existing row). Mutates; returns the action.
+function addWeaponItem(ch, libName, opts) {
+  const w = libraryWeapon(libName), o = opts || {};
+  let row = o.row || null;
+  if (!row) { row = { id: uid(), name: o.name || w.name, qty: o.qty || 1, equipped: true }; if (row.name !== w.name) row.base = w.name; ch.equipment.push(row); }
+  if (row.equipped === undefined) row.equipped = true;
+  const a = weaponAction(w.name, Object.assign({ name: row.name, weapon: w.name, source: { type: "item", name: row.name, itemId: row.id } }, o.action || {}));
+  ch.actions.push(a);
+  return a;
+}
+// --- The item panel (⚙ on an Equipment row, or "＋ Magic item") ---
+function openItem(id) {
+  const ch = currentChar();
+  if (!id) {
+    snapshot("new magic item");
+    const e = { id: uid(), name: "New magic item", qty: 1, equipped: true };
+    ch.equipment.push(e); saveDB(); id = e.id;
+  }
+  UI.modal = { kind: "item", id };
+  renderItemPanel();
+}
+function renderItemPanel() {
+  const ch = currentChar(), e = itemById(ch, UI.modal.id);
+  if (!e) { closeModal(); return; }
+  const parts = itemParts(ch, e), st = itemState(ch, e), w = libraryWeapon(itemKind(e)), armor = isArmorItem(e);
+  const part = (x, type) => {
+    const summary = type === "action" ? (actionDamageSummary(ch, x).main.replace(/<[^>]+>/g, "") + " " + (x.attack === "save" ? `${(x.saveAbility || "").toUpperCase()} save${x.dcFixed ? " DC " + x.dcFixed : ""}` : ""))
+      : [x.effects && x.effects.attackBonus ? `+${x.effects.attackBonus} to hit` : "", ...((x.effects && x.effects.dice) || []).map(d => `+${d.expr} ${d.type}`), ...(x.modifiers || []).map(m => effectSummary({ modifiers: [m] }))].filter(Boolean).join(", ");
+    return `<div class="itempart"><span>${type === "action" ? "⚔" : "✦"}</span><span class="grow"><b>${esc(x.name)}</b> <span class="muted">${esc(summary)}</span></span>
+      <button class="btn small" onclick="editItemPart('${type}','${x.id}')">edit</button>
+      <button class="btn small danger" onclick="removeItemPart('${type}','${x.id}')">✕</button></div>`;
+  };
+  const bases = `<option value="">— none (wondrous item) —</option>
+    <optgroup label="Weapons">${WEAPON_LIBRARY.map(x => `<option ${itemKind(e) === x.name ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</optgroup>
+    <optgroup label="Armor">${ARMOR_LIBRARY.map(x => `<option ${itemKind(e) === x.name ? "selected" : ""}>${esc(x.name)}</option>`).join("")}<option ${itemKind(e) === "Shield" ? "selected" : ""}>Shield</option></optgroup>`;
+  showModal(`
+    <div class="closebar"><div><h2>${esc(e.name)}</h2><span class="muted">${st.active ? "Active — its attacks and bonuses count." : `Inactive (${esc(st.why)}) — its attacks are greyed out, its bonuses off.`}</span></div>
+      <button onclick="closeModal()">✕</button></div>
+    <div class="formrow">
+      <label style="flex:1">Name <input type="text" value="${esc(e.name)}" onchange="itemSet('name', this.value)"></label>
+      <label>Quantity <input type="number" min="0" style="width:70px" value="${e.qty}" onchange="itemSet('qty', Math.max(0, parseInt(this.value) || 0))"></label>
+    </div>
+    <div class="formrow"><label>It is a… <select onchange="itemSet('base', this.value)">${bases}</select></label></div>
+    <div class="formrow" style="gap:16px">
+      <label style="flex-direction:row;align-items:center;gap:6px">${armor ? "Worn" : "Equipped"} <input type="checkbox" ${e.equipped ? "checked" : ""} onchange="itemSet('equipped', this.checked)"></label>
+      <label style="flex-direction:row;align-items:center;gap:6px">Requires attunement <input type="checkbox" ${e.attunement ? "checked" : ""} onchange="itemSet('attunement', this.checked)"></label>
+      ${e.attunement ? `<label style="flex-direction:row;align-items:center;gap:6px">Attuned (${attunedCount(ch)}/${MAX_ATTUNED}) <input type="checkbox" ${e.attuned ? "checked" : ""} onchange="itemSet('attuned', this.checked)"></label>` : ""}
+    </div>
+    <h3 style="margin-top:12px">What it does</h3>
+    ${[...parts.actions.map(a => part(a, "action")), ...parts.options.map(o => part(o, "option"))].join("") || `<div class="hint">Nothing yet — add its parts below.</div>`}
+    <div class="btnrow" style="margin-top:10px">
+      ${w ? `<button class="btn small" onclick="addItemPart('attack')">＋ Attack with it (${esc(w.name)})</button>` : ""}
+      ${w || parts.actions.length ? `<button class="btn small" onclick="addItemPart('bonus')">＋ +1/+2/+3 bonus</button><button class="btn small" onclick="addItemPart('damage')">＋ Extra damage on its attacks</button>` : ""}
+      ${armor ? `<button class="btn small" onclick="addItemPart('armorbonus')">＋ +1/+2/+3 armor</button>` : ""}
+      <button class="btn small" onclick="addItemPart('action')">＋ Another attack or power</button>
+      <button class="btn small" onclick="addItemPart('sheet')">＋ Bonus while equipped (ring, cloak…)</button>
+    </div>
+    <div class="hint">Parts are ordinary actions and options — "edit" opens them in the Edit tab. Extra damage and +N apply to every attack of this item.</div>
+    <div class="btnrow" style="margin-top:14px">
+      <button class="btn danger" onclick="deleteItem()">Delete item</button>
+      <button class="btn" onclick="closeModal()">Done</button>
+    </div>`);
+}
+function itemSet(field, value) {
+  const ch = currentChar(), e = itemById(ch, UI.modal.id);
+  if (field === "attuned" && value && !e.attuned && attunedCount(ch) >= MAX_ATTUNED) { alert(`You can be attuned to at most ${MAX_ATTUNED} magic items.`); renderItemPanel(); return; }
+  if (field === "name") {
+    const old = e.name; value = String(value).trim() || old;
+    for (const x of [...itemParts(ch, e).actions, ...itemParts(ch, e).options]) {
+      x.source.name = value;
+      if (x.name === old) x.name = value; else if (x.name.startsWith(old + ":")) x.name = value + x.name.slice(old.length);
+    }
+  }
+  if (field === "base") { if (value && value !== e.name) e.base = value; else delete e.base; }
+  else e[field] = value;
+  if (field === "equipped" && value && armorEntry(itemKind(e))) ch.equipment.forEach(x => { if (x !== e && armorEntry(itemKind(x))) x.equipped = false; });
+  if (field === "attunement" && !value) delete e.attuned;
+  saveDB(); renderItemPanel(); render();
+}
+function addItemPart(kind) {
+  const ch = currentChar(), e = itemById(ch, UI.modal.id), w = libraryWeapon(itemKind(e));
+  const source = { type: "item", name: e.name, itemId: e.id };
+  const onItem = { mode: "item", tags: [], actionIds: [], itemId: e.id };
+  const n = ["bonus", "armorbonus"].includes(kind) ? Math.max(1, Math.min(3, parseInt(prompt("Bonus (+1, +2 or +3)?", "1"), 10) || 1)) : 0;
+  snapshot(`${e.name}: add part`);
+  if (kind === "attack" && w) addWeaponItem(ch, w.name, { row: e });
+  if (kind === "bonus") ch.options.push(makeOption({ name: `${e.name} +${n}`, description: `+${n} to attack and damage rolls with ${e.name}.`,
+    applies: onItem, requires: "attack", defaultOn: true, effects: { attackBonus: n, dice: [{ expr: String(n), type: "" }] }, source }));
+  if (kind === "damage") ch.options.push(makeOption({ name: `${e.name}: extra damage`, description: `Extra damage on every hit with ${e.name} — set the dice and type.`,
+    applies: onItem, requires: "attack", defaultOn: true, effects: { dice: [{ expr: "1d6", type: "fire" }] }, source }));
+  if (kind === "armorbonus") ch.options.push(makeOption({ name: `${e.name} +${n}`, description: `+${n} AC while worn.`,
+    applies: { mode: "none", tags: [], actionIds: [] }, modifiers: [{ target: "ac", op: "add", value: n }], source }));
+  if (kind === "sheet") ch.options.push(makeOption({ name: e.name, description: `While ${e.name} is equipped${e.attunement ? " and attuned" : ""}. Set what it changes.`,
+    applies: { mode: "none", tags: [], actionIds: [] }, modifiers: [{ target: "ac", op: "add", value: 1 }], source }));
+  if (kind === "action") ch.actions.push(featureAction({ name: `${e.name}: power`, kind: "weapon", time: "action", attack: "save", saveAbility: "dex", saveHalf: true, dcFixed: 15,
+    damage: [{ expr: "3d6", type: "fire" }], tags: ["item"], source, onSheet: false,
+    description: "Edit me: the item's other attack or power (area, save, damage).", procedure: "Everyone in the area makes the save; half damage on a success." }));
+  saveDB(); renderItemPanel();
+}
+function removeItemPart(type, id) {
+  const ch = currentChar();
+  snapshot("remove item part");
+  if (type === "action") { ch.actions = ch.actions.filter(a => a.id !== id); ch.options.forEach(o => { if (o.applies && o.applies.actionIds) o.applies.actionIds = o.applies.actionIds.filter(x => x !== id); }); }
+  else ch.options = ch.options.filter(o => o.id !== id);
+  saveDB(); renderItemPanel();
+}
+function editItemPart(type, id) {
+  closeModal();
+  UI.tab = "edit"; UI.editTab = type === "action" ? "actions" : "options";
+  if (type === "action") UI.editActionId = id; else UI.editOptionId = id;
+  render();
+}
+function deleteItem() {
+  const ch = currentChar(), i = ch.equipment.findIndex(x => x.id === UI.modal.id);
+  closeModal();
+  removeEquip(i);
 }
 function addArmorItem(name) {
   if (!name) return;
@@ -3246,7 +3414,7 @@ function conditionModifiers(ch) {
 // Every always-on modifier with the name it came from: options first, then conditions.
 function activeModifiers(ch) {
   const out = [];
-  for (const o of ch.options || []) for (const m of (o.modifiers || [])) out.push({ label: o.name, m });
+  for (const o of ch.options || []) if (partActive(ch, o)) for (const m of (o.modifiers || [])) out.push({ label: o.name, m });
   return out.concat(armorModifiers(ch), conditionModifiers(ch), effectModifiers(ch));
 }
 // --- Temporary effects (roadmap #41, docs/plan-armor-effects.md) ----------------------------
@@ -3345,7 +3513,7 @@ function loadDB() {
       if (DB && Array.isArray(DB.characters) && DB.characters.length) { migrateDB(); return; }
     }
   } catch (e) { console.warn("load failed", e); }
-  DB = { version: 9, characters: seedCharacters(), currentId: null, settings: { useResources: false } };
+  DB = { version: 10, characters: seedCharacters(), currentId: null, settings: { useResources: false } };
   DB.currentId = DB.characters[0].id;
   saveDB();
 }
@@ -3407,6 +3575,10 @@ function migrateDB() {
   if ((DB.version || 1) < 9) { // v9: armor lives in the inventory (worn = equipped), AC is computed
     for (const ch of DB.characters) migrateCharacterV9(ch);
     DB.version = 9;
+  }
+  if ((DB.version || 1) < 10) { // v10: inventory rows own their weapon attacks and item options
+    for (const ch of DB.characters) migrateCharacterV10(ch);
+    DB.version = 10;
   }
   saveDB();
 }
@@ -3517,6 +3689,32 @@ function migrateCharacterV9(ch) {
       source: { type: "custom", name: "AC adjustment" }, modifiers: [{ target: "ac", op: "add", value: typed - computed }] }));
   }
 }
+// v10: items become hubs. Every weapon action based on a library weapon gets its inventory row
+// (same name, or its library weapon's; created if missing), linked by source.itemId and marked
+// equipped so nothing greys out. An item option ticked onto actions of exactly one item links to
+// that item. Unarmed and other non-library attacks stay unlinked (always active). Idempotent.
+function migrateCharacterV10(ch) {
+  const eq = ch.equipment = ch.equipment || [];
+  for (const a of ch.actions || []) {
+    if (a.kind !== "weapon" || (a.source && a.source.itemId)) continue;
+    const w = weaponBaseOf(ch, a);
+    let row = eq.find(e => e.name === a.name) || (w && eq.find(e => itemKind(e) === w.name));
+    if (!row) {
+      if (!w) continue;                                  // not an item (Unarmed Strike, a claw…)
+      row = { id: uid(), name: a.name, qty: 1 };
+      if (a.name !== w.name) row.base = w.name;
+      eq.push(row);
+    }
+    if (row.equipped === undefined) row.equipped = true;
+    a.source = { type: "item", name: row.name, itemId: row.id };
+    if (w) a.weapon = w.name;
+  }
+  for (const o of ch.options || []) {
+    if (!o.source || o.source.type !== "item" || o.source.itemId || !o.applies || o.applies.mode !== "actions") continue;
+    const items = [...new Set((o.applies.actionIds || []).map(id => (ch.actions.find(a => a.id === id) || {}).source).filter(x => x && x.itemId).map(x => x.itemId))];
+    if (items.length === 1) o.source.itemId = items[0];
+  }
+}
 // Which of the character's classes a feature belongs to, by its library name
 // ("Sneak Attack", "Assassinate (first round)", "Lay On Hands (1)" …).
 function classOfFeature(ch, name) {
@@ -3591,7 +3789,7 @@ function defaultOnSheet(a) {
 }
 function showOnSheet(a) { return a.kind === "feature" && (typeof a.onSheet === "boolean" ? a.onSheet : defaultOnSheet(a)); }
 // Options that are always in effect: sheet-only items (cloak) and on-by-default rules reminders.
-function alwaysOnOptions(ch) { return ch.options.filter(o => o.applies.mode === "none" || o.defaultOn); }
+function alwaysOnOptions(ch) { return ch.options.filter(o => (o.applies.mode === "none" || o.defaultOn) && partActive(ch, o)); }
 
 function makeOption(o) {
   return Object.assign({
@@ -4106,7 +4304,6 @@ function buildCharacter(d) {
     if (have) { have.qty += qty; if (prof) have.prof = true; }
     else ch.equipment.push(Object.assign({ id: uid(), name, qty }, prof ? { prof: true } : {}));
   };
-  const weapons = [];
   for (const [name0, qty, kind] of opt.items) {
     const name = kind === "tool" ? ((d.tools || [])[0] || name0) : kind === "choice" ? ((d.equipChoices || {})[name0] || name0) : name0;
     if (isArmorItem({ name })) {                 // armor goes into the pack, the first one worn
@@ -4114,15 +4311,12 @@ function buildCharacter(d) {
       ch.equipment.push(Object.assign({ id: uid(), name, qty }, wear ? { equipped: true } : {}));
       continue;
     }
-    const w = WEAPON_LIBRARY.find(x => x.name === name);
-    if (w && !weapons.includes(w)) weapons.push(w);
     addItem(name, qty);
   }
   ch.coins.gp = opt.gp;
   applyBackground(ch, d.background, { gold: d.bgEquipment === "gold" });
-  // Background weapons (Guard's Spear, Guide's Shortbow…) become actions too.
-  for (const e of ch.equipment) { const w = WEAPON_LIBRARY.find(x => x.name === e.name); if (w && !weapons.includes(w)) weapons.push(w); }
-  for (const w of weapons) ch.actions.push(weaponAction(w.name, { proficient: weaponTrained(d, w) }));
+  // Every weapon in the pack (class and background gear) gets its attack, linked to the row.
+  for (const e of ch.equipment.slice()) { const w = libraryWeapon(e.name); if (w) addWeaponItem(ch, w.name, { row: e, action: { proficient: weaponTrained(d, w) } }); }
   // Tool proficiencies: fixed ones and the ones chosen (a row with qty 0 if not owned).
   const tools = Array.isArray(core.tools) ? core.tools : (d.tools || []);
   for (const t of tools) { const have = ch.equipment.find(e => e.name === t); if (have) have.prof = true; else ch.equipment.push({ id: uid(), name: t, qty: 0, prof: true }); }
@@ -4407,7 +4601,7 @@ function seedPaladin() {
 }
 
 // Seeds go through the v7 migration so every hand-built item gets its `source`.
-function seedCharacters() { return [seedRogue(), seedCleric(), seedWizard(), seedPaladin()].map(ch => (migrateCharacterV7(ch), migrateCharacterV8(ch), migrateCharacterV9(ch), ch)); }
+function seedCharacters() { return [seedRogue(), seedCleric(), seedWizard(), seedPaladin()].map(ch => (migrateCharacterV7(ch), migrateCharacterV8(ch), migrateCharacterV9(ch), migrateCharacterV10(ch), ch)); }
 /* ============================================================
    SECTION 6: RULES ENGINE — resolution, costs, commit, rests
    ============================================================ */
@@ -4430,6 +4624,7 @@ function optionApplies(opt, action) {
   if (a.mode === "all") return true;
   if (a.mode === "tags") return (action.tags || []).some(t => (a.tags || []).includes(t));
   if (a.mode === "actions") return (a.actionIds || []).includes(action.id);
+  if (a.mode === "item") return !!(action.source && a.itemId && action.source.itemId === a.itemId);   // every attack of that item
   return false;
 }
 
@@ -4566,7 +4761,8 @@ function resolveSelection(ch, action, sel) {
     if (hasCondition(ch, "Grappled")) r.notes.push(esc("Grappled: Disadvantage if the target isn't your grappler (not included above)."));
   } else if (action.attack === "save") {
     const dcAb = action.dcAbility && ABILITIES.includes(action.dcAbility) ? action.dcAbility : null;
-    r.save = { ability: action.saveAbility, dc: dcAb ? 8 + ctx.pb + ctx.mods[dcAb] : ctx.dc, half: action.saveHalf };
+    // dcFixed: magic items say "DC 15", not "your spell save DC"
+    r.save = { ability: action.saveAbility, dc: +action.dcFixed > 0 ? +action.dcFixed : dcAb ? 8 + ctx.pb + ctx.mods[dcAb] : ctx.dc, half: action.saveHalf };
   }
 
   // --- resource costs on the action itself ---
@@ -4638,6 +4834,9 @@ function resolveSelection(ch, action, sel) {
     if (econNeeded[t] > 1) r.warnings.push(`This combination needs ${econNeeded[t]} × ${cap(t)} — not possible in one turn.`);
   }
   if (r.errors.length) r.warnings.push(`Unknown dice symbols: ${r.errors.join(", ")}`);
+
+  const item = itemOf(ch, action), ist = itemState(ch, item);
+  if (!ist.active) r.warnings.push(esc(`${item.name} is ${ist.why} — ${ist.why === "not attuned" ? "attune to it" : "equip it"} in the Equipment card to use this.`));
 
   // Incapacitated (directly or via Paralyzed, Stunned …): no actions, Bonus Actions or Reactions.
   const inc = activeConditions(ch).find(c => c.name === "Incapacitated");
@@ -4925,8 +5124,10 @@ function renderSheet() {
       <h3>Equipment &amp; Coin</h3>
       <div class="acline muted">AC <b>${computeStat(ch, "ac").total}</b> — ${esc(acBaseChoice(ch).label)}${shieldWorn(ch) ? (shieldBonus(ch) ? " + Shield" : " + Shield (no training)") : ""}${acBonus(ch) ? ` ${fmtMod(acBonus(ch))} from options/effects` : ""}${armorNotes(ch).map(n => `<br>⚠ ${esc(n)}`).join("")}</div>
       ${ch.equipment.map((e, i) => `<div class="equiprow">
-        <span class="eqname">${esc(e.name)}${e.prof ? ` <span class="proftag" title="Proficient: add your Proficiency Bonus (${fmtMod(ctx.pb)}) when you use it">PROF</span>` : ""}${isArmorItem(e)
-          ? ` <button class="worntag ${e.equipped ? "on" : ""}" onclick="toggleWorn(${i})" title="${e.equipped ? "Worn — tap to take it off" : "Tap to wear it (AC is computed from what you wear)"}">${e.equipped ? "WORN" : "wear"}</button>` : ""}</span>
+        <span class="eqname">${esc(e.name)}${e.prof ? ` <span class="proftag" title="Proficient: add your Proficiency Bonus (${fmtMod(ctx.pb)}) when you use it">PROF</span>` : ""}${itemCanEquip(ch, e)
+          ? ` <button class="worntag ${e.equipped ? "on" : ""}" onclick="toggleWorn(${i})" title="${isArmorItem(e) ? (e.equipped ? "Worn — tap to take it off" : "Tap to wear it (AC is computed from what you wear)") : (e.equipped ? "Equipped — its attacks and bonuses count; tap to unequip" : "Not equipped — its attacks are greyed out; tap to equip")}">${isArmorItem(e) ? (e.equipped ? "WORN" : "wear") : (e.equipped ? "EQUIPPED" : "equip")}</button>` : ""}${e.attunement
+          ? ` <button class="worntag attune ${e.attuned ? "on" : ""}" onclick="toggleAttuned(${i})" title="Requires attunement (max ${MAX_ATTUNED})">${e.attuned ? "ATTUNED" : "attune"}</button>` : ""}${(n => n ? ` <span class="muted partcount" title="Linked actions and options">${n} part${n === 1 ? "" : "s"}</span>` : "")(itemParts(ch, e).actions.length + itemParts(ch, e).options.length)}</span>
+        <button class="eqgear" onclick="openItem('${e.id}')" title="Item: base, attunement, its attacks and bonuses">⚙</button>
         <span class="stepper"><button onclick="updEquipQty(${i},-1)">−</button></span>
         <b class="eqqty">${e.qty}</b>
         <span class="stepper"><button onclick="updEquipQty(${i},1)">+</button></span>
@@ -4938,6 +5139,8 @@ function renderSheet() {
         <label class="profpick" title="You're proficient with it (tools, instruments, weapons, armor)"><input type="checkbox" id="newEquipProf"> Proficient</label>
         <button class="btn small" onclick="addEquip()">＋ Add</button>
       </div>
+      <div class="btnrow" style="margin-top:6px"><button class="btn small" onclick="openItem(null)">＋ Magic item</button>
+        ${(ch.equipment || []).some(e => e.attunement) ? `<span class="muted" style="align-self:center">Attuned ${attunedCount(ch)} / ${MAX_ATTUNED}</span>` : ""}</div>
       <div style="margin-top:6px"><select onchange="addArmorItem(this.value)" aria-label="Add armor"><option value="">＋ Armor or Shield…</option>
         ${ARMOR_LIBRARY.map(a => `<option value="${esc(a.name)}">${esc(a.name)} (${esc(a.cat)}, AC ${a.ac}${a.dexMax === null ? " + DEX" : a.dexMax ? ` + DEX max ${a.dexMax}` : ""})</option>`).join("")}
         <option value="Shield">Shield (+2 AC)</option></select></div>
@@ -5144,13 +5347,26 @@ function updNotes(v) { currentChar().notes = v; saveDB(); }
 
 // equipment & coin
 function updEquipQty(i, d) { snapshot("item quantity"); const e = currentChar().equipment[i]; e.qty = Math.max(0, (e.qty || 0) + d); saveDB(); renderSheet(); }
-function removeEquip(i) { snapshot("remove item"); currentChar().equipment.splice(i, 1); saveDB(); renderSheet(); }
+function removeEquip(i) {
+  const ch = currentChar(), e = ch.equipment[i];
+  if (!e) return;
+  const parts = itemParts(ch, e), n = parts.actions.length + parts.options.length;
+  const drop = n ? confirm(`${e.name} has ${n} part${n === 1 ? "" : "s"} (${[...parts.actions, ...parts.options].map(x => x.name).join(", ")}).\nRemove ${n === 1 ? "it" : "them"} too? (Cancel keeps them, unlinked.)`) : false;
+  snapshot(`remove ${e.name}`);
+  ch.equipment.splice(i, 1);
+  if (drop) { ch.actions = ch.actions.filter(a => !parts.actions.includes(a)); ch.options = ch.options.filter(o => !parts.options.includes(o)); }
+  else for (const x of [...parts.actions, ...parts.options]) delete x.source.itemId;   // keep, always active
+  saveDB(); render();
+}
 function addEquip() {
   const inp = $("#newEquip"); const name = (inp.value || "").trim();
   if (!name) return;
-  const prof = !!($("#newEquipProf") || {}).checked;
-  currentChar().equipment.push(Object.assign({ id: uid(), name, qty: 1 }, prof ? { prof: true } : {}));
-  saveDB(); renderSheet();
+  const prof = !!($("#newEquipProf") || {}).checked, ch = currentChar();
+  snapshot(`add ${name}`);
+  const w = WEAPON_LIBRARY.find(x => x.name.toLowerCase() === name.toLowerCase());
+  if (w) addWeaponItem(ch, w.name);                  // a weapon comes with its attack, equipped
+  else ch.equipment.push(Object.assign({ id: uid(), name, qty: 1 }, prof ? { prof: true } : {}));
+  saveDB(); render();
 }
 function updCoin(c, v) { currentChar().coins[c] = Math.max(0, parseInt(v, 10) || 0); saveDB(); renderSheet(); }
 function clearLog() { currentChar().state.log = []; saveDB(); renderSheet(); }
@@ -5434,9 +5650,10 @@ function renderActions() {
   const itemHtml = a => {
     const d = actionDamageSummary(ch, a);
     const lvlPill = by === "economy" && a.kind === "spell" ? ` <span class="pill">${a.spellLevel ? "L" + a.spellLevel : "cantrip"}</span>` : "";
-    return `<div class="actionitem" onclick="openAction('${a.id}')">
+    const ist = itemState(ch, itemOf(ch, a));
+    return `<div class="actionitem${ist.active ? "" : " inactive"}" onclick="openAction('${a.id}')">
       <div class="info">
-        <div class="nm">${esc(a.name)} <span class="pill ${esc(a.time)}">${cap(a.time || "")}</span>${lvlPill}${a.concentration ? ` <span class="pill">Conc.</span>` : ""}</div>
+        <div class="nm">${esc(a.name)} <span class="pill ${esc(a.time)}">${cap(a.time || "")}</span>${lvlPill}${a.concentration ? ` <span class="pill">Conc.</span>` : ""}${ist.active ? "" : ` <span class="pill">${esc(ist.why)}</span>`}</div>
         <div class="desc">${esc(a.description || "")}</div>
       </div>
       <div class="dmg">${d.main}<span class="sub">${esc(d.sub)}</span></div>
@@ -5469,7 +5686,7 @@ function openAction(id) {
   const sel = { opts: new Set(), slotLevel: action.spellLevel || null, optSlots: {},
                 useFree: !!action.freeCast && freeCastLeft(ch, action) > 0, applyEffect: true };
   // pre-check default-on options
-  for (const o of ch.options) if (o.defaultOn && optionApplies(o, action)) sel.opts.add(o.id);
+  for (const o of ch.options) if (o.defaultOn && optionApplies(o, action) && partActive(ch, o)) sel.opts.add(o.id);
   UI.modal = { actionId: id, sel, attackRoll: null, damageRoll: null, healRoll: null, forceCrit: false };
   renderActionModal();
 }
@@ -6039,7 +6256,7 @@ function renderActionModal() {
   const action = ch.actions.find(a => a.id === m.actionId);
   if (!action) return closeModal();
   const r = resolveSelection(ch, action, m.sel);
-  const opts = ch.options.filter(o => optionApplies(o, action));
+  const opts = ch.options.filter(o => optionApplies(o, action) && partActive(ch, o));
   const levels = slotLevels(ch);
 
   // slot picker for leveled spells
@@ -6480,6 +6697,7 @@ function actionFormHtml(ch, a) {
         <label>DC from <select onchange="updAction('${a.id}','dcAbility',this.value)">
           <option value="" ${!a.dcAbility ? "selected" : ""}>spellcasting ability</option>
           ${ABILITIES.map(x => `<option value="${x}" ${a.dcAbility === x ? "selected" : ""}>${ABILITY_NAMES[x]}</option>`).join("")}</select></label>
+        <label title="Magic items and DM effects often give a fixed DC">or fixed DC <input type="number" min="0" style="width:64px" value="${a.dcFixed || ""}" placeholder="—" onchange="updAction('${a.id}','dcFixed',parseInt(this.value)||0)"></label>
       </div>` : ""}
     </fieldset>
     <fieldset><legend>Damage / Healing</legend>
@@ -6661,8 +6879,8 @@ function addSpellFromLibrary() {
 
 function addFromLibrary() {
   const idx = parseInt($("#libPick").value, 10);
-  const a = weaponAction(WEAPON_LIBRARY[idx].name);
-  currentChar().actions.push(a); UI.editActionId = a.id; saveDB(); renderEdit();
+  const a = addWeaponItem(currentChar(), WEAPON_LIBRARY[idx].name);   // the inventory row comes with it
+  UI.editActionId = a.id; saveDB(); renderEdit();
 }
 function duplicateAction(id) {
   const a = JSON.parse(JSON.stringify(findAction(id)));
@@ -7641,6 +7859,7 @@ function importJson(text) {
     migrateCharacterV7(c);
     migrateCharacterV8(c);
     migrateCharacterV9(c);
+    migrateCharacterV10(c);
     DB.characters.push(c); DB.currentId = c.id; count++;
   }
   saveDB(); render();
