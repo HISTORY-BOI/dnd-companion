@@ -916,25 +916,34 @@ const SPELL_COUNTS = {
 };
 // Roadmap #6: cantrips / prepared spells on the sheet against the class table. A spell from a class
 // feature, a species or a feat (source type class / species / feat) is always prepared and doesn't
-// count. With several casting classes a spell counts for its spellClass.
+// count — nor does one with free casts (`freeCast`: lineage spells, Fey-Touched, Magic Initiate,
+// Favored Enemy are always prepared; covers spells added by hand from the picker, too).
+// With several casting classes a spell counts for its spellClass.
 function preparedSummary(ch) {
   const out = [];
   const casters = (ch.classes || []).filter(c => SPELL_COUNTS[c.cls]);
   for (const c of casters) {
     const cnt = spellCounts(c.cls, c.level, (ch.origin || {}).choices);
-    const mine = ch.actions.filter(a => a.kind === "spell" && !["class", "species", "feat"].includes((a.source || {}).type)
+    const fromSpecies = speciesSpellNames(ch);
+    const mine = ch.actions.filter(a => a.kind === "spell" && !a.freeCast && !fromSpecies.includes(a.name) && !["class", "species", "feat"].includes((a.source || {}).type)
       && (casters.length === 1 || a.spellClass === c.cls));
     out.push({ cls: c.cls, cantrips: mine.filter(a => !a.spellLevel).length, wantCantrips: cnt.cantrips,
       prepared: mine.filter(a => a.spellLevel > 0).length, wantPrepared: cnt.prepared, page: cnt.page });
   }
   return out;
 }
+// Spells the sheet's species / lineage grants (Aasimar Light, Wood Elf Druidcraft + Longstrider…),
+// however they were added — always prepared.
+function speciesSpellNames(ch) {
+  const sc = SPECIES_CHOICES[sheetSpecies(ch)] || {}, lin = sheetLineage(ch);
+  return [...(sc.cantrips || []), ...((lin && lin.cantrips) || []), ...Object.values((lin && lin.spells) || {}), ...((lin && lin.freeSpells) || []).map(f => f.name)];
+}
 function preparedLineHtml(ch) {
   const rows = preparedSummary(ch);
   if (!rows.length) return "";
   const n = (have, want) => `<b class="${have > want ? "over" : have === want ? "full" : ""}">${have} / ${want}</b>`;
   return `<div class="preparedline muted">${rows.map(r => `${rows.length > 1 ? esc(r.cls) + ": " : ""}Prepared ${n(r.prepared, r.wantPrepared)}${r.wantCantrips ? ` · Cantrips ${n(r.cantrips, r.wantCantrips)}` : ""}`).join("<br>")}
-    <span title="Spells from class features, your species or feats are always prepared and don't count."> ⓘ</span></div>`;
+    <span title="Spells from class features, your species or feats — and any with free casts — are always prepared and don't count."> ⓘ</span></div>`;
 }
 // { cantrips, prepared, spellbook? } for a class at a level; Thaumaturge / Magician add a cantrip.
 function spellCounts(cls, level, choices) {
@@ -3748,9 +3757,15 @@ function draftMaxSpellLevel(d) {
   const slots = slotsFor(ch), pact = pactFor(ch);
   return Math.max(slots.reduce((m, n, i) => n ? i + 1 : m, 0), pact ? pact.lvl : 0);
 }
+// Spells a class's features (and subclass's) grant, always prepared, for levels from..to
+// (Favored Enemy → Hunter's Mark): never offered as a pick, never counted.
+function grantedSpellNames(cls, subclass, from, to) {
+  const lib = CLASS_LIBRARY[cls]; if (!lib) return [];
+  return lib.features.concat((lib.subclasses || {})[subclass] || []).filter(f => f.level >= from && f.level <= to).flatMap(f => f.grantsSpells || []);
+}
 // Armor training the draft has: the class's, a Divine/Primal Order's, and earlier armor feats'.
 function draftTraining(d, taken) {
-  const t = new Set((CLASS_CORE[d.cls] || { armor: [] }).armor), c = d.choices || {};
+  const t = new Set([...(CLASS_CORE[d.cls] || { armor: [] }).armor, ...(d.extraTraining || [])]), c = d.choices || {};
   if (c["Divine Order"] === "Protector") t.add("heavy");
   if (c["Primal Order"] === "Warden") t.add("medium");
   for (const x of taken || []) {
@@ -3763,7 +3778,7 @@ function draftTraining(d, taken) {
 }
 // Saving throw proficiencies: the class's plus any Resilient taken so far.
 function draftSaves(d, taken) {
-  return ((CLASS_INFO[d.cls] || {}).saves || []).concat((taken || []).filter(x => featBaseName(x.feat.name) === "Resilient" && x.ab).map(x => x.ab));
+  return (d.saves || (CLASS_INFO[d.cls] || {}).saves || []).concat((taken || []).filter(x => featBaseName(x.feat.name) === "Resilient" && x.ab).map(x => x.ab));
 }
 // Which scores a feat's "Ability Score Increase" may raise.
 function featAsiChoices(d, f, taken) {
@@ -3781,8 +3796,8 @@ function featProblems(d, f, l, scores, taken) {
   const tr = draftTraining(d, taken), ct = CLASSES[d.cls];
   const third = THIRD_CASTER_SUBCLASSES[d.cls] === d.subclass && l >= 3;
   const other = { "Light Armor Training": tr.has("light"), "Medium Armor Training": tr.has("medium"), "Heavy Armor Training": tr.has("heavy"),
-    "Shield Training": tr.has("shield"), "Spellcasting or Pact Magic Feature": ct !== "none" || third,
-    "Spellcasting Feature": (ct !== "none" && ct !== "pact") || third };
+    "Shield Training": tr.has("shield"), "Spellcasting or Pact Magic Feature": ct !== "none" || third || !!d.anyCasting,
+    "Spellcasting Feature": (ct !== "none" && ct !== "pact") || third || d.anyCasting === "spellcasting" };
   if (req.other && !other[req.other]) out.push(`needs ${req.other}.`);
   const repeatable = f.asi === "asi" || featBaseName(f.name) === "Elemental Adept";
   if (!repeatable && taken.some(x => x.feat === f)) out.push("already taken.");
@@ -3922,6 +3937,7 @@ function validateDraft(d) {
       if (!s) P("spells", `${n} isn't in the spell library.`);
       else if (!s.classes.includes(list)) P("spells", `${s.name} isn't on the ${d.cls} spell list here.`);
       else if (s.level > top) P("spells", `${s.name} is level ${s.level} — a level-${level} ${d.cls} casts up to level ${top}.`);
+      else if (grantedSpellNames(d.cls, d.subclass, 1, level).includes(s.name)) P("spells", `${s.name} comes with a ${d.cls} feature (always prepared) — pick another.`);
     });
     const nC = sp.filter(s => s && s.level === 0).length, nL = sp.filter(s => s && s.level > 0).length;
     const wantC = cnt ? cnt.cantrips : 0, wantL = cnt ? (cnt.spellbook || cnt.prepared) : 0;
@@ -3949,7 +3965,7 @@ function applyFeat(ch, name, source) {
 function buildCharacter(d) {
   const level = +d.level || 1, core = CLASS_CORE[d.cls], info = CLASS_INFO[d.cls];
   const ch = blankCharacter(String(d.name || "").trim() || "New Character");
-  ch.classes = [{ cls: d.cls, subclass: d.subclass || "", level }];
+  ch.classes = [{ cls: d.cls, subclass: level >= 3 ? d.subclass || "" : "", level }];   // subclasses start at 3
   ch.hitDie = info.hitDie;
   ch.abilities = draftAbilities(d);
   ch.portrait = d.portrait || null;
@@ -4012,7 +4028,7 @@ function buildCharacter(d) {
   if (sc.originFeat && d.originFeat) applyFeat(ch, d.originFeat, { via: spName });
 
   // Class: features from the library, level-1 choices, languages, feats, spells.
-  applyClassFeatures(ch, d.cls, d.subclass || "", level);
+  applyClassFeatures(ch, d.cls, ch.classes[0].subclass, level);
   const fs = (d.choices || {})["Fighting Style"];
   if (fs) applyFeat(ch, fs, { via: d.cls });
   for (const pick of (d.levels || []).slice().sort((a, b) => a.level - b.level))
@@ -5448,24 +5464,309 @@ function levelUpPreview(ch, cls) {
   };
 }
 
-function openLevelUp() { UI.modal = { kind: "levelup", cls: currentChar().classes[0].cls }; renderLevelUpModal(); }
+// --- Level-up dialog (roadmap #39, docs/plan-creation.md phase 6) ----------------------------
+// The creation pieces, one level at a time. levelUpPreview() stays the engine for slots, Hit Dice
+// and the multiclass 13+ check; the choices live in a small level-up draft (UI.modal.lu):
+//  { hp: "average" | rolled number, subclass, feat, abilities, fightingStyle, expertise[],
+//    languages[], skills[] (multiclass skill), tool (multiclass instrument), choices{} (a new
+//    class's level-1 choices), spells[], lineage (asked once if the sheet doesn't say) }
+// What a NEW class grants beyond Hit Die/armor/weapons when multiclassing into it (PHB ch. 3,
+// "As a Multiclass Character"): Bard one skill + one instrument, Ranger / Rogue one class skill,
+// Rogue Thieves' Tools.
+const MULTICLASS_PICKS = {
+  "Bard": { skill: "any", tool: "Musical Instrument" },
+  "Ranger": { skill: "class" },
+  "Rogue": { skill: "class", tools: ["Thieves' Tools"] }
+};
+function emptyLevelUp() {
+  return { hp: "average", subclass: "", feat: "", abilities: {}, fightingStyle: "", expertise: [], languages: [],
+    skills: [], tool: "", choices: {}, spells: [], lineage: "" };
+}
+function openLevelUp() { UI.modal = { kind: "levelup", cls: currentChar().classes[0].cls, lu: emptyLevelUp() }; renderLevelUpModal(); }
+
+// The species of a sheet: recorded by the creation dialog, else read off its species traits.
+function sheetSpecies(ch) {
+  if (ch.origin && ch.origin.species) return ch.origin.species;
+  const t = [...ch.actions, ...ch.options].find(x => (x.source || {}).type === "species");
+  return t ? t.source.name : "";
+}
+// The lineage: recorded, or the option whose level-1 cantrips are on the sheet (Druidcraft → Wood Elf).
+function sheetLineage(ch) {
+  const sc = SPECIES_CHOICES[sheetSpecies(ch)];
+  if (!sc || !sc.lineage) return null;
+  if (ch.origin && ch.origin.lineage) return sc.lineage.options.find(o => o.name === ch.origin.lineage) || null;
+  return sc.lineage.options.find(o => (o.cantrips || []).length && o.cantrips.every(n => ch.actions.some(a => a.name === n))) || null;
+}
+// Feat context for featProblems / featAsiChoices, read from a sheet instead of a draft.
+function sheetFeatContext(ch, cls, classes) {
+  const first = classes[0].cls, t = new Set((CLASS_CORE[first] || { armor: [] }).armor);
+  for (const c of classes.slice(1)) {
+    const m = (CLASS_INFO[c.cls] || {}).multiProfs || "";
+    if (/Light/.test(m)) t.add("light"); if (/Medium/.test(m)) t.add("medium"); if (/Shields/.test(m)) t.add("shield");
+  }
+  const types = classes.map(c => classCasterType(c));
+  const row = classes.find(c => c.cls === cls) || {};
+  return { cls, subclass: row.subclass || "", choices: (ch.origin || {}).choices || {}, extraTraining: [...t], saves: saveProfs(ch),
+    anyCasting: types.some(x => ["full", "half", "third"].includes(x)) ? "spellcasting" : types.includes("pact") };
+}
+function sheetFeatsTaken(ch) {
+  return [...ch.actions, ...ch.options].filter(x => (x.source || {}).type === "feat")
+    .map(x => findFeat(featBaseName(x.name))).filter(Boolean).map(feat => ({ feat, ab: null }));
+}
+
+// Everything the dialog needs to know about this level-up. Pure.
+function levelUpContext(ch, cls, lu) {
+  const p = levelUpPreview(ch, cls), L = p.classLevel, T = p.totalAfter;
+  const core = CLASS_CORE[cls] || null, lib = CLASS_LIBRARY[cls];
+  const row = p.after.classes.find(c => c.cls === cls);
+  const subs = lib && lib.subclasses ? Object.keys(lib.subclasses) : [];
+  const needSubclass = L >= 3 && !row.subclass;
+  const subclass = row.subclass || (lu.subclass || "").trim();
+  const asi = !!core && asiLevels(cls).includes(L);
+  const expertise = core ? countUpTo(core.expertise, L) - countUpTo(core.expertise, L - 1) : 0;
+  const fixedLanguages = core && L === 1 ? (core.level1.languages || []).filter(l => !(ch.languages || []).includes(l)) : [];
+  const languages = core ? countUpTo(core.extraLanguages, L) - countUpTo(core.extraLanguages, L - 1) : 0;
+  const mc = p.isNew ? MULTICLASS_PICKS[cls] || null : null;
+  const mcSkills = mc ? (mc.skill === "any" ? Object.keys(SKILLS) : core.skills.from) : [];
+  const classChoices = p.isNew && core ? (core.level1.choices || []) : [];
+  const fsFeature = lib ? lib.features.find(f => f.level === L && /^Fighting Style/.test(f.name)) : null;
+  // spells: the table after this level minus what's on the sheet now (never negative)
+  const choices = Object.assign({}, (ch.origin || {}).choices, lu.choices);
+  const cnt = spellCounts(cls, L, choices);
+  const have = (preparedSummary(p.after).find(r => r.cls === cls) || { cantrips: 0, prepared: 0 });
+  const newCantrips = cnt ? Math.max(0, cnt.cantrips - have.cantrips) : 0;
+  const newPrepared = cnt ? Math.max(0, cnt.prepared - have.prepared) : 0;
+  const maxSpell = draftMaxSpellLevel({ cls, level: L, subclass });
+  const granted = grantedSpellNames(cls, subclass, needSubclass ? 1 : L, L);
+  // lineage spells (character level 3 and 5) — asked once if the sheet doesn't record the lineage
+  const species = sheetSpecies(ch), sc = SPECIES_CHOICES[species];
+  const known = sheetLineage(ch);
+  const lin = known || (sc && sc.lineage ? sc.lineage.options.find(o => o.name === lu.lineage) || null : null);
+  const hasLineageSpells = !!(sc && sc.lineage && sc.lineage.options.some(o => o.spells));
+  const needLineage = hasLineageSpells && !known && T >= 3;
+  const lineageSpells = lin ? Object.entries(lin.spells || {}).filter(([at, n]) => T >= +at && !ch.actions.some(a => a.name === n)).map(([at, n]) => ({ at: +at, name: n })) : [];
+  return { p, L, T, core, lib, subs, needSubclass, subclass, asi, expertise, fixedLanguages, languages, mc, mcSkills,
+    classChoices, fsFeature, cnt, have, newCantrips, newPrepared, maxSpell, granted, species, sc, lin, needLineage, lineageSpells,
+    featCtx: sheetFeatContext(ch, cls, p.after.classes), taken: sheetFeatsTaken(ch) };
+}
+
+// Hit Points gained: the fixed value or the roll + CON (at least 1), the CON modifier change on
+// every earlier level, Dwarven Toughness, Tough (+2 per level, 2 × level when newly taken),
+// Boon of Fortitude. Pure.
+function levelUpHp(ch, ctx, lu) {
+  const die = parseInt(ctx.p.hp.die.slice(1), 10);
+  const oldCon = mod(ch.abilities.con), newCon = mod(ch.abilities.con + (+(lu.abilities || {}).con || 0));
+  const rolled = typeof lu.hp === "number", base = rolled ? lu.hp : die / 2 + 1;
+  const parts = [[`${ctx.p.hp.die} ${rolled ? "roll" : "fixed"} ${base} ${fmtMod(newCon)} CON`, Math.max(1, base + newCon)]];
+  if (newCon !== oldCon) parts.push([`CON modifier ${fmtMod(oldCon)} → ${fmtMod(newCon)} on ${ctx.p.totalBefore} earlier level${ctx.p.totalBefore === 1 ? "" : "s"}`, (newCon - oldCon) * ctx.p.totalBefore]);
+  if (ctx.species === "Dwarf") parts.push(["Dwarven Toughness", 1]);
+  const feat = lu.feat ? featBaseName((findFeat(lu.feat) || {}).name || "") : "";
+  const hasTough = ctx.taken.some(x => featBaseName(x.feat.name) === "Tough");
+  if (hasTough) parts.push(["Tough", 2]);
+  else if (feat === "Tough") parts.push(["Tough (new)", 2 * ctx.T]);
+  if (feat === "Boon of Fortitude") parts.push(["Boon of Fortitude", 40]);
+  return { parts, gain: parts.reduce((n, [, x]) => n + x, 0) };
+}
+
+// The level-up's rule checks (same rules as the creation dialog, one level). Pure.
+function validateLevelUp(ch, cls, lu) {
+  const ctx = levelUpContext(ch, cls, lu), out = [], P = (area, text) => out.push({ area, text });
+  const die = parseInt(ctx.p.hp.die.slice(1), 10);
+  if (ctx.T > 20) P("Level", "Character level 20 is the maximum.");
+  if (typeof lu.hp === "number" && !(Number.isInteger(lu.hp) && lu.hp >= 1 && lu.hp <= die)) P("Hit Points", `The roll must be 1–${die}.`);
+  if (lu.hp === "roll") P("Hit Points", `Roll your ${ctx.p.hp.die} (or type the result).`);
+  if (ctx.needSubclass && !(ctx.subs.length ? ctx.subs.includes(ctx.subclass) : ctx.subclass))
+    P("Subclass", `${cls} ${ctx.L}: choose a subclass.`);
+  // ASI or feat
+  const scores = Object.assign({}, ch.abilities);
+  if (ctx.asi) {
+    const f = lu.feat ? findFeat(lu.feat) : null, inc = Object.entries(lu.abilities || {}).filter(([, x]) => +x);
+    if (!f) P("Feat", `${cls} ${ctx.L}: choose an Ability Score Improvement or a feat.`);
+    else {
+      const nm = featBaseName(f.name);
+      for (const msg of featProblems(ctx.featCtx, f, ctx.T, scores, ctx.taken)) P("Feat", `${nm}: ${msg}`);
+      if (f.asi === "asi") { const vals = inc.map(([, x]) => +x).sort().join(); if (vals !== "2" && vals !== "1,1") P("Feat", "Ability Score Improvement is +2 to one score or +1 to two."); }
+      else if (f.asi) {
+        const allowed = featAsiChoices(ctx.featCtx, f, ctx.taken);
+        if (inc.length !== 1 || +inc[0][1] !== 1) P("Feat", `${nm}: choose the score it raises by 1.`);
+        else if (!allowed.includes(inc[0][0])) P("Feat", `${nm} can't raise ${ABILITY_NAMES[inc[0][0]]}.`);
+      } else if (inc.length) P("Feat", `${nm} raises no ability score.`);
+      const cap = f.cat === "Epic Boon" ? 30 : 20;
+      for (const [ab, x] of inc) if (scores[ab] + +x > cap) P("Feat", `${ABILITY_NAMES[ab]} would be ${scores[ab] + +x} — the maximum is ${cap}.`);
+    }
+  } else if (lu.feat || Object.keys(lu.abilities || {}).length) P("Feat", `${cls} ${ctx.L} grants no feat.`);
+  if (lu.fightingStyle) {
+    const f = findFeat(lu.fightingStyle);
+    if (!f || f.cat !== "Fighting Style") P("Fighting Style", "Pick a Fighting Style feat.");
+    else if (ctx.taken.some(x => x.feat === f)) P("Fighting Style", `${featBaseName(f.name)}: already taken.`);
+  }
+  // a new class's level-1 choices
+  for (const c of ctx.classChoices) {
+    const val = (lu.choices || {})[c.name];
+    if (c.options && !c.options.some(o => o.name === val)) P("Class", `Choose your ${c.name}.`);
+    if (c.feat) { const f = findFeat(val || "\u0000"); if (!f || f.cat !== c.feat) P("Class", `Choose a ${c.feat} feat.`); }
+  }
+  // skills: multiclass pick, then Expertise
+  const prof = s => (ch.skills || {})[s] >= 1 || (lu.skills || []).includes(s);
+  if (ctx.mc && ctx.mc.skill) {
+    if ((lu.skills || []).length !== 1) P("Skills", `Multiclassing into ${cls}: choose 1 skill.`);
+    (lu.skills || []).filter(s => !ctx.mcSkills.includes(s)).forEach(s => P("Skills", `${s} isn't on the ${cls} list.`));
+    (lu.skills || []).filter(s => (ch.skills || {})[s] >= 1).forEach(s => P("Skills", `You're already proficient in ${s}.`));
+  }
+  if (ctx.mc && ctx.mc.tool && !lu.tool) P("Skills", `Multiclassing into ${cls}: choose a ${ctx.mc.tool}.`);
+  if ((lu.expertise || []).length !== ctx.expertise)
+    P("Skills", ctx.expertise ? `Choose ${ctx.expertise} skill${ctx.expertise === 1 ? "" : "s"} for Expertise (${(lu.expertise || []).length} chosen).` : "No Expertise at this level.");
+  (lu.expertise || []).filter(s => !prof(s)).forEach(s => P("Skills", `Expertise needs proficiency: ${s}.`));
+  (lu.expertise || []).filter(s => (ch.skills || {})[s] === 2).forEach(s => P("Skills", `${s} already has Expertise.`));
+  // languages
+  if ((lu.languages || []).length !== ctx.languages) P("Languages", ctx.languages ? `Choose ${ctx.languages} language${ctx.languages === 1 ? "" : "s"} (${(lu.languages || []).length} chosen).` : "No new language at this level.");
+  (lu.languages || []).filter(l => (ch.languages || []).includes(l)).forEach(l => P("Languages", `You already know ${l}.`));
+  // spells
+  const list = cls.toLowerCase(), picked = (lu.spells || []).map(n => SPELL_LIBRARY.find(s => s.name === n));
+  (lu.spells || []).forEach((n, i) => {
+    const s = picked[i];
+    if (!s) P("Spells", `${n} isn't in the spell library.`);
+    else if (!s.classes.includes(list)) P("Spells", `${s.name} isn't on the ${cls} spell list here.`);
+    else if (s.level > ctx.maxSpell) P("Spells", `${s.name} is level ${s.level} — a ${cls} ${ctx.L} casts up to level ${ctx.maxSpell}.`);
+    if (ch.actions.some(a => a.name === n)) P("Spells", `${n} is already on the sheet.`);
+    else if (ctx.granted.includes(n)) P("Spells", `${n} comes with this level's features (always prepared) — pick another.`);
+  });
+  const nC = picked.filter(s => s && s.level === 0).length, nL = picked.filter(s => s && s.level > 0).length;
+  if (nC > ctx.newCantrips) P("Spells", `${nC} new cantrips — you can learn ${ctx.newCantrips}.`);
+  if (nL > ctx.newPrepared) P("Spells", `${nL} new spells — you can prepare ${ctx.newPrepared} more.`);
+  if (ctx.needLineage && !ctx.lin) P("Species", `Which ${ctx.sc.lineage.label}? Its spell at character level ${ctx.T >= 5 ? "3 and 5" : 3} depends on it.`);
+  return { ok: !out.length, problems: out, ctx };
+}
+
+// Handlers (all re-render; text and number inputs re-render on change, not on every key).
+function luSet(key, value, rerender) { UI.modal.lu[key] = value; if (rerender !== false) renderLevelUpModal(); }
+function luToggle(key, val, max) {
+  const lu = UI.modal.lu, list = lu[key] || (lu[key] = []), i = list.indexOf(val);
+  if (i >= 0) list.splice(i, 1); else if (max === 1) { list.length = 0; list.push(val); } else if (!max || list.length < max) list.push(val);
+  if (key === "skills") lu.expertise = lu.expertise.filter(s => (currentChar().skills || {})[s] >= 1 || lu.skills.includes(s));
+  renderLevelUpModal();
+}
+function luClass(cls) { UI.modal.cls = cls; UI.modal.lu = emptyLevelUp(); renderLevelUpModal(); }
+function luFeat(l, name) {
+  const lu = UI.modal.lu, f = name ? findFeat(name) : null;
+  lu.feat = name; lu.abilities = {};
+  if (f && Array.isArray(f.asi) && f.asi.length === 1) lu.abilities[f.asi[0]] = 1;
+  renderLevelUpModal();
+}
+function luAb(l, ab) { UI.modal.lu.abilities = ab ? { [ab]: 1 } : {}; renderLevelUpModal(); }
+function luAsi(l, which, ab) {
+  const lu = UI.modal.lu, inc = Object.entries(lu.abilities).filter(([, x]) => +x);
+  let a1 = inc[0] ? inc[0][0] : "", a2 = inc[0] && +inc[0][1] === 2 ? a1 : (inc[1] ? inc[1][0] : "");
+  if (which === 1) a1 = ab; else a2 = ab;
+  lu.abilities = {};
+  if (a1 && a1 === a2) lu.abilities[a1] = 2; else { if (a1) lu.abilities[a1] = 1; if (a2) lu.abilities[a2] = 1; }
+  renderLevelUpModal();
+}
+function luHpMode(m) { UI.modal.lu.hp = m === "roll" ? "roll" : "average"; renderLevelUpModal(); }
+function luRollHp() {
+  const ctx = levelUpContext(currentChar(), UI.modal.cls, UI.modal.lu);
+  UI.modal.lu.hp = 1 + Math.floor(Math.random() * parseInt(ctx.p.hp.die.slice(1), 10));
+  renderLevelUpModal();
+}
+function luHpSet(v) { const n = parseInt(v, 10); UI.modal.lu.hp = Number.isFinite(n) ? n : "roll"; renderLevelUpModal(); }
+function luChoice(name, value) { UI.modal.lu.choices[name] = value; renderLevelUpModal(); }
 
 function renderLevelUpModal() {
-  const ch = currentChar();
-  const p = levelUpPreview(ch, UI.modal.cls);
+  const ch = currentChar(), cls = UI.modal.cls, lu = UI.modal.lu || (UI.modal.lu = emptyLevelUp());
+  const v = validateLevelUp(ch, cls, lu), ctx = v.ctx, p = ctx.p;
+  const hp = levelUpHp(ch, ctx, lu);
   const slotStr = (slots, pact) => [slots.map((n, i) => n ? `${n}×L${i + 1}` : "").filter(Boolean).join(" "),
     pact ? `Pact ${pact.n}×L${pact.lvl}` : ""].filter(Boolean).join(" + ") || "—";
   const hdStr = pools => pools.map(x => `${x.max}${x.die}`).join(" + ");
   const row = (label, before, after) => `<tr><td>${label}</td><td>${before}${before === after ? "" : ` → <b class="up">${after}</b>`}</td></tr>`;
   const own = ch.classes.map(c => c.cls);
   const choices = own.concat(Object.keys(CLASSES).filter(k => !own.includes(k)));
-  const feats = p.features === null ? "" : p.features.length
-    ? p.features.map(f => `<li><b>${esc(f.name)}</b> — ${esc(f.description || "")}</li>`).join("")
-    : `<li class="muted">No new ${esc(p.cls)} features at level ${p.classLevel}.</li>`;
+  const src = key => ({ list: lu[key] || [], toggle: "luToggle" });
+  const sec = (title, body, area) => {
+    const probs = v.problems.filter(x => x.area === area);
+    return `<h3 style="margin-top:12px">${title}</h3>${body}${probs.map(x => `<div class="hint crproblem">⚠ ${esc(x.text)}</div>`).join("")}`;
+  };
+  let body = "";
+  // Hit Points
+  const rolled = typeof lu.hp === "number" || lu.hp === "roll", die = parseInt(p.hp.die.slice(1), 10);
+  body += sec("Hit Points", `${crSeg([["average", `Fixed (${die / 2 + 1})`], ["roll", `Roll ${p.hp.die}`]], rolled ? "roll" : "average", "luHpMode")}
+    ${rolled ? `<div class="btnrow" style="margin:8px 0;align-items:center"><button class="btn" onclick="luRollHp()">🎲 Roll ${p.hp.die}</button>
+      <input type="number" min="1" max="${die}" value="${typeof lu.hp === "number" ? lu.hp : ""}" placeholder="or type" style="width:80px" onchange="luHpSet(this.value)"></div>` : ""}
+    <div class="hint">+${hp.gain} max HP: ${hp.parts.map(([l, x]) => `${esc(l)} (${fmtMod(x)})`).join(" · ")}</div>`, "Hit Points");
+  // Subclass
+  if (ctx.needSubclass) body += sec("Subclass", ctx.subs.length ? crChips(ctx.subs, ctx.subclass, "luPickSubclass")
+    : `<div class="formrow"><label style="flex:1">${esc(cls)} subclass (its features go in by hand)<input type="text" value="${esc(lu.subclass)}" onchange="luSet('subclass', this.value)"></label></div>`, "Subclass");
+  // A new class
+  if (p.isNew) {
+    let nb = p.profs ? `<div class="hint"><b>You gain:</b> ${esc(p.profs)}.</div>` : "";
+    if (ctx.mc && ctx.mc.skill) nb += `<div class="hint">One skill:</div>${crChecks("skills", ctx.mcSkills, 1, s => (ch.skills || {})[s] >= 1 ? "already proficient" : "", null, src("skills"))}`;
+    if (ctx.mc && ctx.mc.tool) nb += `<div class="formrow" style="margin-top:6px"><label>${esc(ctx.mc.tool)} <select onchange="luSet('tool', this.value)"><option value="">— choose —</option>
+      ${(TOOL_KINDS[ctx.mc.tool] || []).map(t => `<option ${lu.tool === t ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></label></div>`;
+    for (const c of ctx.classChoices) {
+      const cur = lu.choices[c.name] || "";
+      nb += `<div class="hint"><b>${esc(c.name)}</b> (p. ${c.page})</div>`;
+      if (c.options) nb += `<div class="crlist">${c.options.map(o => `<label class="crcheck${cur === o.name ? " on" : ""}"><input type="radio" ${cur === o.name ? "checked" : ""}
+          onchange="luChoice(${jsArg(c.name)}, ${jsArg(o.name)})"><span><b>${esc(o.name)}</b> — ${esc(o.text)}</span></label>`).join("")}</div>`;
+      else if (c.feat) nb += `<select onchange="luChoice(${jsArg(c.name)}, this.value)"><option value="">— choose —</option>${FEAT_LIBRARY.filter(f => f.cat === c.feat)
+          .map(f => `<option value="${esc(featBaseName(f.name))}" ${cur === featBaseName(f.name) ? "selected" : ""}>${esc(featBaseName(f.name))}</option>`).join("")}</select>`;
+      else nb += `<input type="text" value="${esc(cur)}" placeholder="${esc(c.text)}" onchange="luChoice(${jsArg(c.name)}, this.value)">`;
+    }
+    body += sec(`New class: ${esc(cls)}`, nb, "Class");
+  }
+  // New features
+  const feats = p.features === null ? `<div class="hint">The app has no ${esc(cls)} feature list yet — look up its level-${ctx.L} features in the PHB.</div>`
+    : p.features.length ? `<ul style="margin:4px 0 0 18px">${p.features.map(f => `<li><b>${esc(f.name)}</b> — ${esc(f.description || "")}</li>`).join("")}</ul>`
+    : `<div class="hint">No new ${esc(cls)} features at level ${ctx.L}.</div>`;
+  body += `<h3 style="margin-top:12px">New features</h3>${feats}`;
+  // ASI / feat
+  if (ctx.asi) body += sec("Ability Score Improvement or feat", featRowHtml({ d: ctx.featCtx, l: ctx.T, label: `${cls} ${ctx.L}`,
+    pick: { feat: lu.feat, abilities: lu.abilities }, scores: ch.abilities, taken: ctx.taken, bad: v.problems.some(x => x.area === "Feat"),
+    on: { feat: "luFeat", ab: "luAb", asi: "luAsi" } }) + `<div class="hint">✗ = you don't qualify. Abilities in brackets are your current scores.</div>`, "Feat");
+  if (ctx.fsFeature) body += sec("Fighting Style", `<div class="formrow"><label>${esc(ctx.fsFeature.name)} <select onchange="luSet('fightingStyle', this.value)"><option value="">— the class's alternative, or later —</option>
+      ${FEAT_LIBRARY.filter(f => f.cat === "Fighting Style").map(f => `<option value="${esc(featBaseName(f.name))}" ${lu.fightingStyle === featBaseName(f.name) ? "selected" : ""}>${esc(featBaseName(f.name))}</option>`).join("")}</select></label></div>`, "Fighting Style");
+  // Expertise and languages
+  if (ctx.expertise) {
+    const profd = Object.keys(SKILLS).filter(s => (ch.skills || {})[s] >= 1 || lu.skills.includes(s));
+    body += sec(`Expertise ${crCount(lu.expertise.length, ctx.expertise)}`, crChecks("expertise", profd, ctx.expertise, s => (ch.skills || {})[s] === 2 ? "already" : "", null, src("expertise")), "Skills");
+  } else if (v.problems.some(x => x.area === "Skills")) body += sec("Skills", "", "Skills");
+  if (ctx.fixedLanguages.length || ctx.languages) {
+    const pool = LANGUAGES.standard.concat(LANGUAGES.rare).filter(l => !(ch.languages || []).includes(l) && !ctx.fixedLanguages.includes(l));
+    body += sec(`Languages${ctx.languages ? " " + crCount(lu.languages.length, ctx.languages) : ""}`,
+      `${ctx.fixedLanguages.length ? `<div class="hint">You learn ${esc(ctx.fixedLanguages.join(", "))}.</div>` : ""}${ctx.languages ? crChecks("languages", pool, ctx.languages, null, null, src("languages")) : ""}`, "Languages");
+  }
+  // Spells
+  if (ctx.newCantrips || ctx.newPrepared) {
+    const listName = cls.toLowerCase();
+    const avail = SPELL_LIBRARY.filter(s => s.classes.includes(listName) && s.level <= ctx.maxSpell && !ch.actions.some(a => a.name === s.name) && !ctx.granted.includes(s.name)
+      && (s.level ? ctx.newPrepared : ctx.newCantrips));
+    const lvOf = n => (SPELL_LIBRARY.find(s => s.name === n) || {}).level;
+    const nC = lu.spells.filter(n => lvOf(n) === 0).length, nL = lu.spells.filter(n => lvOf(n) > 0).length;
+    let sb = `<div class="hint">${ctx.newCantrips ? `New cantrips ${crCount(nC, ctx.newCantrips)} · ` : ""}${ctx.newPrepared ? `New spells ${crCount(nL, ctx.newPrepared)} (up to level ${ctx.maxSpell})` : ""}
+      — the ${esc(cls)} table (p. ${ctx.cnt.page}) allows ${ctx.cnt.prepared} prepared${ctx.cnt.cantrips ? ` and ${ctx.cnt.cantrips} cantrips` : ""}; you have ${ctx.have.prepared}${ctx.cnt.cantrips ? ` and ${ctx.have.cantrips}` : ""}.
+      ${cls === "Wizard" ? " Two more spells go into your spellbook." : ""}</div>`;
+    for (let lvl = 0; lvl <= ctx.maxSpell; lvl++) {
+      const items = avail.filter(s => s.level === lvl);
+      if (!items.length) continue;
+      const full = lvl ? nL >= ctx.newPrepared : nC >= ctx.newCantrips;
+      sb += `<div class="hint" style="margin-top:6px"><b>${lvl ? "Level " + lvl : "Cantrips"}</b></div><div class="crgrid">${items.map(s => {
+        const on = lu.spells.includes(s.name), dis = !on && full;
+        return `<label class="crcheck${on ? " on" : ""}${dis ? " dis" : ""}"><input type="checkbox" ${on ? "checked" : ""} ${dis ? "disabled" : ""} onchange="luToggle('spells', ${jsArg(s.name)}, 0)"><span>${esc(s.name)}</span></label>`;
+      }).join("")}</div>`;
+    }
+    if (!avail.length) sb += `<div class="hint">No ${esc(cls)} spells in the app's library for these levels yet — add them by hand later.</div>`;
+    body += sec("Spells", sb, "Spells");
+  }
+  // Species: lineage spells at character level 3 / 5
+  if (ctx.needLineage || ctx.lineageSpells.length) {
+    let lb = "";
+    if (ctx.needLineage && !sheetLineage(ch)) lb += `<div class="hint">The sheet doesn't say which ${esc(ctx.sc.lineage.label)} — pick it once:</div>${crChips(ctx.sc.lineage.options.map(o => o.name), lu.lineage, "luPickLineage")}`;
+    if (ctx.lineageSpells.length) lb += `<div class="hint">You gain ${ctx.lineageSpells.map(x => `<b>${esc(x.name)}</b> (character level ${x.at})`).join(", ")} — always prepared, free once per Long Rest.</div>`;
+    body += sec(`${esc(ctx.species)}: ${esc(ctx.sc.lineage.label)}`, lb, "Species");
+  }
   showModal(`
-      <div class="closebar"><div><h2>Preview level-up</h2><span class="muted">Nothing changes until you press Apply.</span></div>
+      <div class="closebar"><div><h2>Level up</h2><span class="muted">Nothing changes until you press Apply — and ↶ undoes it.</span></div>
         <button onclick="closeModal()">✕</button></div>
-      <div class="formrow"><label>Next level in <select onchange="UI.modal.cls=this.value;renderLevelUpModal()">
+      <div class="formrow"><label>Next level in <select onchange="luClass(this.value)">
         ${choices.map(k => `<option value="${k}" ${k === p.cls ? "selected" : ""}>${k}${own.includes(k) ? ` (${classLevel(ch, k)} → ${classLevel(ch, k) + 1})` : " — multiclass"}</option>`).join("")}
       </select></label></div>
       ${p.prereqs.filter(x => !x.ok).map(x => `<div class="warnbox">⚠ Multiclassing needs ${x.abilities.map(a => ABILITY_NAMES[a]).join(" or ")} 13+ (${esc(x.cls)}) — you have ${x.have}.</div>`).join("")}
@@ -5473,33 +5774,75 @@ function renderLevelUpModal() {
       <table class="lvtable">
         ${row("Character level", p.totalBefore, p.totalAfter)}
         ${row(esc(p.cls) + " level", p.classLevel - 1 || "—", p.classLevel)}
-        ${row("Max HP", p.hp.before, p.hp.after)}
-        <tr><td></td><td class="muted">+${p.hp.gain} = ${p.hp.die} fixed (${parseInt(p.hp.die.slice(1), 10) / 2 + 1}) ${fmtMod(p.hp.con)} CON — or roll ${p.hp.die}${fmtMod(p.hp.con)}</td></tr>
+        ${row("Max HP", p.hp.before, p.hp.before + hp.gain)}
         ${row("Proficiency Bonus", fmtMod(p.pbBefore), fmtMod(p.pbAfter))}
         ${row("Hit Point Dice", hdStr(p.hitDiceBefore), hdStr(p.hitDiceAfter))}
         ${row("Spell slots", slotStr(p.slotsBefore, p.pactBefore), slotStr(p.slotsAfter, p.pactAfter))}
       </table>
       <div class="hint">${esc(p.slotSource)}</div>
       ${p.spellAbility ? `<div class="hint">Your spellcasting ability becomes ${ABILITY_NAMES[p.spellAbility]} (${esc(p.cls)} spells).</div>` : ""}
-      ${p.profs ? `<div class="hint"><b>Multiclass proficiencies:</b> ${esc(p.profs)}.</div>` : ""}
-      ${feats ? `<h3 style="margin-top:10px">New features</h3><ul style="margin:4px 0 0 18px">${feats}</ul>` : ""}
-      ${p.notes.map(n => `<div class="hint">• ${esc(n)}</div>`).join("")}
-      <div class="btnrow" style="margin-top:12px">
-        <button class="btn primary" onclick="applyLevelUp()">Apply level-up</button>
+      ${p.notes.filter(n => !/choose a subclass/.test(n) && !/no .* feature list/.test(n)).map(n => `<div class="hint">• ${esc(n)}</div>`).join("")}
+      ${body}
+      ${v.problems.filter(x => x.area === "Level").map(x => `<div class="warnbox">${esc(x.text)}</div>`).join("")}
+      <div class="btnrow" style="margin-top:14px">
+        <button class="btn primary" ${v.ok ? "" : "disabled"} onclick="applyLevelUp()">Apply level-up</button>
         <button class="btn" onclick="closeModal()">Close</button>
-      </div>`);
+      </div>
+      ${v.ok ? "" : `<div class="hint">Apply unlocks once every ⚠ above is sorted.</div>`}`);
 }
+function luPickSubclass(s) { luSet("subclass", s); }
+function luPickLineage(s) { luSet("lineage", s); }
 
+// Commit the level-up: one undo step, then classes, HP, scores, feat, skills, languages, spells,
+// lineage spells and the new class features; the choices are recorded in ch.origin.levels.
 function applyLevelUp() {
-  const ch = currentChar();
-  const p = levelUpPreview(ch, UI.modal.cls);
+  const ch = currentChar(), cls = UI.modal.cls, lu = UI.modal.lu || emptyLevelUp();
+  const v = validateLevelUp(ch, cls, lu), ctx = v.ctx, p = ctx.p;
+  if (!v.ok) return;
   if (!p.prereqOk && !confirm("The multiclass ability requirements aren't met. Apply anyway (e.g. your DM allows it)?")) return;
+  snapshot("Level up");
+  const hp = levelUpHp(ch, ctx, lu);
   ch.classes = p.after.classes;
-  ch.maxHp += p.hp.gain; ch.state.hp += p.hp.gain;
+  const row = ch.classes.find(c => c.cls === cls);
+  if (ctx.needSubclass) row.subclass = ctx.subclass;
+  for (const [ab, x] of Object.entries(lu.abilities || {})) if (+x) ch.abilities[ab] += +x;
+  ch.maxHp += hp.gain; ch.state.hp += hp.gain;
   if (p.spellAbility) ch.spellAbility = p.spellAbility;
-  const row = ch.classes.find(c => c.cls === p.cls);
-  const added = addClassFeatures(p.cls, row.subclass, row.level, ch, true);
-  logEvent(ch, `Level up: ${p.cls} ${row.level} (character level ${p.totalAfter}), +${p.hp.gain} max HP${added ? `, ${added} new feature${added === 1 ? "" : "s"}` : ""}`);
+  const origin = ch.origin || (ch.origin = {});
+  origin.choices = Object.assign({}, origin.choices, lu.choices);
+  // features of this level (all subclass features so far, if the subclass is only picked now)
+  let added = applyClassFeatures(ch, cls, row.subclass, row.level, true);
+  if (ctx.needSubclass && row.level > 3) added += applyClassFeatures(ch, cls, row.subclass, row.level);
+  const via = `${cls} ${row.level}`;
+  const f = lu.feat ? findFeat(lu.feat) : null;
+  if (f && f.asi !== "asi") applyFeat(ch, f.name, { via });
+  if (f && featBaseName(f.name) === "Resilient") ch.saveProfs = [...new Set(saveProfs(ch).concat(Object.keys(lu.abilities)))];
+  if (lu.fightingStyle) applyFeat(ch, lu.fightingStyle, { via: cls });
+  for (const c of ctx.classChoices) if (c.feat && lu.choices[c.name]) applyFeat(ch, lu.choices[c.name], { via: cls });
+  for (const s of lu.skills || []) ch.skills[s] = Math.max(ch.skills[s] || 0, 1);
+  for (const s of lu.expertise || []) ch.skills[s] = 2;
+  ch.languages = [...new Set([...(ch.languages || []), ...ctx.fixedLanguages, ...(lu.languages || [])])];
+  const tools = ((ctx.mc || {}).tools || []).concat(lu.tool ? [lu.tool] : []);
+  for (const t of tools) { const e = ch.equipment.find(x => x.name === t); if (e) e.prof = true; else ch.equipment.push({ id: uid(), name: t, qty: 1, prof: true }); }
+  const casters = ch.classes.filter(c => SPELL_COUNTS[c.cls] || classCasterType(c) !== "none");
+  for (const n of lu.spells || []) {
+    if (ch.actions.some(a => a.name === n)) continue;
+    const sp = spellFromLibrary(n, ch);
+    if (sp) { if (casters.length > 1) sp.spellClass = cls; ch.actions.push(sp); }
+  }
+  if (ctx.lin) {
+    origin.lineage = origin.lineage || ctx.lin.name;
+    origin.species = origin.species || ctx.species;
+    for (const x of ctx.lineageSpells) {
+      const sp = spellFromLibrary(x.name, ch);
+      if (sp) ch.actions.push(Object.assign(sp, { source: { type: "species", name: ctx.species, sub: ctx.lin.name }, freeCast: { uses: 1, reset: "long" } }));
+    }
+  }
+  (origin.levels = origin.levels || []).push({ level: p.totalAfter, cls, classLevel: row.level,
+    hp: typeof lu.hp === "number" ? lu.hp : "average", feat: lu.feat || "", abilities: Object.assign({}, lu.abilities) });
+  const bits = [`+${hp.gain} max HP`, added && `${added} new feature${added === 1 ? "" : "s"}`, f && featBaseName(f.name),
+    (lu.spells || []).length && `${lu.spells.length} spell${lu.spells.length === 1 ? "" : "s"}`].filter(Boolean);
+  logEvent(ch, `Level up: ${cls} ${row.level} (character level ${p.totalAfter}) — ${bits.join(", ")}`);
   saveDB(); closeModal(); render();
 }
 
@@ -5711,7 +6054,7 @@ function editCharacterHtml(ch) {
     </div>${multi && i > 0 && CLASS_INFO[c.cls] ? `<div class="hint">As a multiclass ${esc(c.cls)} you gain: ${esc(CLASS_INFO[c.cls].multiProfs)}.</div>` : ""}`).join("")}
     ${multi ? multiclassPrereqHtml(ch) : ""}
     <div class="btnrow">
-      <button class="btn small" onclick="openLevelUp()">🔍 Preview level-up</button>
+      <button class="btn small" onclick="openLevelUp()">⬆ Level up…</button>
       <button class="btn small" onclick="addClass()">＋ Add class (multiclass)</button>
     </div>
   </fieldset>
@@ -6483,13 +6826,13 @@ function crBlank() {
 }
 
 // A grid of toggles. `why(item)` returns a reason the item can't be picked (shown, disabled).
-function crChecks(key, items, max, why, label) {
-  const d = crDraft(), list = d[key] || [];
+function crChecks(key, items, max, why, label, src) {
+  const list = src ? src.list : (crDraft()[key] || []), toggle = src ? src.toggle : "crToggle";
   return `<div class="crgrid">${items.map(it => {
     const on = list.includes(it), reason = !on && why ? why(it) : "";
     const full = !on && max > 1 && list.length >= max;
     return `<label class="crcheck${on ? " on" : ""}${reason || full ? " dis" : ""}"><input type="checkbox" ${on ? "checked" : ""} ${reason || full ? "disabled" : ""}
-      onchange="crToggle('${key}', ${jsArg(it)}, ${max || 0})"><span>${esc(label ? label(it) : it)}${reason ? `<small>${esc(reason)}</small>` : ""}</span></label>`;
+      onchange="${toggle}('${key}', ${jsArg(it)}, ${max || 0})"><span>${esc(label ? label(it) : it)}${reason ? `<small>${esc(reason)}</small>` : ""}</span></label>`;
   }).join("")}</div>`;
 }
 const crChips = (items, current, onpick, label) => `<div class="crchips">${items.map(it =>
@@ -6708,7 +7051,7 @@ function crSpells(d) {
   if (!nC && !nL) return out + `<div class="hint">A level-1 ${esc(d.cls)} has no spells to choose.</div>`;
   if (+d.level > 1) return out + crSpellsHigher(d, fromSpecies);
   const list = d.cls.toLowerCase(), libC = SPELL_LIBRARY.filter(s => s.level === 0 && s.classes.includes(list) && !fromSpecies.includes(s.name));
-  const libL = SPELL_LIBRARY.filter(s => s.level === 1 && s.classes.includes(list));
+  const libL = SPELL_LIBRARY.filter(s => s.level === 1 && s.classes.includes(list) && !grantedSpellNames(d.cls, d.subclass, 1, 1).includes(s.name));
   const n = lv => d.spells.filter(x => (SPELL_LIBRARY.find(s => s.name === x) || {}).level === lv).length;
   const toggleLv = (lv, max, items) => `<div class="crgrid">${items.map(s => {
     const on = d.spells.includes(s.name), full = !on && n(lv) >= max;
@@ -6726,7 +7069,8 @@ function crSpells(d) {
 // Above level 1: every library spell of the class up to the highest castable level, grouped.
 function crSpellsHigher(d, fromSpecies) {
   const top = draftMaxSpellLevel(d), list = d.cls.toLowerCase();
-  const avail = SPELL_LIBRARY.filter(s => s.classes.includes(list) && s.level <= top && !fromSpecies.includes(s.name));
+  const granted = grantedSpellNames(d.cls, d.subclass, 1, +d.level);
+  const avail = SPELL_LIBRARY.filter(s => s.classes.includes(list) && s.level <= top && !fromSpecies.includes(s.name) && !granted.includes(s.name));
   const hasCantrips = (CLASS_CORE[d.cls].level1.cantrips || 0) > 0;
   if (!top && !hasCantrips) return `<div class="hint">A ${esc(d.cls)} doesn't cast spells${THIRD_CASTER_SUBCLASSES[d.cls] ? ` (unless ${esc(THIRD_CASTER_SUBCLASSES[d.cls])})` : ""}.</div>`;
   const cnt = spellCounts(d.cls, +d.level, d.choices) || { cantrips: 0, prepared: 0 };
@@ -6782,27 +7126,9 @@ function crLevels(d, v) {
   const taken = [];
   for (const l of due) {
     const pick = d.levels.find(x => +x.level === l) || {}, f = pick.feat ? findFeat(pick.feat) : null;
-    const pool = FEAT_LIBRARY.filter(x => x.cat === "General" || x.cat === "Origin" || (l === 19 && x.cat === "Epic Boon")
-      || (x.cat === "Fighting Style" && ["Fighter", "Paladin", "Ranger"].includes(d.cls)));
-    const opt = x => { const n = featBaseName(x.name), bad = featProblems(d, x, l, scores, taken).length;
-      return `<option value="${esc(n)}" ${pick.feat === n ? "selected" : ""}>${esc(n)}${bad ? " ✗" : ""}</option>`; };
-    const groups = ["General", "Origin", "Fighting Style", "Epic Boon"].map(c => [c, pool.filter(x => x.cat === c)]).filter(([, l]) => l.length);
-    let abil = "";
     const inc = Object.entries(pick.abilities || {}).filter(([, x]) => +x);
-    if (f && f.asi === "asi") {
-      const a1 = inc[0] ? inc[0][0] : "", a2 = inc[0] && +inc[0][1] === 2 ? a1 : (inc[1] ? inc[1][0] : "");
-      const sel = (cur, which) => `<select onchange="crLevelAsi(${l}, ${which}, this.value)"><option value="">—</option>${ABILITIES.map(a => `<option value="${a}" ${cur === a ? "selected" : ""}>+1 ${ABILITY_NAMES[a]}</option>`).join("")}</select>`;
-      abil = `<label>Scores (same twice = +2) <span style="display:flex;gap:6px">${sel(a1, 1)}${sel(a2, 2)}</span></label>`;
-    } else if (f && f.asi) {
-      const allowed = featAsiChoices(d, f, taken), cur = inc[0] ? inc[0][0] : "";
-      abil = `<label>+1 to <select onchange="crLevelAb(${l}, this.value)"><option value="">—</option>${allowed.map(a => `<option value="${a}" ${cur === a ? "selected" : ""}>${ABILITY_NAMES[a]} (${scores[a]})</option>`).join("")}</select></label>`;
-    }
-    const req = f && f.req ? [f.req.abilities && f.req.abilities.map(a => a.toUpperCase()).join(" or ") + " 13+", f.req.other].filter(Boolean).join(", ") : "";
     const probs = (v.steps.levels || []).filter(p => p.startsWith(`Level ${l}:`) || p.startsWith(`Level ${l},`));
-    out += `<div class="crlevel${probs.length ? " bad" : pick.feat ? " ok" : ""}"><div class="formrow" style="margin:0;align-items:flex-end">
-        <label><b>Level ${l}</b><select onchange="crLevelFeat(${l}, this.value)"><option value="">— choose —</option>
-          ${groups.map(([c, list]) => `<optgroup label="${esc(c)}">${list.map(opt).join("")}</optgroup>`).join("")}</select></label>${abil}</div>
-        ${f ? `<div class="hint">${esc(f.description || "")}${req ? ` <i>Needs ${esc(req)}.</i>` : ""} PHB p. ${f.page}.</div>` : ""}</div>`;
+    out += featRowHtml({ d, l, label: `Level ${l}`, pick, scores, taken, bad: probs.length, on: { feat: "crLevelFeat", ab: "crLevelAb", asi: "crLevelAsi" } });
     if (f) {   // advance the running scores like the validator does
       for (const [ab, x] of inc) scores[ab] += +x;
       taken.push({ feat: f, level: l, ab: inc.length ? inc[0][0] : null });
@@ -6810,6 +7136,33 @@ function crLevels(d, v) {
   }
   out += `<div class="hint">✗ = you don't qualify (yet). Feats come in level order, so an earlier one can unlock a later one.</div>`;
   return out;
+}
+// One "Ability Score Improvement or feat" pick (creation Levels step and the level-up dialog).
+// d: feat context for featProblems (cls, subclass, choices, extra training / saves); l: the
+// character level the feat is taken at; on: handler names called as on.feat(l, name),
+// on.ab(l, ability), on.asi(l, 1|2, ability).
+function featRowHtml({ d, l, label, pick, scores, taken, bad, on }) {
+  const f = pick.feat ? findFeat(pick.feat) : null;
+  const pool = FEAT_LIBRARY.filter(x => x.cat === "General" || x.cat === "Origin" || (l >= 19 && x.cat === "Epic Boon")
+    || (x.cat === "Fighting Style" && ["Fighter", "Paladin", "Ranger"].includes(d.cls)));
+  const opt = x => { const n = featBaseName(x.name), no = featProblems(d, x, l, scores, taken).length;
+    return `<option value="${esc(n)}" ${pick.feat === n ? "selected" : ""}>${esc(n)}${no ? " ✗" : ""}</option>`; };
+  const groups = ["General", "Origin", "Fighting Style", "Epic Boon"].map(c => [c, pool.filter(x => x.cat === c)]).filter(([, g]) => g.length);
+  let abil = "";
+  const inc = Object.entries(pick.abilities || {}).filter(([, x]) => +x);
+  if (f && f.asi === "asi") {
+    const a1 = inc[0] ? inc[0][0] : "", a2 = inc[0] && +inc[0][1] === 2 ? a1 : (inc[1] ? inc[1][0] : "");
+    const sel = (cur, which) => `<select onchange="${on.asi}(${l}, ${which}, this.value)"><option value="">—</option>${ABILITIES.map(a => `<option value="${a}" ${cur === a ? "selected" : ""}>+1 ${ABILITY_NAMES[a]} (${scores[a]})</option>`).join("")}</select>`;
+    abil = `<label>Scores (same twice = +2) <span style="display:flex;gap:6px">${sel(a1, 1)}${sel(a2, 2)}</span></label>`;
+  } else if (f && f.asi) {
+    const allowed = featAsiChoices(d, f, taken), cur = inc[0] ? inc[0][0] : "";
+    abil = `<label>+1 to <select onchange="${on.ab}(${l}, this.value)"><option value="">—</option>${allowed.map(a => `<option value="${a}" ${cur === a ? "selected" : ""}>${ABILITY_NAMES[a]} (${scores[a]})</option>`).join("")}</select></label>`;
+  }
+  const req = f && f.req ? [f.req.abilities && f.req.abilities.map(a => a.toUpperCase()).join(" or ") + " 13+", f.req.other].filter(Boolean).join(", ") : "";
+  return `<div class="crlevel${bad ? " bad" : pick.feat ? " ok" : ""}"><div class="formrow" style="margin:0;align-items:flex-end">
+      <label><b>${esc(label)}</b><select onchange="${on.feat}(${l}, this.value)"><option value="">— choose —</option>
+        ${groups.map(([c, g]) => `<optgroup label="${esc(c)}">${g.map(opt).join("")}</optgroup>`).join("")}</select></label>${abil}</div>
+      ${f ? `<div class="hint">${esc(f.description || "")}${req ? ` <i>Needs ${esc(req)}.</i>` : ""} PHB p. ${f.page}.</div>` : ""}</div>`;
 }
 function crLevelPick(l) {
   const d = crDraft();
@@ -6973,7 +7326,8 @@ function auditCharacter(ch) {
     const trained = draftTraining({ cls: main.cls, choices: (ch.origin || {}).choices }, feats.map(x => ({ feat: findFeat(featBaseName(x.name)) || { name: x.name } })));
     if (a && a.cat && !trained.has(a.cat.toLowerCase())) {
       // An old sheet doesn't record Divine / Primal Order: Protector (Heavy) or Warden (Medium) may explain it.
-      const order = !ch.origin && ((main.cls === "Cleric" && a.cat === "Heavy" && "Divine Order: Protector") || (main.cls === "Druid" && a.cat === "Medium" && "Primal Order: Warden"));
+      const oc = (ch.origin || {}).choices || {};
+      const order = !oc["Divine Order"] && !oc["Primal Order"] && ((main.cls === "Cleric" && a.cat === "Heavy" && "Divine Order: Protector") || (main.cls === "Druid" && a.cat === "Medium" && "Primal Order: Warden"));
       F(order ? "info" : "warn", "Armor Class", `${main.cls} has no training with ${a.cat} armor${order ? ` unless you chose ${order}` : ""} — without training you have Disadvantage on STR/DEX rolls and can't cast spells.`);
     }
   } else if (main.cls === "Barbarian" || main.cls === "Monk") {
@@ -7004,6 +7358,14 @@ function auditCharacter(ch) {
     if (r.prepared > r.wantPrepared) F("warn", "Spells", `${r.prepared} prepared ${r.cls} spells — the table allows ${r.wantPrepared} at level ${ch.classes.find(c => c.cls === r.cls).level} (p. ${r.page}).`);
     else F(r.prepared === r.wantPrepared ? "ok" : "info", "Spells", `${r.cls}: ${r.prepared} / ${r.wantPrepared} prepared${r.wantCantrips ? `, ${r.cantrips} / ${r.wantCantrips} cantrips` : ""}.`);
     if (r.cantrips > r.wantCantrips) F("warn", "Spells", `${r.cantrips} ${r.cls} cantrips — the table allows ${r.wantCantrips}.`);
+  }
+
+  // Lineage spells: free once per Long Rest (Elf, Gnome, Tiefling)
+  const lin = sheetLineage(ch);
+  if (lin) for (const [at, n] of Object.entries(lin.spells || {})) {
+    const a = ch.actions.find(x => x.name === n);
+    if (L >= +at && !a) F("warn", "Spells", `${n} (${lin.name}, character level ${at}) isn't on the sheet.`);
+    else if (a && !a.freeCast) F("warn", "Spells", `${n} is a ${lin.name} spell: tick "Free cast without a slot" (1 × Long Rest) on it in Edit → Actions.`);
   }
 
   // Class features from the library that aren't on the sheet

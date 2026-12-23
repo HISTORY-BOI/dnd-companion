@@ -1,6 +1,6 @@
 # Plan: character creation dialog (#37)
 
-Status: done (phases 1–5) · phase 6 proposed · Roadmap: #37 · Rules: PHB 2024 chapter 2 (pp. 34–43), class "Core
+Status: done (phases 1–6) · Roadmap: #37 · Rules: PHB 2024 chapter 2 (pp. 34–43), class "Core
 Traits" boxes in chapter 3, species and backgrounds in chapter 4.
 
 ## Why
@@ -143,7 +143,7 @@ page image.
    Alert card, prepared spells, class features missing from the sheet. A character built by the
    dialog audits without warnings (a test).
 
-## Phase 6 (proposed): a level-up dialog on the same pieces
+## Phase 6 ✅: a level-up dialog on the same pieces
 
 The current "Preview level-up" sheet (`levelUpPreview` / `applyLevelUp`) shows HP, slots and the
 new features and applies them, but asks for nothing: no subclass, no feat, no rolled HP, no new
@@ -180,3 +180,17 @@ the rest.
    gives. Check with the DM.
 5. **Audit existing characters:** yes, as a button running `validateDraft` against a sheet
    (after phase 3).
+
+*As built:* the "Preview level-up" sheet became the level-up dialog (Edit → "⬆ Level up…"); the
+table at its top is unchanged, the choices sit below it and Apply unlocks when `validateLevelUp`
+has nothing left. Shared with creation: the feat row (`featRowHtml`, now with handler names), the
+toggle grids (`crChecks` with a `src`), `featProblems`/`featAsiChoices` (they take a feat context
+with extra armor training, the sheet's saves and "any casting class", so multiclass sheets work),
+`spellCounts`, `draftMaxSpellLevel`. New: `MULTICLASS_PICKS` (Bard skill + instrument, Ranger /
+Rogue skill, Rogue Thieves' Tools), `grantedSpellNames` (Hunter's Mark from Favored Enemy is never
+a pick — fixed in the creation dialog too), HP with the 2024 rule that a CON modifier change
+applies to every earlier level. Found on the way: the builder kept a subclass on a level-1/2
+draft (now only from 3); Finarfin's lineage spells, added by hand without free casts, counted as
+prepared Ranger spells — species/lineage spells and anything with free casts never count now, and
+the audit asks to tick the free cast on lineage spells.
+

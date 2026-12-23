@@ -562,6 +562,55 @@ applyClassFeatures(ranger, "Ranger", "", 1);
 check("prepared summary: Hunter's Mark from Favored Enemy doesn't count", preparedSummary(ranger)[0].prepared === 0 && ranger.actions.some(a => a.name === "Hunter's Mark"));
 function crSuggestedForTest(cls) { return Object.fromEntries(ABILITIES.map((ab, i) => [ab, STANDARD_ARRAY_BY_CLASS[cls][i]])); }
 
+// Phase 6: level-up dialog on the creation pieces (roadmap #39).
+{
+const lu = patch => Object.assign(emptyLevelUp(), patch || {});
+const r5 = buildCharacter(elf());                                     // Rogue 5 Assassin, Wood Elf
+const v6 = validateLevelUp(r5, "Rogue", lu());
+check("Rogue 6: two more Expertise, no feat", v6.ctx.expertise === 2 && !v6.ctx.asi && v6.problems.some(p => /Choose 2 skills for Expertise/.test(p.text)));
+check("Rogue 6 with Expertise picks is valid", validateLevelUp(r5, "Rogue", lu({ expertise: ["Acrobatics", "Deception"] })).ok);
+check("Expertise twice is refused", validateLevelUp(r5, "Rogue", lu({ expertise: ["Stealth", "Deception"] })).problems.some(p => /Stealth already has Expertise/.test(p.text)));
+check("HP: fixed 5 + CON 1 = 6", levelUpHp(r5, v6.ctx, lu()).gain === 6);
+const r7 = buildCharacter(Object.assign(elf(), { level: 7, expertise: ["Stealth", "Sleight of Hand", "Acrobatics", "Deception"] }));
+const v8 = f => validateLevelUp(r7, "Rogue", lu(f));
+check("Rogue 8: feat level", v8().ctx.asi && v8().problems.some(p => /choose an Ability Score Improvement/.test(p.text)));
+check("level-up feat: no repeat, training checked", v8({ feat: "Sharpshooter", abilities: { dex: 1 } }).problems.some(p => /already taken/.test(p.text))
+  && v8({ feat: "Heavy Armor Master", abilities: { str: 1 } }).problems.some(p => /Heavy Armor Training/.test(p.text)));
+check("level-up ASI: +2 DEX valid at 18, refused past 20", v8({ feat: "Ability Score Improvement", abilities: { dex: 2 } }).ok
+  && (() => { const c = JSON.parse(JSON.stringify(r7)); c.abilities.dex = 19; return validateLevelUp(c, "Rogue", lu({ feat: "Ability Score Improvement", abilities: { dex: 2 } })).problems.some(p => /would be 21/.test(p.text)); })());
+const conUp = v8({ feat: "Ability Score Improvement", abilities: { con: 1, dex: 1 } });
+check("HP: CON 13→14 raises the earlier 7 levels too: 5+2 + 7 = 14", levelUpHp(r7, conUp.ctx, lu({ feat: "Ability Score Improvement", abilities: { con: 1, dex: 1 } })).gain === 14);
+check("HP: Tough newly taken = +2 × 8", levelUpHp(r7, v8().ctx, lu({ feat: "Tough" })).parts.some(([l, x]) => /Tough \(new\)/.test(l) && x === 16));
+check("HP: rolled value must fit the die", validateLevelUp(r5, "Rogue", lu({ expertise: ["Acrobatics", "Deception"], hp: 9 })).problems.some(p => /1–8/.test(p.text)));
+// lineage spells on an old-style sheet: inferred from Druidcraft
+const r2 = buildCharacter(Object.assign(elf(), { level: 2, levels: [] }));
+delete r2.origin; r2.actions = r2.actions.filter(a => a.name !== "Longstrider");
+const v3 = validateLevelUp(r2, "Rogue", lu({ subclass: "Assassin" }));
+check("old sheet: Wood Elf inferred, Longstrider due at character level 3", v3.ctx.lin && v3.ctx.lin.name === "Wood Elf" && v3.ctx.lineageSpells.map(x => x.name).join() === "Longstrider");
+check("subclass required at 3", validateLevelUp(r2, "Rogue", lu()).problems.some(p => /choose a subclass/.test(p.text)) && v3.ok, JSON.stringify(v3.problems));
+const hi = JSON.parse(JSON.stringify(r2)); hi.actions = hi.actions.filter(a => a.name !== "Druidcraft");
+check("lineage unknown → asked once", validateLevelUp(hi, "Rogue", lu({ subclass: "Assassin" })).problems.some(p => /Which Elven Lineage/.test(p.text))
+  && validateLevelUp(hi, "Rogue", lu({ subclass: "Assassin", lineage: "High Elf" })).ctx.lineageSpells[0].name === "Detect Magic");
+// spells: Cleric 1 → 2 can prepare one more; level-2 spells only from Cleric 3
+const c1 = buildCharacter(Object.assign(emptyDraft(), { name: "C", level: 1, cls: "Cleric", skills: ["History", "Medicine"], choices: { "Divine Order": "Thaumaturge" },
+  background: "Soldier", bonus: { str: 2, dex: 1 }, species: "Dwarf", languages: ["Common", "Dwarvish", "Giant"], base: crSuggestedForTest("Cleric"),
+  spells: ["Guidance", "Sacred Flame", "Thaumaturgy", "Light", "Bless", "Cure Wounds", "Guiding Bolt", "Shield of Faith"] }));
+const vc = validateLevelUp(c1, "Cleric", lu());
+check("Cleric 2: one more prepared spell, no new cantrip (Thaumaturge counted)", vc.ctx.newPrepared === 1 && vc.ctx.newCantrips === 0 && vc.ctx.maxSpell === 1, JSON.stringify([vc.ctx.newPrepared, vc.ctx.newCantrips, vc.ctx.have]));
+check("Cleric 2: Aid (level 2) refused, two new spells refused", validateLevelUp(c1, "Cleric", lu({ spells: ["Aid"] })).problems.some(p => /casts up to level 1/.test(p.text))
+  && validateLevelUp(c1, "Cleric", lu({ spells: ["Command", "Sanctuary"] })).problems.some(p => /2 new spells — you can prepare 1 more/.test(p.text)));
+check("Hunter's Mark (Favored Enemy) is never a pick: level-up and creation",
+  validateLevelUp(r5, "Ranger", lu({ skills: ["Survival"], spells: ["Hunter's Mark"] })).problems.some(p => /comes with this level's features/.test(p.text))
+  && validateDraft(Object.assign(emptyDraft(), { name: "R", level: 1, cls: "Ranger", spells: ["Hunter's Mark"] })).steps.spells.some(p => /comes with a Ranger feature/.test(p)));
+check("Ranger multiclass: 2 new prepared spells for a sheet whose lineage spells were added by hand",
+  (() => { const c = JSON.parse(JSON.stringify(r5)); c.actions.forEach(a => { if (a.kind === "spell" && a.source && a.source.type === "species") { a.source = { type: "spell", name: a.name }; delete a.freeCast; } }); delete c.origin;
+    return validateLevelUp(c, "Ranger", lu()).ctx.newPrepared === 2; })());
+// multiclass into Rogue: one Rogue skill, Expertise at Rogue 1, Thieves' Cant + 1 language
+const vm = validateLevelUp(c1, "Rogue", lu());
+check("multiclass Rogue 1: skill, 2 Expertise, Thieves' Cant + 1 language", vm.ctx.mc && vm.ctx.expertise === 2 && vm.ctx.fixedLanguages.join() === "Thieves' Cant" && vm.ctx.languages === 1
+  && ["Multiclassing into Rogue", "Expertise", "language"].every(w => vm.problems.some(p => p.text.includes(w))));
+}
+
 // Every class at level 1: standard array by class, option A, a Dwarf Soldier.
 const results = [];
 for (const cls of Object.keys(CLASS_CORE)) {

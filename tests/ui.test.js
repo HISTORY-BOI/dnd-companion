@@ -119,7 +119,7 @@ setTimeout(() => {
     w.eval(`DB.currentId = DB.characters.find(c => c.name.startsWith("Sylas")).id; UI.tab="edit"; UI.editTab="character"; render()`);
     const editHtml = () => d.querySelector("#view-edit").innerHTML;
     check("single class: no multiclass UI", !/Hit Die<\/span>|Multiclass requirements|Cast as/.test(editHtml()) && /Hit die <select/.test(editHtml()));
-    check("preview button present", /Preview level-up/.test(editHtml()));
+    check("level-up button present", /Level up…/.test(editHtml()));
     const sylBefore = JSON.stringify(w.currentChar());
     w.openLevelUp();
     w.eval(`UI.modal.cls = "Ranger"; renderLevelUpModal()`);
@@ -127,6 +127,9 @@ setTimeout(() => {
     check("preview modal shows Ranger features + slots", /Favored Enemy/.test(lv) && /2×L1/.test(lv) && /Martial weapons/.test(lv), lv.slice(0, 300));
     check("preview modal warns about WIS 13 (Sylas has 13 — ok)", /Requirements met/.test(lv));
     check("preview changes nothing", JSON.stringify(w.currentChar()) === sylBefore);
+    check("Apply locked until the multiclass skill is picked", d.querySelector("#modalRoot button.primary").disabled && /choose 1 skill/.test(d.querySelector("#modalRoot").textContent));
+    w.luToggle("skills", "Survival", 1);
+    check("…then unlocked", !d.querySelector("#modalRoot button.primary").disabled, w.eval("JSON.stringify(validateLevelUp(currentChar(), 'Ranger', UI.modal.lu).problems)"));
     w.applyLevelUp();
     const syl = w.currentChar();
     check("apply: Rogue 5 / Ranger 1", syl.classes.length === 2 && syl.classes[1].cls === "Ranger" && syl.classes[1].level === 1);
@@ -499,6 +502,30 @@ setTimeout(() => {
     w.crSet("level", "3");
     check("lowering the level drops later picks and rolls", G("UI.modal.draft.levels.length") === 0 && G("UI.modal.draft.hp.length") === 2);
     w.closeModal();
+    // phase 6: the level-up dialog on a dialog-built character
+    G(`(() => { const c = buildCharacter(Object.assign(emptyDraft(), { name: "LU Elf", level: 5, cls: "Rogue", subclass: "Assassin",
+      skills: ["Acrobatics", "Athletics", "Deception", "Investigation"], expertise: ["Stealth", "Sleight of Hand"], background: "Criminal",
+      bonus: { dex: 2, int: 1 }, species: "Elf", lineage: "Wood Elf", spellAbility: "wis", speciesSkills: ["Insight"],
+      languages: ["Common", "Elvish", "Dwarvish", "Halfling"], method: "points", base: { str: 12, dex: 15, con: 13, int: 12, wis: 10, cha: 8 },
+      levels: [{ level: 4, feat: "Sharpshooter", abilities: { dex: 1 } }] }));
+      DB.characters.push(c); DB.currentId = c.id; UI.tab = "sheet"; render(); })()`);
+    const hpBefore = G("currentChar().maxHp");
+    w.openLevelUp();
+    const lvm = () => d.querySelector("#modalRoot .modal-body");
+    check("level-up dialog: Expertise section, Apply locked", /Expertise/.test(lvm().textContent) && lvm().querySelector("button.primary").disabled);
+    w.luToggle("expertise", "Acrobatics", 2); w.luToggle("expertise", "Deception", 2);
+    w.luHpMode("roll");
+    check("roll mode waits for a roll", lvm().querySelector("button.primary").disabled && /Roll your d8/.test(lvm().textContent));
+    w.luHpSet("7");
+    check("rolled 7: +8 shown, Apply unlocked", /\+8 max HP/.test(lvm().textContent) && !lvm().querySelector("button.primary").disabled);
+    w.applyLevelUp();
+    check("applied: Rogue 6, Expertise, +8 HP, recorded", G(`(() => { const c = currentChar(); return c.classes[0].level === 6 && c.skills.Acrobatics === 2 && c.skills.Deception === 2
+      && c.maxHp === ${hpBefore} + 8 && c.origin.levels.slice(-1)[0].hp === 7; })()`));
+    check("applied: Rogue 6 features on the sheet, logged", G(`currentChar().state.log.some(l => /Level up: Rogue 6/.test(l.msg))`));
+    w.undoLast();
+    check("↶ undoes the whole level-up", G("currentChar().classes[0].level") === 5 && G("currentChar().skills.Acrobatics") === 1 && G("currentChar().maxHp") === hpBefore);
+    w.menuAction("delete");
+
     // phase 5: dice, prepared line, audit
     w.menuAction("new"); go("abilities"); w.crPickMethod("roll"); w.crRoll();
     check("4d6: six rolls of four dice, the lowest struck", modal().querySelectorAll(".crroll").length === 6 && modal().querySelectorAll(".die.dropped").length === 6 && modal().querySelector(".crdice.fresh"));

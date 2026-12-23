@@ -116,7 +116,7 @@ Structural differences to the other tools rather than single features. Agreed or
 - DiceCloud: https://github.com/ThaumRystra/DiceCloud
 - Foundry Automated Conditions 5e: https://foundryvtt-hub.com/package/automated-conditions-5e
 
-- [ ] **39. Level-up dialog on the creation pieces** — replace the "Preview level-up" sheet with a
+- [x] **39. Level-up dialog on the creation pieces** — replace the "Preview level-up" sheet with a
   guided dialog that reuses the Levels step: HP fixed or rolled, subclass at 3, the ASI/feat picker
   with its prerequisite checks, Expertise / language picks, new spells against the class table,
   lineage spells at character levels 3 and 5. Plan: `docs/plan-creation.md` → phase 6.

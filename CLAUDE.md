@@ -88,7 +88,7 @@ Decisions already made with the user (don't relitigate):
   every action/option carries `source: {type: class|species|feat|item|spell|custom, name,
   sub?, via?}` (v7; set by the creating helper, `inferSource()` only for migration / hand-made
   data — `fromClass` is gone). `classItems()` and the Features groups read `source`. `levelUpPreview(ch, cls)` is pure
-  (works on a copy) and feeds the "Preview level-up" modal; `applyLevelUp()` commits it.
+  (works on a copy) and stays the engine (slots, Hit Dice, 13+ prerequisites) of the level-up dialog.
   Actions/options order is user-sorted (drag & drop or ▲▼ in the Edit lists) — don't re-sort.
   The Edit lists only *display* it in groups (`editGroup()`: weapons, spells, per class, species,
   feats, items, custom); ▲▼ and drag & drop move within a group.
@@ -181,6 +181,19 @@ Decisions already made with the user (don't relitigate):
 - `SPELL_COUNTS` (§1, 8 casting classes × 20 levels) + `spellCounts(cls, level, choices)` feed the
   creation dialog and the sheet's "Prepared n / m" line (`preparedSummary(ch)`): spells whose
   `source.type` is class / species / feat are always prepared and don't count.
+- Level-up dialog (roadmap #39, Edit → "⬆ Level up…"): `UI.modal = {kind:"levelup", cls, lu}` with a
+  level-up draft (`emptyLevelUp()`: hp, subclass, feat + abilities, fightingStyle, expertise,
+  languages, skills/tool for a new class (`MULTICLASS_PICKS`), choices, spells, lineage).
+  `levelUpContext(ch, cls, lu)` (pure) works out what this level asks for, reusing the creation
+  helpers (`featProblems`/`featAsiChoices` via `sheetFeatContext`, `featRowHtml`, `crChecks(…, src)`,
+  `spellCounts`, `draftMaxSpellLevel`, `grantedSpellNames`, `SPECIES_CHOICES`); `validateLevelUp`
+  gates Apply; `levelUpHp` = fixed/roll + CON, CON change × earlier levels, Dwarf, Tough, Boon of
+  Fortitude. `applyLevelUp()` takes one `snapshot` (↶ undoes it all) and records the choices in
+  `ch.origin.levels` — so `ch.origin` can now exist partially on old sheets (don't read its
+  presence as "built by the dialog"). Old sheets: species from species-sourced traits
+  (`sheetSpecies`), lineage from its cantrips on the sheet (`sheetLineage`), else asked once.
+- Prepared count: spells with `freeCast` or belonging to the sheet's species/lineage
+  (`speciesSpellNames`) are always prepared and don't count, however they were added.
 - `auditCharacter(ch)` (pure, findings `{level: ok|warn|info, area, text}`) behind the header menu
   "✓ Check against the rules" (`openAudit`). A dialog-built character must audit without warnings
   (test) — keep the two in step when a rule changes.
