@@ -582,6 +582,17 @@ setTimeout(() => {
     w.openAction(fsId);
     check("Use dialog: the extra damage is pre-ticked", /Fire Spear: extra damage/.test(d.querySelector("#modalRoot").textContent) && G(`UI.modal.sel.opts.size`) >= 1);
     w.closeModal();
+    // modes + charges on the Fire Spear
+    w.openItem(G(`currentChar().equipment.find(e => e.name === "Fire Spear").id`));
+    w.itemSetCharges("max", 3); w.addItemPart("mode");
+    w.closeModal();
+    w.openAction(fsId);
+    const mt = () => [...d.querySelectorAll("#modalRoot .seg.modes button")].map(b => b.textContent);
+    check("Use dialog: modes One-handed, Two-handed, Thrown, Special", mt().join("|") === "One-handed|Two-handed (1d8)|Thrown (20/60 ft)|Special", mt());
+    w.pickMode(3);
+    check("Special mode: a save, costs 1 charge, the hit-only extra damage is unticked", /Dexterity save vs\. DC 15/.test(d.querySelector("#modalRoot").textContent) && /1 charge of Fire Spear/.test(d.querySelector("#modalRoot").textContent) && G(`UI.modal.sel.opts.size`) === 0);
+    w.doCommit();
+    check("charge spent: ⚡ 2/3 on the Equipment row", /⚡ 2\/3/.test([...d.querySelectorAll("#view-sheet .equiprow")].find(r => /Fire Spear/.test(r.textContent)).textContent));
     w.removeEquip(G(`currentChar().equipment.findIndex(e => e.name === "Fire Spear")`));
     check("deleting the item removes its parts (confirmed)", !G(`currentChar().actions.some(a => /^Fire Spear/.test(a.name)) || currentChar().options.some(o => /^Fire Spear/.test(o.name))`));
 

@@ -78,7 +78,11 @@ Decisions already made with the user (don't relitigate):
   an inactive item's attacks stay in Actions greyed out (`partActive`). Weapons are created as
   row + linked attack (`addWeaponItem`); `applies.mode:"item"` = every attack of that item; the
   item panel (`openItem`, ⚙ on a row / "＋ Magic item") builds parts. `base` = the library
-  weapon/armor a renamed item is (`itemKind`). Actions may carry `dcFixed` (a save DC like 15), `coins{pp,gp,ep,sp,cp}`, `languages[]` (strings; quick-pick from
+  weapon/armor a renamed item is (`itemKind`). Actions may carry `dcFixed` (a save DC like 15),
+  `itemCharges` (cost from `item.charges {max, reset: long|short|dawn, regain}`, spent in
+  `state.charges[itemId]`, `restoreCharges` on rests) and `modes[]`; `actionModes(ch, a)` = "Normal"
+  + Versatile/Thrown derived from the library weapon + custom modes, `effectiveAction(ch, a, i)` is
+  what the Use dialog resolves (same id; mode fields override damage/attack/save/DC/time/charges), `coins{pp,gp,ep,sp,cp}`, `languages[]` (strings; quick-pick from
   `LANGUAGES`, any custom name allowed), `notes` (free text, saved on input without re-render),
   `resources[{id,name,max,reset,style}]`, `actions[]`, `options[]`,
   `portrait` (data-URI or null), `saveProfs` (optional ability list; unset = first class's

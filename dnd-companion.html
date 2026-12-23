@@ -592,6 +592,8 @@ details.editgroup > summary .count { font-weight: 500; opacity: .7; }
 .acline { font-size: 13px; margin: -4px 0 8px; }
 .worntag.attune.on { background: #7a4dd8; }
 .partcount { font-size: 11px; }
+.charges { font-size: 13px; color: #b07800; white-space: nowrap; }
+.seg.modes button { white-space: nowrap; }
 .eqgear { font: inherit; background: none; border: none; color: var(--ink-soft); font-size: 15px; padding: 2px 6px; cursor: pointer; }
 .actionitem.inactive { opacity: .5; }
 .itempart { display: flex; align-items: center; gap: 8px; padding: 7px 0; box-shadow: 0 .5px 0 var(--line); font-size: 14px; }
@@ -3042,7 +3044,8 @@ function renderItemPanel() {
   if (!e) { closeModal(); return; }
   const parts = itemParts(ch, e), st = itemState(ch, e), w = libraryWeapon(itemKind(e)), armor = isArmorItem(e);
   const part = (x, type) => {
-    const summary = type === "action" ? (actionDamageSummary(ch, x).main.replace(/<[^>]+>/g, "") + " " + (x.attack === "save" ? `${(x.saveAbility || "").toUpperCase()} save${x.dcFixed ? " DC " + x.dcFixed : ""}` : ""))
+    const summary = type === "action" ? (actionDamageSummary(ch, x).main.replace(/<[^>]+>/g, "") + " " + (x.attack === "save" ? `${(x.saveAbility || "").toUpperCase()} save${x.dcFixed ? " DC " + x.dcFixed : ""}` : "")
+        + ((x.modes || []).length ? ` · modes: ${x.modes.map(md => md.name).join(", ")}` : "") + (x.itemCharges ? ` · ${x.itemCharges} charge${x.itemCharges > 1 ? "s" : ""}` : ""))
       : [x.effects && x.effects.attackBonus ? `+${x.effects.attackBonus} to hit` : "", ...((x.effects && x.effects.dice) || []).map(d => `+${d.expr} ${d.type}`), ...(x.modifiers || []).map(m => effectSummary({ modifiers: [m] }))].filter(Boolean).join(", ");
     return `<div class="itempart"><span>${type === "action" ? "⚔" : "✦"}</span><span class="grow"><b>${esc(x.name)}</b> <span class="muted">${esc(summary)}</span></span>
       <button class="btn small" onclick="editItemPart('${type}','${x.id}')">edit</button>
@@ -3064,10 +3067,17 @@ function renderItemPanel() {
       <label style="flex-direction:row;align-items:center;gap:6px">Requires attunement <input type="checkbox" ${e.attunement ? "checked" : ""} onchange="itemSet('attunement', this.checked)"></label>
       ${e.attunement ? `<label style="flex-direction:row;align-items:center;gap:6px">Attuned (${attunedCount(ch)}/${MAX_ATTUNED}) <input type="checkbox" ${e.attuned ? "checked" : ""} onchange="itemSet('attuned', this.checked)"></label>` : ""}
     </div>
+    <div class="formrow" style="align-items:flex-end">
+      <label>Charges <input type="number" min="0" style="width:64px" value="${e.charges ? e.charges.max : 0}" onchange="itemSetCharges('max', Math.max(0, parseInt(this.value) || 0))"></label>
+      ${e.charges ? `<label>They come back <select onchange="itemSetCharges('reset', this.value)">${[["long", "on a Long Rest"], ["short", "on a Short or Long Rest"], ["dawn", "at dawn"]].map(([v, t]) => `<option value="${v}" ${(e.charges.reset || "long") === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+        ${e.charges.reset === "dawn" ? `<label>Regain <input type="text" style="width:70px" value="${esc(e.charges.regain || "")}" placeholder="all" onchange="itemSetCharges('regain', this.value)"></label>` : ""}
+        <span class="muted">${chargesLeft(ch, e)} left</span>` : `<span class="hint">0 = no charges</span>`}
+    </div>
     <h3 style="margin-top:12px">What it does</h3>
     ${[...parts.actions.map(a => part(a, "action")), ...parts.options.map(o => part(o, "option"))].join("") || `<div class="hint">Nothing yet — add its parts below.</div>`}
     <div class="btnrow" style="margin-top:10px">
       ${w ? `<button class="btn small" onclick="addItemPart('attack')">＋ Attack with it (${esc(w.name)})</button>` : ""}
+      ${parts.actions.some(a => a.kind === "weapon" && a.attack === "attack") ? `<button class="btn small" onclick="addItemPart('mode')">＋ Second way to attack (a mode)</button>` : ""}
       ${w || parts.actions.length ? `<button class="btn small" onclick="addItemPart('bonus')">＋ +1/+2/+3 bonus</button><button class="btn small" onclick="addItemPart('damage')">＋ Extra damage on its attacks</button>` : ""}
       ${armor ? `<button class="btn small" onclick="addItemPart('armorbonus')">＋ +1/+2/+3 armor</button>` : ""}
       <button class="btn small" onclick="addItemPart('action')">＋ Another attack or power</button>
@@ -3095,6 +3105,12 @@ function itemSet(field, value) {
   if (field === "attunement" && !value) delete e.attuned;
   saveDB(); renderItemPanel(); render();
 }
+function itemSetCharges(field, value) {
+  const ch = currentChar(), e = itemById(ch, UI.modal.id);
+  if (field === "max" && !value) delete e.charges;
+  else { e.charges = e.charges || { max: 1, reset: "long" }; e.charges[field] = value; }
+  saveDB(); renderItemPanel(); render();
+}
 function addItemPart(kind) {
   const ch = currentChar(), e = itemById(ch, UI.modal.id), w = libraryWeapon(itemKind(e));
   const source = { type: "item", name: e.name, itemId: e.id };
@@ -3110,9 +3126,14 @@ function addItemPart(kind) {
     applies: { mode: "none", tags: [], actionIds: [] }, modifiers: [{ target: "ac", op: "add", value: n }], source }));
   if (kind === "sheet") ch.options.push(makeOption({ name: e.name, description: `While ${e.name} is equipped${e.attunement ? " and attuned" : ""}. Set what it changes.`,
     applies: { mode: "none", tags: [], actionIds: [] }, modifiers: [{ target: "ac", op: "add", value: 1 }], source }));
-  if (kind === "action") ch.actions.push(featureAction({ name: `${e.name}: power`, kind: "weapon", time: "action", attack: "save", saveAbility: "dex", saveHalf: true, dcFixed: 15,
-    damage: [{ expr: "3d6", type: "fire" }], tags: ["item"], source, onSheet: false,
-    description: "Edit me: the item's other attack or power (area, save, damage).", procedure: "Everyone in the area makes the save; half damage on a success." }));
+  if (kind === "mode") {
+    const atk = itemParts(ch, e).actions.find(a => a.kind === "weapon" && a.attack === "attack");
+    (atk.modes = atk.modes || []).push(Object.assign({ name: "Special", attack: "save", saveAbility: "dex", saveHalf: true, dcFixed: 15,
+      damage: [{ expr: "3d6", type: "fire" }], note: "Edit me (Edit → Actions → Modes): area and effect, e.g. a 15-ft cone." }, e.charges ? { charges: 1 } : {}));
+  }
+  if (kind === "action") ch.actions.push(featureAction(Object.assign({ name: `${e.name}: power`, kind: "weapon", time: "action", attack: "save", saveAbility: "dex", saveHalf: true, dcFixed: 15,
+    damage: [{ expr: "3d6", type: "fire" }], tags: ["item"], source, onSheet: false }, e.charges ? { itemCharges: 1 } : {}, {
+    description: "Edit me: the item's other attack or power (area, save, damage).", procedure: "Everyone in the area makes the save; half damage on a success." })));
   saveDB(); renderItemPanel();
 }
 function removeItemPart(type, id) {
@@ -4628,6 +4649,79 @@ function optionApplies(opt, action) {
   return false;
 }
 
+// --- Attack modes (docs/plan-items.md, C) ---------------------------------------------------
+// The ways to use one action, chosen in the Use dialog. Derived from the library weapon
+// (Versatile → two-handed die, Thrown → a ranged attack) plus the action's own `modes[]`
+// ({ name, damage?, attack?, saveAbility?, saveHalf?, dcFixed?, time?, note?, charges? }).
+// Index 0 is always the action as it is.
+function actionModes(ch, action) {
+  const out = [{ name: "Normal" }];
+  const w = action.kind === "weapon" ? weaponBaseOf(ch, action) : null;
+  if (w) {
+    const vers = /Versatile \((\d+d\d+)\)/.exec(w.props), thrown = /Thrown \(([\d/]+)\)/.exec(w.props);
+    const baseDie = (/^\d+d\d+/.exec(w.dmg) || [""])[0], first = (action.damage || [])[0];
+    if (vers || thrown) out[0].name = vers ? "One-handed" : "Melee";
+    if (vers && first && baseDie && first.expr.startsWith(baseDie))
+      out.push({ name: `Two-handed (${vers[1]})`, damage: [Object.assign({}, first, { expr: vers[1] + first.expr.slice(baseDie.length) })].concat(action.damage.slice(1)),
+        note: "Versatile: wielded with two hands." });
+    if (thrown) out.push({ name: `Thrown (${thrown[1]} ft)`, note: `Thrown: a ranged attack with the same ability modifier; range ${thrown[1]} ft (Disadvantage beyond the first number).` });
+  }
+  return out.concat(action.modes || []);
+}
+// The action as used in one mode: the mode's fields override the action's (same id, so per-turn
+// limits and free casts still key on the action).
+function effectiveAction(ch, action, modeIndex) {
+  const modes = actionModes(ch, action), md = modes[modeIndex || 0];
+  if (!md || !modeIndex) return action;
+  const eff = Object.assign({}, action);
+  for (const k of ["damage", "attack", "saveAbility", "saveHalf", "dcFixed", "time"]) if (md[k] !== undefined) eff[k] = JSON.parse(JSON.stringify(md[k]));
+  if (md.charges !== undefined) eff.itemCharges = md.charges;
+  eff.name = `${action.name} — ${md.name}`;
+  eff.modeNote = md.note || "";
+  return eff;
+}
+function modalAction(ch) {
+  const a = ch.actions.find(x => x.id === UI.modal.actionId);
+  return a ? effectiveAction(ch, a, UI.modal.sel.mode) : null;
+}
+function pickMode(i) {
+  const ch = currentChar(), m = UI.modal, base = ch.actions.find(x => x.id === m.actionId);
+  m.sel.mode = i;
+  const eff = effectiveAction(ch, base, i);
+  m.sel.opts = new Set();   // options that apply can change with the mode (an attack roll vs a save)
+  for (const o of ch.options) if (o.defaultOn && optionApplies(o, eff) && partActive(ch, o)) m.sel.opts.add(o.id);
+  m.attackRoll = m.damageRoll = m.healRoll = null;
+  renderActionModal();
+}
+
+// --- Item charges: item.charges = { max, reset: "long"|"short"|"dawn", regain }; spent in
+// state.charges[itemId]. An item action (or mode) costs `itemCharges`.
+function chargesLeft(ch, item) { return item && item.charges ? Math.max(0, (+item.charges.max || 0) - ((ch.state.charges || {})[item.id] || 0)) : 0; }
+function adjustCharges(i, d) {
+  const ch = currentChar(), e = ch.equipment[i]; if (!e || !e.charges) return;
+  snapshot(`${e.name} charges`);
+  const used = ((ch.state.charges = ch.state.charges || {})[e.id] || 0) - d;
+  ch.state.charges[e.id] = clamp(used, 0, +e.charges.max || 0);
+  saveDB(); render();
+}
+// Rests: "short" items refill on any rest, "long" on a Long Rest, "dawn" items regain `regain`
+// (e.g. 1d3, rolled and logged) — or everything when no regain is set — at the Long Rest.
+function restoreCharges(ch, kind) {
+  for (const e of ch.equipment || []) {
+    if (!e.charges || !((ch.state.charges || {})[e.id])) continue;
+    const r = e.charges.reset || "long";
+    if (r === "short" || kind === "long" && r === "long") ch.state.charges[e.id] = 0;
+    else if (kind === "long" && r === "dawn") {
+      const g = String(e.charges.regain || "").trim();
+      if (!g) { ch.state.charges[e.id] = 0; continue; }
+      const parsed = parseDice(g, contextOf(ch, null));
+      const roll = parsed.errors.length ? 0 : rollTerms(parsed.terms).total;
+      ch.state.charges[e.id] = Math.max(0, ch.state.charges[e.id] - roll);
+      logEvent(ch, `${e.name} regains ${roll} charge${roll === 1 ? "" : "s"} (${g})`);
+    }
+  }
+}
+
 function cantripTier(level) { return 1 + (level >= 5 ? 1 : 0) + (level >= 11 ? 1 : 0) + (level >= 17 ? 1 : 0); }
 
 function scaleTerms(terms, mult) {
@@ -4835,7 +4929,13 @@ function resolveSelection(ch, action, sel) {
   }
   if (r.errors.length) r.warnings.push(`Unknown dice symbols: ${r.errors.join(", ")}`);
 
+  if (action.modeNote) r.notes.push(esc(action.modeNote));
   const item = itemOf(ch, action), ist = itemState(ch, item);
+  if (+action.itemCharges > 0 && item && item.charges) {
+    const n = +action.itemCharges;
+    r.costs.push({ kind: "charges", itemId: item.id, amount: n, label: `${n} charge${n === 1 ? "" : "s"} of ${item.name} (${chargesLeft(ch, item)}/${item.charges.max} left)` });
+    if (chargesLeft(ch, item) < n) r.warnings.push(esc(`Not enough charges left on ${item.name}.`));
+  }
   if (!ist.active) r.warnings.push(esc(`${item.name} is ${ist.why} — ${ist.why === "not attuned" ? "attune to it" : "equip it"} in the Equipment card to use this.`));
 
   // Incapacitated (directly or via Paralyzed, Stunned …): no actions, Bonus Actions or Reactions.
@@ -4904,6 +5004,7 @@ function commitSelection(ch, action, sel, r) {
     }
     else if (c.kind === "perTurn") { ch.state.perTurnUsed[c.id] = true; }
     else if (c.kind === "free") { ch.state.freeUsed = ch.state.freeUsed || {}; ch.state.freeUsed[c.id] = (ch.state.freeUsed[c.id] || 0) + 1; parts.push("free cast"); }
+    else if (c.kind === "charges") { ch.state.charges = ch.state.charges || {}; ch.state.charges[c.itemId] = (ch.state.charges[c.itemId] || 0) + c.amount; parts.push(`${c.amount} charge${c.amount === 1 ? "" : "s"}`); }
   }
   pruneEffects(ch);                                  // a new Concentration may have ended an old effect
   const fx = actionEffect(action);
@@ -4937,6 +5038,7 @@ function shortRest(ch) {
   for (const res of ch.resources) if (res.reset === "short") ch.state.res[res.id] = 0;
   ch.state.flags = ch.state.flags.filter(f => f.clear !== "rest" && f.clear !== "turn" && f.clear !== "encounter");
   ch.state.effects = activeEffects(ch).filter(e => e.until !== "turn");
+  restoreCharges(ch, "short");
   ch.state.econ = { action:false, bonus:false, reaction:false };
   ch.state.perTurnUsed = {};
   logEvent(ch, "— Short rest: short-rest resources & pact slots restored —");
@@ -4951,6 +5053,7 @@ function longRest(ch) {
   ch.state.hdUsed = {}; // 2024: a Long Rest restores ALL spent Hit Point Dice
   ch.state.death = { s: 0, f: 0 }; ch.state.concCheck = null;
   ch.state.effects = [];   // none of the PHB's self-buffs outlasts a Long Rest (Mage Armor: 8 hours)
+  restoreCharges(ch, "long");
   resetFreeCasts(ch, "long");
   if (exhaustionLevel(ch) > 0 && exhaustionLevel(ch) < 6) {   // a Long Rest removes 1 Exhaustion level
     ch.state.exhaustion = exhaustionLevel(ch) - 1;
@@ -5127,7 +5230,9 @@ function renderSheet() {
         <span class="eqname">${esc(e.name)}${e.prof ? ` <span class="proftag" title="Proficient: add your Proficiency Bonus (${fmtMod(ctx.pb)}) when you use it">PROF</span>` : ""}${itemCanEquip(ch, e)
           ? ` <button class="worntag ${e.equipped ? "on" : ""}" onclick="toggleWorn(${i})" title="${isArmorItem(e) ? (e.equipped ? "Worn — tap to take it off" : "Tap to wear it (AC is computed from what you wear)") : (e.equipped ? "Equipped — its attacks and bonuses count; tap to unequip" : "Not equipped — its attacks are greyed out; tap to equip")}">${isArmorItem(e) ? (e.equipped ? "WORN" : "wear") : (e.equipped ? "EQUIPPED" : "equip")}</button>` : ""}${e.attunement
           ? ` <button class="worntag attune ${e.attuned ? "on" : ""}" onclick="toggleAttuned(${i})" title="Requires attunement (max ${MAX_ATTUNED})">${e.attuned ? "ATTUNED" : "attune"}</button>` : ""}${(n => n ? ` <span class="muted partcount" title="Linked actions and options">${n} part${n === 1 ? "" : "s"}</span>` : "")(itemParts(ch, e).actions.length + itemParts(ch, e).options.length)}</span>
-        <button class="eqgear" onclick="openItem('${e.id}')" title="Item: base, attunement, its attacks and bonuses">⚙</button>
+        ${e.charges ? `<span class="charges" title="Charges (${esc(e.charges.reset === "dawn" ? "regain " + (e.charges.regain || "all") + " at dawn" : e.charges.reset === "short" ? "back on a Short or Long Rest" : "back on a Long Rest")})">⚡ ${chargesLeft(ch, e)}/${e.charges.max}
+          <span class="stepper"><button onclick="adjustCharges(${i},-1)" title="spend">−</button><button onclick="adjustCharges(${i},1)" title="regain">+</button></span></span>` : ""}
+        <button class="eqgear" onclick="openItem('${e.id}')" title="Item: base, attunement, charges, its attacks and bonuses">⚙</button>
         <span class="stepper"><button onclick="updEquipQty(${i},-1)">−</button></span>
         <b class="eqqty">${e.qty}</b>
         <span class="stepper"><button onclick="updEquipQty(${i},1)">+</button></span>
@@ -6253,8 +6358,9 @@ function applyLevelUp() {
 function renderActionModal() {
   const ch = currentChar();
   const m = UI.modal;
-  const action = ch.actions.find(a => a.id === m.actionId);
-  if (!action) return closeModal();
+  const base = ch.actions.find(a => a.id === m.actionId);
+  if (!base) return closeModal();
+  const action = effectiveAction(ch, base, m.sel.mode), modes = actionModes(ch, base);
   const r = resolveSelection(ch, action, m.sel);
   const opts = ch.options.filter(o => optionApplies(o, action) && partActive(ch, o));
   const levels = slotLevels(ch);
@@ -6326,6 +6432,7 @@ function renderActionModal() {
         <button onclick="closeModal()">✕</button>
       </div>
       <p class="muted" style="margin-bottom:8px">${esc(action.description || "")}</p>
+      ${modes.length > 1 ? `<div class="seg modes" style="margin:4px 0 8px;flex-wrap:wrap">${modes.map((md, i) => `<button class="${(m.sel.mode || 0) === i ? "on" : ""}" onclick="pickMode(${i})">${esc(md.name)}</button>`).join("")}</div>` : ""}
       ${freePick}${slotPick}
       ${opts.length ? `<h3 style="margin:16px 16px 7px">Options</h3><div class="group">${optHtml}</div>` : ""}
       ${warn}
@@ -6360,7 +6467,7 @@ function toggleOpt(id) {
 
 function doAttackRoll() {
   const ch = currentChar();
-  const action = ch.actions.find(a => a.id === UI.modal.actionId);
+  const action = modalAction(ch);
   const r = resolveSelection(ch, action, UI.modal.sel);
   UI.modal.attackRoll = rollD20(r.advState);
   renderActionModal();
@@ -6369,7 +6476,7 @@ function doAttackRoll() {
 function doDamageRoll() {
   const ch = currentChar();
   const m = UI.modal;
-  const action = ch.actions.find(a => a.id === m.actionId);
+  const action = modalAction(ch);
   const r = resolveSelection(ch, action, m.sel);
   const crit = m.forceCrit || r.autoCrit || (m.attackRoll && m.attackRoll.pick === 20);
   const groups = []; let grand = 0;
@@ -6386,7 +6493,7 @@ function doDamageRoll() {
 
 function doHealRoll() {
   const ch = currentChar();
-  const action = ch.actions.find(a => a.id === UI.modal.actionId);
+  const action = modalAction(ch);
   const r = resolveSelection(ch, action, UI.modal.sel);
   UI.modal.healRoll = rollTerms(r.healing.terms);
   renderActionModal();
@@ -6394,7 +6501,7 @@ function doHealRoll() {
 
 function doCommit() {
   const ch = currentChar();
-  const action = ch.actions.find(a => a.id === UI.modal.actionId);
+  const action = modalAction(ch);
   const r = resolveSelection(ch, action, UI.modal.sel);
   snapshot(action.name);
   commitSelection(ch, action, UI.modal.sel, r);
@@ -6730,6 +6837,7 @@ function actionFormHtml(ch, a) {
         <label style="flex-direction:row;align-items:center;gap:6px">Concentration <input type="checkbox" ${a.concentration ? "checked" : ""} onchange="updAction('${a.id}','concentration',this.checked)"></label>
         <label style="flex-direction:row;align-items:center;gap:6px">Once per turn <input type="checkbox" ${a.oncePerTurn ? "checked" : ""} onchange="updAction('${a.id}','oncePerTurn',this.checked)"></label>
       </div>
+      ${actionModesEditorHtml(a)}
       ${actionEffectEditorHtml(a)}
       ${a.spellLevel >= 1 ? `<div class="formrow">
         <label style="flex-direction:row;align-items:center;gap:6px" title="Species spells (Elven Lineage), Magic Initiate, Favored Enemy …">Free cast without a slot
@@ -7076,6 +7184,46 @@ function modTargetList() {
 function modTargetOptions(sel) {
   return modTargetList().map(([v, t]) => `<option value="${esc(v)}" ${v === sel ? "selected" : ""}>${esc(t)}</option>`).join("");
 }
+// Edit → Actions: the ways to use the action (modes) and what it costs of its item's charges.
+function actionModesEditorHtml(a) {
+  const ch = currentChar(), all = actionModes(ch, a), derived = all.slice(1, all.length - (a.modes || []).length), item = itemOf(ch, a);
+  const rows = (a.modes || []).map((md, i) => {
+    const d = (md.damage || [])[0] || { expr: "", type: "" };
+    return `<div class="formrow modeedit">
+      <label>Mode <input type="text" style="width:120px" value="${esc(md.name)}" onchange="updActMode('${a.id}',${i},'name',this.value)"></label>
+      <label>Roll <select onchange="updActMode('${a.id}',${i},'attack',this.value)">${[["", "as the action"], ["attack", "attack roll"], ["save", "saving throw"], ["none", "none"]].map(([v, t]) => `<option value="${v}" ${(md.attack || "") === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+      ${md.attack === "save" ? `<label>Save <select onchange="updActMode('${a.id}',${i},'saveAbility',this.value)">${ABILITIES.map(x => `<option value="${x}" ${md.saveAbility === x ? "selected" : ""}>${x.toUpperCase()}</option>`).join("")}</select></label>
+        <label>DC <input type="number" style="width:60px" value="${md.dcFixed || ""}" placeholder="spell" onchange="updActMode('${a.id}',${i},'dcFixed',parseInt(this.value)||undefined)"></label>
+        <label style="flex-direction:row;align-items:center;gap:6px">Half <input type="checkbox" ${md.saveHalf ? "checked" : ""} onchange="updActMode('${a.id}',${i},'saveHalf',this.checked)"></label>` : ""}
+      <label>Damage <input type="text" style="width:90px" value="${esc(d.expr)}" placeholder="as the action" onchange="updActModeDmg('${a.id}',${i},'expr',this.value)"></label>
+      <label>Type <select onchange="updActModeDmg('${a.id}',${i},'type',this.value)">${DAMAGE_TYPES.map(t => `<option ${d.type === t ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+      ${item && item.charges ? `<label>Charges <input type="number" min="0" style="width:56px" value="${md.charges || 0}" onchange="updActMode('${a.id}',${i},'charges',parseInt(this.value)||undefined)"></label>` : ""}
+      <label class="full">Note <input type="text" value="${esc(md.note || "")}" onchange="updActMode('${a.id}',${i},'note',this.value)"></label>
+      <button class="btn small danger" style="align-self:flex-end" onclick="removeActMode('${a.id}',${i})">remove</button></div>`;
+  }).join("");
+  return `<fieldset><legend>Ways to use it (modes)</legend>
+    ${derived.length ? `<div class="hint">From the weapon: ${derived.map(md => esc(md.name)).join(", ")} — offered in the Use dialog.</div>` : ""}
+    ${rows}
+    ${item && item.charges ? `<div class="formrow"><label>Costs charges of ${esc(item.name)} <input type="number" min="0" style="width:64px" value="${a.itemCharges || 0}" onchange="updAction('${a.id}','itemCharges',parseInt(this.value)||0)"></label></div>` : ""}
+    <button class="btn small" onclick="addActMode('${a.id}')">＋ Mode</button>
+    <span class="hint">e.g. a Fire Spear's "Flame Burst": a saving throw, 3d6 fire, 1 charge.</span></fieldset>`;
+}
+function updActMode(id, i, f, v) {
+  const md = findAction(id).modes[i];
+  if (v === undefined || v === "") delete md[f]; else md[f] = v;
+  if (f === "attack" && v === "save" && !md.saveAbility) md.saveAbility = "dex";
+  saveDB(); renderEdit();
+}
+function updActModeDmg(id, i, f, v) {
+  const md = findAction(id).modes[i], a = findAction(id);
+  const d = (md.damage = md.damage || [Object.assign({}, (a.damage || [])[0] || { expr: "1d6", type: "fire" })])[0];
+  d[f] = v;
+  if (f === "expr" && !String(v).trim()) delete md.damage;
+  saveDB(); renderEdit();
+}
+function addActMode(id) { const a = findAction(id); (a.modes = a.modes || []).push({ name: "Special", attack: "save", saveAbility: "dex", saveHalf: true, damage: [{ expr: "3d6", type: "fire" }] }); saveDB(); renderEdit(); }
+function removeActMode(id, i) { findAction(id).modes.splice(i, 1); saveDB(); renderEdit(); }
+
 // Edit → Actions: the effect an action puts on you when used (null = none).
 function actionEffectEditorHtml(a) {
   const fx = actionEffect(a);

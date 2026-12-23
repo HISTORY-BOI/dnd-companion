@@ -262,6 +262,36 @@ check("sheet-only option never on an action", !optionApplies(cloak, ibow));
   check("item parts listed", itemParts(syl, spRow).actions.length === 2 && itemParts(syl, spRow).options.length === 1);
 }
 
+// --- attack modes and item charges (docs/plan-items.md) ---
+{
+  const c = seedRogue(); migrateCharacterV9(c); migrateCharacterV10(c);
+  const spear = addWeaponItem(c, "Spear", { name: "Fire Spear" }), row = itemOf(c, spear);
+  const names = a => actionModes(c, a).map(m => m.name).join(" | ");
+  check("Spear modes from the library: one-handed, two-handed 1d8, thrown", names(spear) === "One-handed | Two-handed (1d8) | Thrown (20/60 ft)", names(spear));
+  check("Dagger: melee / thrown; Longbow: no modes", names(c.actions.find(a => a.name === "Dagger")) === "Melee | Thrown (20/60 ft)" && actionModes(c, addWeaponItem(c, "Longbow")).length === 1);
+  const sel = mode => ({ opts: new Set(), slotLevel: null, optSlots: {}, useFree: false, mode });
+  const two = effectiveAction(c, spear, 1);
+  check("two-handed: 1d8 + MOD, same id, mode in the name", two.damage[0].expr === "1d8+MOD" && two.id === spear.id && /Two-handed/.test(two.name)
+    && resolveSelection(c, two, sel(1)).damage[0].terms.some(x => x.size === 8));
+  check("thrown: the note says so", resolveSelection(c, effectiveAction(c, spear, 2), sel(2)).notes.some(n => /Thrown: a ranged attack/.test(n)));
+  row.charges = { max: 3, reset: "dawn", regain: "2" };
+  spear.modes = [{ name: "Flame Burst", attack: "save", saveAbility: "dex", saveHalf: true, dcFixed: 15, damage: [{ expr: "3d6", type: "fire" }], charges: 1 }];
+  const flames = makeOption({ name: "Fire Spear: extra damage", applies: { mode: "item", tags: [], actionIds: [], itemId: row.id }, requires: "attack", defaultOn: true,
+    effects: { dice: [{ expr: "1d6", type: "fire" }] }, source: { type: "item", name: "Fire Spear", itemId: row.id } });
+  c.options.push(flames);
+  const burst = effectiveAction(c, spear, 3), rb = resolveSelection(c, burst, sel(3));
+  check("custom mode Flame Burst: DEX save DC 15, 3d6 fire, costs 1 charge; the hit-only extra damage drops out",
+    rb.save && rb.save.dc === 15 && rb.damage[0].type === "fire" && rb.costs.some(x => x.kind === "charges" && x.amount === 1) && !optionApplies(flames, burst) && optionApplies(flames, spear));
+  for (let k = 0; k < 3; k++) commitSelection(c, burst, sel(3), resolveSelection(c, burst, sel(3)));
+  check("three bursts spend all charges; the next one warns", chargesLeft(c, row) === 0 && resolveSelection(c, burst, sel(3)).warnings.some(w => /Not enough charges/.test(w)));
+  shortRest(c);
+  check("dawn charges don't come back on a Short Rest", chargesLeft(c, row) === 0);
+  longRest(c);
+  check("…at dawn (Long Rest) they regain 2", chargesLeft(c, row) === 2);
+  row.charges.reset = "short"; c.state.charges[row.id] = 3; shortRest(c);
+  check("short-rest charges refill on a Short Rest", chargesLeft(c, row) === 3);
+}
+
 // --- temporary effects (roadmap #41) ---
 {
   const w = seedWizard(); migrateCharacterV9(w);

@@ -1,6 +1,6 @@
 # Plan: items as hubs (#34, #16, #5) and attack modes
 
-Status: in progress · Decided 2026-12-23: **hub model** (A), unequipped weapons stay **greyed out**,
+Status: A and C done · weapon mastery next · Decided 2026-12-23: **hub model** (A), unequipped weapons stay **greyed out**,
 **attunement** and **attack modes** (C) in the same round; item panel opens from the Equipment card;
 item charges included (a second attack like Flame Burst usually costs one).
 
@@ -58,3 +58,15 @@ Fire Spear (Spear)   EQUIPPED · ATTUNED 1/3 · ⚡ 3/3                         
 ## Not now
 
 Saving an item as a reusable template ("send Mira my Fire Spear"), item rarity (#23).
+
+## As built
+
+- **A (`3dd2e02`):** as designed. Migration v10 links Finarfin's Dagger, Rapier and
+  "Shortbow (very nice)" (base Shortbow) to rows of their own. Options got `applies.mode: "item"`
+  (every attack of that item), so "extra damage" also reaches attacks added later.
+- **C + charges:** derived modes appear only when the action's first damage die is still the
+  library one (a hand-edited 2d6 gets no Versatile mode). Picking a mode re-ticks the default
+  options for it, so a hit-only bonus drops out of a save mode. The item panel's "＋ Second way to
+  attack" adds a save mode (DC 15, 3d6 fire, 1 charge if the item has charges) to its attack;
+  "＋ Another attack or power" stays for powers that aren't a way of swinging the weapon.
+
