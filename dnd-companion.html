@@ -2768,7 +2768,7 @@ function blankCharacter(name) {
     classes: [{ cls: "Rogue", subclass: "", level: 1 }],
     casterType: "auto", spellAbility: "int",
     abilities: { str:10, dex:10, con:10, int:10, wis:10, cha:10 },
-    ac: 10, speed: 30, maxHp: 10, initExtra: 0, hitDie: "d8",
+    ac: 10, speed: 30, maxHp: 10, hitDie: "d8",
     armorName: "", shield: false,
     skills: {}, equipment: [], coins: { pp:0, gp:0, ep:0, sp:0, cp:0 },
     languages: ["Common"], notes: "",
@@ -2996,7 +2996,7 @@ function statBase(ch, target) {
   if (target === "ac") return ch.ac;
   if (target === "speed") return ch.speed;
   if (target === "save.death" || target === "attack") return 0;   // plain d20 / added to an attack's own bonus
-  if (target === "init") return mod(ch.abilities.dex) + (ch.initExtra || 0);
+  if (target === "init") return mod(ch.abilities.dex);
   if (kind === "skill") return mod(ch.abilities[SKILLS[which]]) + skillLevel(ch, which) * pb;
   if (kind === "save") return which === "all" ? 0 : mod(ch.abilities[which]) + (saveProfs(ch).includes(which) ? pb : 0);
   if (kind === "check") return which === "all" ? 0 : mod(ch.abilities[which]);
@@ -3033,7 +3033,7 @@ function statBaseParts(ch, target) {
       .concat(ch.shield ? [{ label: "Shield", value: SHIELD_BONUS }] : []);
   }
   if (target === "speed") return [{ label: "Speed", value: ch.speed, unit: " ft" }];
-  if (target === "init") return [m("dex")].concat(ch.initExtra ? [{ label: "Initiative bonus (Edit → Character)", value: ch.initExtra }] : []);
+  if (target === "init") return [m("dex")];
   if (kind === "skill") {
     const lv = skillLevel(ch, which);
     return [m(SKILLS[which])].concat(lv ? [{ label: lv === 2 ? "Expertise (2 × Proficiency)" : "Proficiency", value: lv * pb }] : []);
@@ -3143,7 +3143,7 @@ function loadDB() {
       if (DB && Array.isArray(DB.characters) && DB.characters.length) { migrateDB(); return; }
     }
   } catch (e) { console.warn("load failed", e); }
-  DB = { version: 7, characters: seedCharacters(), currentId: null, settings: { useResources: false } };
+  DB = { version: 8, characters: seedCharacters(), currentId: null, settings: { useResources: false } };
   DB.currentId = DB.characters[0].id;
   saveDB();
 }
@@ -3197,6 +3197,10 @@ function migrateDB() {
   if ((DB.version || 1) < 7) { // v7: generic sheet modifiers (docs/plan-effects.md)
     for (const ch of DB.characters) migrateCharacterV7(ch);
     DB.version = 7;
+  }
+  if ((DB.version || 1) < 8) { // v8: the Initiative bonus field becomes an option modifier
+    for (const ch of DB.characters) migrateCharacterV8(ch);
+    DB.version = 8;
   }
   saveDB();
 }
@@ -3274,6 +3278,19 @@ function migrateCharacterV7(ch) {
     delete fx.acBonus; delete fx.saveBonus; delete fx.skills;
     o.modifiers = mods;
   }
+}
+// v8: the old "Initiative bonus (extra)" number becomes a sheet-only option with an Initiative
+// modifier, so every bonus is an effect with a name (and shows in the breakdown). Idempotent.
+function migrateCharacterV8(ch) {
+  const n = Number(ch.initExtra) || 0;
+  delete ch.initExtra;
+  if (!n) return;
+  (ch.options = ch.options || []).push(makeOption({ name: "Initiative bonus",
+    description: "Moved here from the former \"Initiative bonus (extra)\" field in Edit → Character. " +
+      "If it stood for a feat (Alert adds PB by itself now), delete this option and add the feat instead.",
+    applies: { mode: "none", tags: [], actionIds: [] }, requires: "any", defaultOn: true,
+    source: { type: "custom", name: "Initiative bonus" },
+    modifiers: [{ target: "init", op: "add", value: n }] }));
 }
 // Which of the character's classes a feature belongs to, by its library name
 // ("Sneak Attack", "Assassinate (first round)", "Lay On Hands (1)" …).
@@ -5501,7 +5518,6 @@ function editCharacterHtml(ch) {
       <label style="flex-direction:row;align-items:center;gap:6px">Shield (+2) <input type="checkbox" ${ch.shield ? "checked" : ""} onchange="setShield(this.checked)"></label>
       <label>Speed <input type="number" value="${ch.speed}" onchange="updChar('speed',parseInt(this.value)||30)"></label>
       ${multi ? "" : `<label>Hit die <select onchange="updChar('hitDie',this.value)">${["d6","d8","d10","d12"].map(d => `<option ${ch.hitDie === d ? "selected" : ""}>${d}</option>`).join("")}</select></label>`}
-      <label>Initiative bonus (extra) <input type="number" value="${ch.initExtra || 0}" onchange="updChar('initExtra',parseInt(this.value)||0)"></label>
     </div>
     <div class="formrow">
       <label>Species <select id="speciesPick">${SPECIES_LIBRARY.map(sp => `<option value="${esc(sp.name)}">${esc(sp.name)} (${esc(sp.size)}, ${sp.speed} ft)</option>`).join("")}</select></label>
@@ -6003,7 +6019,9 @@ const ITEM_TEMPLATES = [
   { label: "Skill item (e.g. cloak: Advantage on Stealth)", o: { name: "Cloak", description: "Advantage on Dexterity (Stealth) checks.",
       applies: { mode: "none", tags: [], actionIds: [] }, modifiers: [{ target: "skill.Stealth", op: "advantage" }] } },
   { label: "Protection item (+1 AC & saves)", o: { name: "Protection item", description: "+1 bonus to AC and saving throws (Ring / Cloak of Protection). Set the save bonus to 0 if yours only gives AC.",
-      applies: { mode: "none", tags: [], actionIds: [] }, modifiers: [{ target: "ac", op: "add", value: 1 }, { target: "save.all", op: "add", value: 1 }] } }
+      applies: { mode: "none", tags: [], actionIds: [] }, modifiers: [{ target: "ac", op: "add", value: 1 }, { target: "save.all", op: "add", value: 1 }] } },
+  { label: "Initiative item (+1 Initiative)", o: { name: "Initiative bonus", description: "+1 to Initiative. Set the number for yours.",
+      applies: { mode: "none", tags: [], actionIds: [] }, modifiers: [{ target: "init", op: "add", value: 1 }] } }
 ];
 
 function addItemTemplate() {
@@ -6213,6 +6231,7 @@ function importJson(text) {
     migrateCharacterV5(c);
     migrateCharacterV6(c);
     migrateCharacterV7(c);
+    migrateCharacterV8(c);
     DB.characters.push(c); DB.currentId = c.id; count++;
   }
   saveDB(); render();

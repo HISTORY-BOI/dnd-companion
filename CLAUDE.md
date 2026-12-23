@@ -137,7 +137,8 @@ Decisions already made with the user (don't relitigate):
   Schema migrations live in `migrateDB()` gated by `DB.version` (v2 = feats,
   v3 = skills/equipment/coins, v4 = armor, v5 = multiclass via
   `migrateCharacterV5()`, v6 = languages/notes via `migrateCharacterV6()`, v7 = generic modifiers via
-  `migrateCharacterV7()`; JSON import runs all of them).
+  `migrateCharacterV7()`, v8 = the Initiative bonus field becomes an option via `migrateCharacterV8()`;
+  JSON import runs all of them). There is no `initExtra` any more: bonuses are options with modifiers.
 - Every library entry carries `page` (printed PHB page; class/subclass features too).
 - Library coverage: all 38 weapons (incl. Musket and Pistol), all 12 armors (Shield is a
   checkbox), all 75 feats,

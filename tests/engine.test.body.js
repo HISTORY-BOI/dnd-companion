@@ -435,6 +435,19 @@ check("Rogue level 1: Thieves' Cant + 1 language, 2 Expertise", CLASS_CORE.Rogue
 check("9 alignments", ALIGNMENTS.length === 9);
 }
 
+// v8: the Initiative bonus field becomes an option modifier — same number, named source.
+{
+const c8 = blankCharacter("Init"); c8.abilities.dex = 14; c8.initExtra = 4;
+const before8 = mod(c8.abilities.dex) + 4;
+migrateCharacterV8(c8);
+check("v8: initExtra gone, option added", !("initExtra" in c8) && c8.options.length === 1 && c8.options[0].modifiers[0].target === "init");
+check("v8: Initiative unchanged (+6), breakdown names it", computeStat(c8, "init").total === before8 && statBreakdown(c8, "init").rows.some(r => /Initiative bonus/.test(r.label)), JSON.stringify(statBreakdown(c8, "init").rows));
+migrateCharacterV8(c8);
+check("v8: idempotent", c8.options.length === 1);
+const c0 = blankCharacter("Zero"); migrateCharacterV8(c0);
+check("v8: no field, no option", c0.options.length === 0);
+}
+
 // Character creation, phase 2: validateDraft + buildCharacter (pure).
 {
 const empty = validateDraft(emptyDraft());

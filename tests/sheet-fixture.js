@@ -70,6 +70,7 @@ function buildFixtureCharacters(w) {
   // versions convert them exactly like stored data, so the expected numbers stay the same.
   G(`DB.characters.filter(c => c.name.startsWith("Fixture")).forEach(c => {
     if (typeof migrateCharacterV7 === "function") migrateCharacterV7(c);
+    if (typeof migrateCharacterV8 === "function") migrateCharacterV8(c);
   })`);
   return G(`DB.characters.filter(c => c.name.startsWith("Fixture"))`);
 }
@@ -81,7 +82,7 @@ function sheetNumbers(w, ch) {
     const ctx = contextOf(ch, null);
     return JSON.stringify({
       ac: ch.ac + acBonus(ch),
-      initiative: ctx.mods.dex + (ch.initExtra || 0),
+      initiative: typeof computeStat === "function" ? computeStat(ch, "init").total : ctx.mods.dex + (ch.initExtra || 0),
       speed: ch.speed,
       passivePerception: passivePerception(ch),
       saves: Object.fromEntries(ABILITIES.map(a => [a, { mod: saveMod(ch, a), prof: saveProfs(ch).includes(a) }])),
