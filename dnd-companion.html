@@ -548,6 +548,27 @@ details.editgroup > summary .count { font-weight: 500; opacity: .7; }
    ============================================================ */
 .subtabs { display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
 .formrow { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
+/* character creation dialog */
+.crsteps { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 10px; margin-bottom: 6px; scrollbar-width: none; }
+.crsteps::-webkit-scrollbar { display: none; }
+.crstep { flex: none; padding: 5px 11px; border-radius: 999px; font-size: 13px; font-weight: 600; background: var(--bg2); color: var(--ink-soft); }
+.crstep.ok { color: var(--good); }
+.crstep.bad { color: var(--warn); }
+.crstep.cur { background: var(--ink); color: var(--bg); }
+.crbody h3 { margin: 14px 0 6px; display: flex; align-items: center; gap: 8px; }
+.crbody h3 a { color: inherit; }
+.crchips { display: flex; flex-wrap: wrap; gap: 6px; }
+.crgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 6px; }
+.crlist { display: grid; gap: 6px; }
+.crcheck { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border-radius: 10px; background: var(--card); font-size: 14px; cursor: pointer; box-shadow: inset 0 0 0 1px var(--line); }
+.crcheck.on { box-shadow: inset 0 0 0 2px var(--accent); }
+.crcheck.dis { opacity: .5; cursor: default; }
+.crcheck input { margin-top: 3px; accent-color: var(--accent); }
+.crcheck small { display: block; color: var(--ink-soft); font-size: 12px; }
+.crcount { font-size: 12px; padding: 1px 8px; border-radius: 999px; background: var(--bg2); color: var(--warn); text-transform: none; letter-spacing: 0; }
+.crcount.ok { color: var(--good); }
+.crproblem { color: var(--warn); }
+.crabil td { text-align: center; } .crabil td:first-child { text-align: left; }
 .formrow label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 500; color: var(--ink-soft); }
 .formrow input[type=text], .formrow input[type=number] { width: 130px; }
 .formrow input.wide, .formrow select.wide { width: 100%; }
@@ -874,6 +895,14 @@ const POINT_COSTS = { 8: 0, 9: 1, 10: 2, 11: 3, 12: 4, 13: 5, 14: 7, 15: 9 };
 const POINT_BUDGET = 27;
 const ASI_LEVELS = [4, 8, 12, 16];
 // PHB ch. 2, Step 5 (p. 39).
+// Tool choices (PHB ch. 6, pp. 220–221): "choose N Musical Instruments / one Artisan's Tools".
+const TOOL_KINDS = {
+  "Musical Instrument": ["Bagpipes", "Drum", "Dulcimer", "Flute", "Horn", "Lute", "Lyre", "Pan Flute", "Shawm", "Viol"],
+  "Artisan's Tools": ["Alchemist's Supplies", "Brewer's Supplies", "Calligrapher's Supplies", "Carpenter's Tools",
+    "Cartographer's Tools", "Cobbler's Tools", "Cook's Utensils", "Glassblower's Tools", "Jeweler's Tools",
+    "Leatherworker's Tools", "Mason's Tools", "Painter's Supplies", "Potter's Tools", "Smith's Tools",
+    "Tinker's Tools", "Weaver's Tools", "Woodcarver's Tools"]
+};
 const ALIGNMENTS = ["Lawful Good", "Neutral Good", "Chaotic Good", "Lawful Neutral", "Neutral",
   "Chaotic Neutral", "Lawful Evil", "Neutral Evil", "Chaotic Evil"];
 
@@ -6197,12 +6226,386 @@ function download(filename, text) {
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 
+// --- Character creation dialog (roadmap #37 phase 3) ----------------------------------------
+// One sheet, steps with Back / Next. The draft lives in UI.modal.draft; nothing is stored until
+// Create. Every rule check comes from validateDraft(); the Review step previews buildCharacter().
+const CR_STEPS = [
+  { key: "start", label: "Start" }, { key: "class", label: "Class" }, { key: "background", label: "Background" },
+  { key: "species", label: "Species" }, { key: "languages", label: "Languages" }, { key: "abilities", label: "Abilities" },
+  { key: "spells", label: "Spells" }, { key: "details", label: "Details" }, { key: "review", label: "Review" }];
+const jsArg = v => esc(JSON.stringify(v));   // a value as a JS literal inside an onclick="…"
+
+function openCreation() {
+  UI.modal = { kind: "create", step: 0, draft: emptyDraft() };
+  renderCreation();
+}
+function crDraft() { return UI.modal.draft; }
+function crGo(i) {
+  UI.modal.step = Math.max(0, Math.min(CR_STEPS.length - 1, i));
+  renderCreation();
+  if (SHEET.el) SHEET.el.scrollTop = 0;
+}
+function crSuggested(cls) {
+  const a = STANDARD_ARRAY_BY_CLASS[cls] || STANDARD_ARRAY;
+  return Object.fromEntries(ABILITIES.map((ab, i) => [ab, a[i]]));
+}
+// Set a draft field. Changing an earlier choice clears only what depends on it.
+function crSet(key, value, rerender) {
+  const d = crDraft();
+  d[key] = value;
+  if (key === "cls") {
+    Object.assign(d, { subclass: "", skills: [], expertise: [], tools: [], equipment: "A", equipChoices: {}, choices: {}, spells: [] });
+    if (d.method === "standard") d.base = crSuggested(value);
+  }
+  if (key === "background") {
+    const bg = BACKGROUND_LIBRARY.find(b => b.name === value);
+    d.bonus = {};
+    if (bg) { d.skills = d.skills.filter(s => !bg.skills.includes(s)); d.speciesSkills = d.speciesSkills.filter(s => !bg.skills.includes(s)); }
+    crPruneExpertise(d);
+  }
+  if (key === "species") { Object.assign(d, { size: "", lineage: "", spellAbility: "", speciesSkills: [], originFeat: "" }); crPruneExpertise(d); }
+  if (key === "method") {
+    d.rolls = []; d.rollDetail = null;
+    d.base = value === "standard" ? crSuggested(d.cls) : Object.fromEntries(ABILITIES.map(ab => [ab, 8]));
+  }
+  if (rerender !== false) renderCreation();
+}
+function crPruneExpertise(d) { const prof = draftSkillSources(d); d.expertise = (d.expertise || []).filter(s => prof[s]); }
+function crToggle(key, val, max) {
+  const d = crDraft(), list = d[key] || (d[key] = []);
+  const i = list.indexOf(val);
+  if (i >= 0) list.splice(i, 1);
+  else if (max === 1) { list.length = 0; list.push(val); }
+  else if (!max || list.length < max) list.push(val);
+  if (key === "skills" || key === "speciesSkills") crPruneExpertise(d);
+  renderCreation();
+}
+function crChoice(name, value) { crDraft().choices[name] = value; renderCreation(); }
+function crEquipChoice(kind, value) { crDraft().equipChoices[kind] = value; renderCreation(); }
+// Standard Array / rolled scores: picking a value swaps it with the ability that had it, so the
+// six scores always stay a permutation.
+function crSwap(ab, v) {
+  const d = crDraft(); v = +v;
+  const other = ABILITIES.find(a => a !== ab && +d.base[a] === v);
+  if (other) d.base[other] = d.base[ab];
+  d.base[ab] = v;
+  renderCreation();
+}
+function crPoint(ab, delta) {
+  const d = crDraft(), next = +d.base[ab] + delta;
+  if (next < 8 || next > 15) return;
+  const trial = Object.assign({}, d.base, { [ab]: next });
+  if (pointCost(trial) > POINT_BUDGET) return;
+  d.base = trial; renderCreation();
+}
+// Random Generation (p. 38): 4d6, drop the lowest, six times. The highest totals go where the
+// class's suggested array puts its highest scores; swap them afterwards as you like.
+function crRoll() {
+  const d = crDraft();
+  d.rollDetail = Array.from({ length: 6 }, () => Array.from({ length: 4 }, () => 1 + Math.floor(Math.random() * 6)));
+  d.rolls = d.rollDetail.map(r => r.slice().sort((a, b) => a - b).slice(1).reduce((s, x) => s + x, 0));
+  const order = ABILITIES.slice().sort((a, b) => crSuggested(d.cls)[b] - crSuggested(d.cls)[a]);
+  const sorted = d.rolls.slice().sort((a, b) => b - a);
+  d.base = Object.fromEntries(order.map((ab, i) => [ab, sorted[i]]));
+  renderCreation();
+}
+// Background increase: +2/+1 on two of its abilities, or +1 on all three.
+function crBonusMode(mode) {
+  const d = crDraft(), bg = BACKGROUND_LIBRARY.find(b => b.name === d.background);
+  if (!bg) return;
+  d.bonus = mode === "111" ? Object.fromEntries(bg.abilities.map(a => [a, 1])) : { [bg.abilities[0]]: 2, [bg.abilities[1]]: 1 };
+  renderCreation();
+}
+function crBonusPick(which, ab) {
+  const d = crDraft(), cur = Object.entries(d.bonus);
+  let p2 = (cur.find(([, v]) => v === 2) || [])[0], p1 = (cur.find(([, v]) => v === 1) || [])[0];
+  if (which === 2) { if (p1 === ab) p1 = p2; p2 = ab; } else { if (p2 === ab) p2 = p1; p1 = ab; }
+  d.bonus = {}; if (p2) d.bonus[p2] = 2; if (p1) d.bonus[p1] = 1;
+  renderCreation();
+}
+function crCreate() {
+  const d = crDraft();
+  if (!validateDraft(d).ok) return;
+  const ch = buildCharacter(d);
+  DB.characters.push(ch); DB.currentId = ch.id;
+  saveDB(); closeModal(); UI.tab = "sheet"; render();
+}
+function crBlank() {
+  const name = String(crDraft().name || "").trim() || prompt("Character name?", "New Hero") || "New Hero";
+  const c = blankCharacter(name);
+  DB.characters.push(c); DB.currentId = c.id;
+  saveDB(); closeModal(); render();
+}
+
+// A grid of toggles. `why(item)` returns a reason the item can't be picked (shown, disabled).
+function crChecks(key, items, max, why, label) {
+  const d = crDraft(), list = d[key] || [];
+  return `<div class="crgrid">${items.map(it => {
+    const on = list.includes(it), reason = !on && why ? why(it) : "";
+    const full = !on && max > 1 && list.length >= max;
+    return `<label class="crcheck${on ? " on" : ""}${reason || full ? " dis" : ""}"><input type="checkbox" ${on ? "checked" : ""} ${reason || full ? "disabled" : ""}
+      onchange="crToggle('${key}', ${jsArg(it)}, ${max || 0})"><span>${esc(label ? label(it) : it)}${reason ? `<small>${esc(reason)}</small>` : ""}</span></label>`;
+  }).join("")}</div>`;
+}
+const crChips = (items, current, onpick, label) => `<div class="crchips">${items.map(it =>
+  `<button class="chip${it === current ? " active" : ""}" onclick="${onpick}(${jsArg(it)})">${esc(label ? label(it) : it)}</button>`).join("")}</div>`;
+const crSeg = (opts, current, onpick) => `<div class="seg">${opts.map(([v, l]) =>
+  `<button class="${v === current ? "on" : ""}" onclick="${onpick}(${jsArg(v)})">${esc(l)}</button>`).join("")}</div>`;
+const crCount = (have, want) => `<span class="crcount${have === want ? " ok" : ""}">${have}/${want}</span>`;
+function crItems(items) {
+  return items.map(([n, q, kind]) => `${q > 1 ? q + " " : ""}${n}${kind === "choice" ? " (your choice)" : kind === "tool" ? " (the one you chose)" : ""}`).join(", ");
+}
+
+function renderCreation() {
+  const m = UI.modal, d = m.draft, v = validateDraft(d), step = CR_STEPS[m.step];
+  const pills = CR_STEPS.map((s, i) => {
+    const bad = (v.steps[s.key] || []).length;
+    return `<button class="crstep${i === m.step ? " cur" : ""}${s.key !== "review" ? (bad ? " bad" : " ok") : ""}" onclick="crGo(${i})">${s.key !== "review" ? (bad ? "⚠ " : "✓ ") : ""}${esc(s.label)}</button>`;
+  }).join("");
+  const body = ({ start: crStart, class: crClass, background: crBackground, species: crSpecies, languages: crLanguages,
+    abilities: crAbilities, spells: crSpells, details: crDetails, review: crReview })[step.key](d, v);
+  const problems = step.key === "review" ? "" : (v.steps[step.key] || []).map(p => `<div class="hint crproblem">⚠ ${esc(p)}</div>`).join("");
+  const last = m.step === CR_STEPS.length - 1;
+  showModal(`
+    <div class="closebar"><div><h2>New character</h2><span class="muted">PHB 2024, chapter 2 — nothing is saved until you press Create.</span></div>
+      <button onclick="closeModal()">✕</button></div>
+    <div class="crsteps">${pills}</div>
+    <div class="crbody">${body}</div>
+    ${problems}
+    <div class="btnrow" style="margin-top:14px">
+      ${m.step ? `<button class="btn" onclick="crGo(${m.step - 1})">← Back</button>` : ""}
+      ${last ? `<button class="btn primary" ${v.ok ? "" : "disabled"} onclick="crCreate()">Create character</button>`
+             : `<button class="btn primary" onclick="crGo(${m.step + 1})">Next →</button>`}
+      <button class="btn" onclick="closeModal()">Cancel</button>
+    </div>`);
+}
+
+function crStart(d) {
+  return `<div class="formrow">
+      <label style="flex:1">Name <input type="text" value="${esc(d.name)}" placeholder="Character name" oninput="crSet('name', this.value, false)"></label>
+      <label>Level <select disabled><option>1</option></select></label>
+    </div>
+    <div class="hint">The steps follow the Player's Handbook: class, background (origin), species, languages,
+      ability scores, then the details. Each step checks your choices against the rules as you go; the
+      pills above turn ✓ once a step is complete. Higher starting levels come in a later update.</div>
+    <div class="btnrow" style="margin-top:12px"><button class="btn" onclick="crBlank()">Blank character instead (homebrew)</button></div>`;
+}
+
+function crClass(d) {
+  const classes = Object.keys(CLASS_CORE);
+  let out = `<h3>Class</h3>${crChips(classes, d.cls, "crPickClass", c => c + (CLASS_LIBRARY[c] ? "" : " ·"))}
+    <div class="hint">· = core traits only: this class's features aren't in the app yet, add them by hand.</div>`;
+  if (!d.cls) return out;
+  const core = CLASS_CORE[d.cls], info = CLASS_INFO[d.cls];
+  const bg = BACKGROUND_LIBRARY.find(b => b.name === d.background);
+  const weapons = ["simple", "martial"].filter(k => core.weapons[k]).map(k => core.weapons[k] === true ? k[0].toUpperCase() + k.slice(1) : `Martial with ${core.weapons[k].join(" or ")}`).join(", ") + " weapons";
+  out += `<table class="lvtable">
+      <tr><td>Hit Point Die</td><td>${info.hitDie} — level 1 HP ${info.hitDie.slice(1)} + CON</td></tr>
+      <tr><td>Saving throws</td><td>${info.saves.map(a => ABILITY_NAMES[a]).join(", ")}</td></tr>
+      <tr><td>Weapons</td><td>${esc(weapons)}</td></tr>
+      <tr><td>Armor</td><td>${core.armor.length ? core.armor.map(a => a === "shield" ? "Shields" : a[0].toUpperCase() + a.slice(1)).join(", ") : "None"}</td></tr>
+      ${Array.isArray(core.tools) && core.tools.length ? `<tr><td>Tools</td><td>${esc(core.tools.join(", "))}</td></tr>` : ""}
+      <tr><td>Source</td><td>PHB p. ${core.page}</td></tr>
+    </table>`;
+  const lib = CLASS_LIBRARY[d.cls];
+  const from = core.skills.from === "any" ? Object.keys(SKILLS) : core.skills.from;
+  out += `<h3>Skills ${crCount(d.skills.length, core.skills.choose)}</h3>
+    ${crChecks("skills", from, core.skills.choose, s => bg && bg.skills.includes(s) ? `from ${bg.name}` : "")}`;
+  if (core.tools && core.tools.choose) {
+    const kinds = core.tools.kind.split(" or ").flatMap(k => TOOL_KINDS[k] || []);
+    out += `<h3>${esc(core.tools.kind)} ${crCount(d.tools.length, core.tools.choose)}</h3>${crChecks("tools", kinds, core.tools.choose)}`;
+  }
+  out += `<h3>Starting equipment</h3><div class="crlist">${core.equipment.map(o => `
+    <label class="crcheck${d.equipment === o.id ? " on" : ""}"><input type="radio" name="crEq" ${d.equipment === o.id ? "checked" : ""} onchange="crSet('equipment', ${jsArg(o.id)})">
+      <span><b>${o.id}</b> ${o.items.length ? esc(crItems(o.items)) + ", and " : ""}${o.gp} GP</span></label>`).join("")}</div>`;
+  const opt = core.equipment.find(o => o.id === d.equipment);
+  for (const [n, , kind] of (opt ? opt.items : [])) if (kind === "choice") {
+    out += `<div class="formrow" style="margin-top:6px"><label>${esc(n)} <select onchange="crEquipChoice(${jsArg(n)}, this.value)">
+      <option value="">— choose —</option>${(TOOL_KINDS[n] || []).map(t => `<option ${d.equipChoices[n] === t ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></label></div>`;
+  }
+  for (const c of core.level1.choices || []) {
+    const cur = d.choices[c.name] || "";
+    out += `<h3>${esc(c.name)} <span class="muted">p. ${c.page}</span></h3>`;
+    if (c.options) out += `<div class="crlist">${c.options.map(o => `<label class="crcheck${cur === o.name ? " on" : ""}"><input type="radio" ${cur === o.name ? "checked" : ""}
+        onchange="crChoice(${jsArg(c.name)}, ${jsArg(o.name)})"><span><b>${esc(o.name)}</b> — ${esc(o.text)}</span></label>`).join("")}</div>`;
+    else if (c.feat) out += `<div class="formrow"><label>${esc(c.text)} <select onchange="crChoice(${jsArg(c.name)}, this.value)"><option value="">— choose —</option>
+        ${FEAT_LIBRARY.filter(f => f.cat === c.feat).map(f => `<option value="${esc(featBaseName(f.name))}" ${cur === featBaseName(f.name) ? "selected" : ""}>${esc(featBaseName(f.name))}</option>`).join("")}</select></label></div>`;
+    else out += `<div class="formrow"><label style="flex:1">${esc(c.text)} <input type="text" value="${esc(cur)}" oninput="crDraft().choices[${jsArg(c.name)}]=this.value"></label></div>`;
+  }
+  const exp = countUpTo(core.expertise, +d.level);
+  if (exp) {
+    const prof = Object.keys(draftSkillSources(d));
+    out += `<h3>Expertise ${crCount(d.expertise.length, exp)}</h3>
+      ${prof.length ? crChecks("expertise", prof, exp) : `<div class="hint">Pick your skills (and background) first — Expertise needs proficiency.</div>`}`;
+  }
+  if (!lib) out += `<div class="warnbox">${esc(d.cls)}'s class features aren't in the app yet: the character gets its core traits, add the features by hand.</div>`;
+  return out;
+}
+function crPickClass(c) { crSet("cls", c); }
+
+function crBackground(d) {
+  let out = `<h3>Background</h3>${crChips(BACKGROUND_LIBRARY.map(b => b.name), d.background, "crPickBackground")}`;
+  const bg = BACKGROUND_LIBRARY.find(b => b.name === d.background);
+  if (!bg) return out;
+  out += `<table class="lvtable">
+    <tr><td>Ability scores</td><td>${bg.abilities.map(a => ABILITY_NAMES[a]).join(", ")} <span class="muted">(assigned in Abilities)</span></td></tr>
+    <tr><td>Feat</td><td>${esc(bg.feat)}${bg.featNote ? ` (${esc(bg.featNote)})` : ""}</td></tr>
+    <tr><td>Skills</td><td>${esc(bg.skills.join(", "))}</td></tr>
+    <tr><td>Tool</td><td>${esc(bg.tool)}</td></tr>
+    <tr><td>Source</td><td>PHB p. ${bg.page}</td></tr></table>
+    <h3>Equipment</h3><div class="crlist">
+    <label class="crcheck${d.bgEquipment === "A" ? " on" : ""}"><input type="radio" ${d.bgEquipment === "A" ? "checked" : ""} onchange="crSet('bgEquipment','A')"><span><b>A</b> ${esc(crItems(bg.equipment))}, and ${bg.gp} GP</span></label>
+    <label class="crcheck${d.bgEquipment === "gold" ? " on" : ""}"><input type="radio" ${d.bgEquipment === "gold" ? "checked" : ""} onchange="crSet('bgEquipment','gold')"><span><b>B</b> 50 GP</span></label></div>`;
+  return out;
+}
+function crPickBackground(b) { crSet("background", b); }
+
+function crSpecies(d) {
+  let out = `<h3>Species</h3>${crChips(SPECIES_LIBRARY.map(s => s.name), d.species, "crPickSpecies")}`;
+  const sp = SPECIES_LIBRARY.find(s => s.name === d.species), sc = SPECIES_CHOICES[d.species];
+  if (!sp) return out;
+  out += `<div class="hint">${esc(sp.size)} · Speed ${sp.speed} ft · traits: ${esc(sp.traits.map(t => t.name).join(", "))} · PHB p. ${sp.page}</div>`;
+  if (sc.sizes) out += `<h3>Size</h3>${crSeg(sc.sizes.map(s => [s, s]), d.size, "crPickSize")}`;
+  if (sc.lineage) {
+    out += `<h3>${esc(sc.lineage.label)} <span class="muted">p. ${sc.lineage.page}</span></h3><div class="crlist">${sc.lineage.options.map(o => {
+      const bits = [o.speed && `Speed ${o.speed} ft`, o.darkvision && `Darkvision ${o.darkvision} ft`, o.resistance && `Resistance to ${o.resistance}`,
+        o.damage && `${o.damage} breath and resistance`, o.boon, (o.cantrips || []).length && (o.cantrips.join(" + ") + " cantrip" + (o.cantrips.length > 1 ? "s" : "")),
+        o.spells && Object.entries(o.spells).map(([l, n]) => `${n} at ${l}`).join(", "),
+        (o.freeSpells || []).map(f => `${f.name} free ${f.uses}×/Long Rest`).join(", "), o.text].filter(Boolean).join(" · ");
+      return `<label class="crcheck${d.lineage === o.name ? " on" : ""}"><input type="radio" ${d.lineage === o.name ? "checked" : ""}
+        onchange="crSet('lineage', ${jsArg(o.name)})"><span><b>${esc(o.name)}</b> — ${esc(bits)}</span></label>`;
+    }).join("")}</div>`;
+  }
+  if (sc.spellAbility) out += `<h3>Spellcasting ability for these spells</h3>${crSeg(sc.spellAbility.map(a => [a, ABILITY_NAMES[a]]), d.spellAbility, "crPickSpellAbility")}`;
+  if (sc.skill) {
+    const from = sc.skill.from === "any" ? Object.keys(SKILLS) : sc.skill.from;
+    const other = draftSkillSources(Object.assign({}, d, { speciesSkills: [] }));
+    out += `<h3>${d.species === "Elf" ? "Keen Senses" : "Skillful"} ${crCount(d.speciesSkills.length, sc.skill.choose)}</h3>
+      ${crChecks("speciesSkills", from, sc.skill.choose, s => other[s] ? "already: " + other[s].join(", ") : "")}`;
+  }
+  if (sc.originFeat) out += `<h3>Versatile — Origin feat</h3><div class="formrow"><label><select onchange="crSet('originFeat', this.value)"><option value="">— choose —</option>
+    ${FEAT_LIBRARY.filter(f => f.cat === "Origin").map(f => `<option value="${esc(featBaseName(f.name))}" ${d.originFeat === featBaseName(f.name) ? "selected" : ""}>${esc(featBaseName(f.name))}</option>`).join("")}</select></label></div>
+    <div class="hint">Skilled is recommended.</div>`;
+  return out;
+}
+function crPickSpecies(s) { crSet("species", s); }
+function crPickSize(s) { crSet("size", s); }
+function crPickSpellAbility(a) { crSet("spellAbility", a); }
+
+function crLanguages(d) {
+  const core = CLASS_CORE[d.cls];
+  const fixed = core ? (core.level1.languages || []) : [];
+  const extra = core ? countUpTo(core.extraLanguages, +d.level) : 0;
+  const want = 2 + extra;
+  const chosen = d.languages.filter(l => l !== "Common" && !fixed.includes(l));
+  const pool = LANGUAGES.standard.filter(l => l !== "Common").concat(extra ? LANGUAGES.rare.filter(l => !fixed.includes(l)) : []);
+  return `<div class="hint">You know Common${fixed.length ? `, plus ${esc(fixed.join(", "))} from your class` : ""}. Choose two Standard
+      languages${extra ? ` and ${extra} more of any kind (${esc(d.cls)})` : ""}. PHB p. 37.</div>
+    <h3>Languages ${crCount(chosen.length, want)}</h3>
+    ${crChecks("languages", pool, want + 1, l => !LANGUAGES.standard.includes(l) && !extra ? "rare" : "")}`;
+}
+
+function crAbilities(d) {
+  const bg = BACKGROUND_LIBRARY.find(b => b.name === d.background);
+  const fin = draftAbilities(d);
+  const head = `<h3>Method</h3>${crSeg([["standard", "Standard Array"], ["points", "Point Cost"], ["roll", "Roll 4d6"]], d.method, "crPickMethod")}`;
+  let extra = "";
+  if (d.method === "standard") extra = `<div class="hint">15, 14, 13, 12, 10, 8 — once each. ${d.cls ? `Preset to the book's suggestion for a ${esc(d.cls)}; ` : ""}picking a score swaps it with the ability that had it.</div>`;
+  if (d.method === "points") extra = `<div class="hint">Points: <b>${pointCost(d.base)}</b> / ${POINT_BUDGET} spent. Scores 8–15; 14 costs 7, 15 costs 9.</div>`;
+  if (d.method === "roll") extra = `<div class="btnrow" style="margin:6px 0"><button class="btn" onclick="crRoll()">🎲 ${d.rolls.length ? "Roll again" : "Roll 4d6 × 6"}</button></div>
+    ${d.rollDetail ? `<div class="hint">${d.rollDetail.map((r, i) => `[${r.join(", ")}] → <b>${d.rolls[i]}</b>`).join(" · ")} (lowest die dropped)</div>` : ""}`;
+  const control = ab => {
+    if (d.method === "points") return `<span class="stepper"><button onclick="crPoint('${ab}',-1)">−</button> <b>${d.base[ab]}</b> <button onclick="crPoint('${ab}',1)">+</button></span>`;
+    const values = d.method === "standard" ? STANDARD_ARRAY : d.rolls;
+    if (!values.length) return "—";
+    return `<select onchange="crSwap('${ab}', this.value)">${[...new Set(values)].sort((a, b) => b - a).map(x => `<option ${+d.base[ab] === x ? "selected" : ""}>${x}</option>`).join("")}</select>`;
+  };
+  let bonus = `<div class="hint">Choose a background first: it decides which three scores rise.</div>`;
+  if (bg) {
+    const mode = Object.keys(d.bonus).length === 3 ? "111" : Object.keys(d.bonus).length ? "21" : "";
+    const p2 = (Object.entries(d.bonus).find(([, x]) => x === 2) || [])[0], p1 = (Object.entries(d.bonus).find(([, x]) => x === 1) || [])[0];
+    const sel = (which, cur) => `<select onchange="crBonusPick(${which}, this.value)">${bg.abilities.map(a => `<option value="${a}" ${cur === a ? "selected" : ""}>${ABILITY_NAMES[a]}</option>`).join("")}</select>`;
+    bonus = `${crSeg([["21", "+2 / +1"], ["111", "+1 / +1 / +1"]], mode, "crBonusMode")}
+      ${mode === "21" ? `<div class="formrow" style="margin-top:8px"><label>+2 to ${sel(2, p2)}</label><label>+1 to ${sel(1, p1)}</label></div>` : ""}
+      <div class="hint">${esc(bg.name)}: ${bg.abilities.map(a => ABILITY_NAMES[a]).join(", ")}. No score can go above 20.</div>`;
+  }
+  return `${head}${extra}
+    <table class="lvtable crabil"><tr><td></td><td>Base</td><td>Bonus</td><td>Score</td><td>Mod</td></tr>
+    ${ABILITIES.map(ab => `<tr><td>${ABILITY_NAMES[ab]}${d.cls && (CLASS_INFO[d.cls].primary.flat().includes(ab)) ? " ★" : ""}</td><td>${control(ab)}</td>
+      <td>${d.bonus[ab] ? "+" + d.bonus[ab] : ""}</td><td><b>${fin[ab]}</b></td><td>${fmtMod(mod(fin[ab]))}</td></tr>`).join("")}</table>
+    ${d.cls ? `<div class="hint">★ = ${esc(d.cls)} primary ability.</div>` : ""}
+    <h3>Background increase</h3>${bonus}`;
+}
+function crPickMethod(m) { crSet("method", m); }
+
+function crSpells(d) {
+  const core = CLASS_CORE[d.cls];
+  if (!core) return `<div class="hint">Choose a class first.</div>`;
+  const l1 = core.level1;
+  const o = (d.choices["Divine Order"] === "Thaumaturge" || d.choices["Primal Order"] === "Magician") ? 1 : 0;
+  const nC = (l1.cantrips || 0) + o, nL = l1.spellbook || l1.prepared || 0;
+  const lin = draftLineage(d), sc = SPECIES_CHOICES[d.species] || {};
+  const fromSpecies = [...(sc.cantrips || []), ...((lin && lin.cantrips) || [])];
+  let out = fromSpecies.length ? `<div class="hint">Already known from your species: ${esc(fromSpecies.join(", "))}.</div>` : "";
+  if (!nC && !nL) return out + `<div class="hint">A level-1 ${esc(d.cls)} has no spells to choose.</div>`;
+  const list = d.cls.toLowerCase(), libC = SPELL_LIBRARY.filter(s => s.level === 0 && s.classes.includes(list) && !fromSpecies.includes(s.name));
+  const libL = SPELL_LIBRARY.filter(s => s.level === 1 && s.classes.includes(list));
+  const n = lv => d.spells.filter(x => (SPELL_LIBRARY.find(s => s.name === x) || {}).level === lv).length;
+  const toggleLv = (lv, max, items) => `<div class="crgrid">${items.map(s => {
+    const on = d.spells.includes(s.name), full = !on && n(lv) >= max;
+    return `<label class="crcheck${on ? " on" : ""}${full ? " dis" : ""}"><input type="checkbox" ${on ? "checked" : ""} ${full ? "disabled" : ""} onchange="crToggle('spells', ${jsArg(s.name)}, 0)"><span>${esc(s.name)}<small>${esc(s.description.slice(0, 70))}${s.description.length > 70 ? "…" : ""}</small></span></label>`;
+  }).join("")}</div>`;
+  if (nC) out += `<h3>Cantrips ${crCount(n(0), nC)}</h3>${libC.length ? toggleLv(0, nC, libC) : `<div class="hint">No ${esc(d.cls)} cantrips in the app's spell library yet — add them later.</div>`}`;
+  if (nL) out += `<h3>${l1.spellbook ? "Spellbook (level 1)" : "Prepared level-1 spells"} ${crCount(n(1), nL)}</h3>
+    ${l1.spellbook ? `<div class="hint">Six level-1 spells go into the spellbook; you prepare ${l1.prepared} of them each day.</div>` : ""}
+    ${libL.length ? toggleLv(1, nL, libL) : `<div class="hint">No level-1 ${esc(d.cls)} spells in the app's library yet — add them later.</div>`}`;
+  const lib = libC.length + libL.length;
+  if (lib && lib < 8) out += `<div class="hint">The app's spell library only covers part of the ${esc(d.cls)} list; fewer picks are fine — add the rest by hand later.</div>`;
+  return out;
+}
+
+function crDetails(d) {
+  return `<div class="formrow"><label>Alignment (p. 39) <select onchange="crSet('alignment', this.value)"><option value="">—</option>
+      ${ALIGNMENTS.map(a => `<option ${d.alignment === a ? "selected" : ""}>${a}</option>`).join("")}</select></label></div>
+    <label class="formrow" style="flex-direction:column;align-items:stretch">Notes, backstory, appearance
+      <textarea rows="6" oninput="crSet('notes', this.value, false)" placeholder="Who are they? What do they want?">${esc(d.notes)}</textarea></label>
+    <div class="hint">Portrait, trinket and the rest can be added on the sheet afterwards.</div>`;
+}
+
+function crReview(d, v) {
+  if (!v.ok) {
+    return `<div class="warnbox">Not ready yet — fix these first:</div>${CR_STEPS.filter(s => (v.steps[s.key] || []).length).map(s =>
+      `<h3><a href="#" onclick="crGo(${CR_STEPS.indexOf(s)});return false">${esc(s.label)} →</a></h3>${v.steps[s.key].map(p => `<div class="hint">⚠ ${esc(p)}</div>`).join("")}`).join("")}`;
+  }
+  const ch = buildCharacter(d);
+  const saves = ABILITIES.map(a => `${a.toUpperCase()} ${fmtMod(saveMod(ch, a))}${saveProfs(ch).includes(a) ? "•" : ""}`).join(" · ");
+  const skills = Object.keys(SKILLS).filter(s => ch.skills[s]).map(s => `${s} ${fmtMod(skillMod(ch, s))}${ch.skills[s] === 2 ? " (E)" : ""}`).join(", ");
+  const weapons = ch.actions.filter(a => a.kind === "weapon").map(a => a.name + (a.proficient ? "" : " (not proficient)")).join(", ");
+  const spells = ch.actions.filter(a => a.kind === "spell").map(a => a.name + (a.freeCast ? " (free)" : "")).join(", ");
+  const feats = [...ch.actions, ...ch.options].filter(x => x.source && x.source.type === "feat").map(x => featBaseName(x.name)).join(", ");
+  return `<div class="hint">✓ Everything checks out. This is the sheet you'll get:</div>
+    <table class="lvtable">
+      <tr><td>${esc(ch.name)}</td><td>${esc(d.cls)} 1 · ${esc(d.species)}${d.lineage ? " (" + esc(d.lineage) + ")" : ""} · ${esc(d.background)}${d.alignment ? " · " + esc(d.alignment) : ""}</td></tr>
+      <tr><td>Hit Points</td><td><b>${ch.maxHp}</b> <span class="muted">(${ch.hitDie} max + CON${d.species === "Dwarf" ? " + Dwarven Toughness" : ""}${/Tough/.test(feats) ? " + Tough" : ""})</span></td></tr>
+      <tr><td>Armor Class</td><td><b>${computeStat(ch, "ac").total}</b> <span class="muted">${esc(ch.armorName || "no armor")}${ch.shield ? " + Shield" : ""}</span></td></tr>
+      <tr><td>Initiative · Speed</td><td>${fmtMod(computeStat(ch, "init").total)} · ${computeStat(ch, "speed").total} ft</td></tr>
+      <tr><td>Abilities</td><td>${ABILITIES.map(a => `${a.toUpperCase()} ${ch.abilities[a]}`).join(" · ")}</td></tr>
+      <tr><td>Saves</td><td>${saves}</td></tr>
+      <tr><td>Skills</td><td>${esc(skills)}</td></tr>
+      ${weapons ? `<tr><td>Weapons</td><td>${esc(weapons)}</td></tr>` : ""}
+      ${spells ? `<tr><td>Spells</td><td>${esc(spells)}</td></tr>` : ""}
+      ${feats ? `<tr><td>Feats</td><td>${esc(feats)}</td></tr>` : ""}
+      <tr><td>Languages</td><td>${esc(ch.languages.join(", "))}</td></tr>
+      <tr><td>Equipment</td><td>${esc(ch.equipment.filter(e => e.qty).map(e => (e.qty > 1 ? e.qty + " " : "") + e.name).join(", "))}</td></tr>
+      <tr><td>Coins</td><td>${ch.coins.gp} GP</td></tr>
+    </table>`;
+}
+
 function menuAction(what) {
   $("#menuPanel").classList.add("hidden");
   const ch = currentChar();
   if (what === "new") {
-    const c = blankCharacter(prompt("Character name?", "New Hero") || "New Hero");
-    DB.characters.push(c); DB.currentId = c.id; saveDB(); render();
+    openCreation();
   } else if (what === "duplicate") {
     const c = JSON.parse(JSON.stringify(ch)); c.id = uid(); c.name += " (copy)";
     DB.characters.push(c); DB.currentId = c.id; saveDB(); render();

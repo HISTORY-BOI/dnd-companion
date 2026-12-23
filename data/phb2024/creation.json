@@ -116,6 +116,12 @@
     "15": 9
   },
   "pointBudget": 27,
+  "asiLevels": [
+    4,
+    8,
+    12,
+    16
+  ],
   "alignments": [
     "Lawful Good",
     "Neutral Good",
@@ -126,5 +132,38 @@
     "Lawful Evil",
     "Neutral Evil",
     "Chaotic Evil"
-  ]
+  ],
+  "toolKinds": {
+    "Musical Instrument": [
+      "Bagpipes",
+      "Drum",
+      "Dulcimer",
+      "Flute",
+      "Horn",
+      "Lute",
+      "Lyre",
+      "Pan Flute",
+      "Shawm",
+      "Viol"
+    ],
+    "Artisan's Tools": [
+      "Alchemist's Supplies",
+      "Brewer's Supplies",
+      "Calligrapher's Supplies",
+      "Carpenter's Tools",
+      "Cartographer's Tools",
+      "Cobbler's Tools",
+      "Cook's Utensils",
+      "Glassblower's Tools",
+      "Jeweler's Tools",
+      "Leatherworker's Tools",
+      "Mason's Tools",
+      "Painter's Supplies",
+      "Potter's Tools",
+      "Smith's Tools",
+      "Tinker's Tools",
+      "Weaver's Tools",
+      "Woodcarver's Tools"
+    ]
+  }
 }

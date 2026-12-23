@@ -153,7 +153,7 @@ setTimeout(() => {
     check("single-class UI restored", /Hit die <select/.test(editHtml()) && !/d10 Hit Die/.test(editHtml()));
 
     // Features card: passive features by default, "Show on sheet" overrides, expand state survives re-render
-    w.menuAction("new");
+    w.menuAction("new"); w.crBlank();
     G(`currentChar().classes=[{cls:"Rogue",subclass:"",level:7}]; addClassFeatures("Rogue","",7,currentChar()); addSpecies("Elf"); UI.tab="sheet"; render()`);
     const featNames = () => [...d.querySelectorAll("#view-sheet .featrow summary b")].map(b => b.textContent);
     const nSpecies = G(`currentChar().actions.length + currentChar().options.length`);
@@ -305,7 +305,7 @@ setTimeout(() => {
     G("doLongRest()");
 
     // ---- coherency fixes found on a real export (Finarfin) ----
-    w.menuAction("new");
+    w.menuAction("new"); w.crBlank();
     G(`(() => { const ch = currentChar(); ch.classes = [{ cls: "Rogue", subclass: "Assassin", level: 5 }]; ch.speed = 35;
       ch.options.push(makeOption({ name: "Assassinate (first round)" })); addClassFeatures("Rogue", "Assassin", 5, ch); addSpecies("Elf"); })()`);
     check("add class features skips a feature already there under another suffix", G(`currentChar().options.filter(o => o.name.startsWith("Assassinate")).length`) === 1);
@@ -367,7 +367,7 @@ setTimeout(() => {
     check("edit options grouped (Rogue, Feats)", groupKeys().includes("class:Rogue") && groupKeys().includes("feat"), groupKeys());
 
     // ---- free casts in the UI ----
-    w.menuAction("new");
+    w.menuAction("new"); w.crBlank();
     G(`(() => { const ch = currentChar(); ch.actions.push(spellFromLibrary("Longstrider", ch)); UI.tab = "edit"; UI.editTab = "actions"; UI.editActionId = ch.actions[0].id; render(); })()`);
     const freeBox = () => [...d.querySelectorAll("#view-edit label")].find(l => l.textContent.trim().startsWith("Free cast without a slot"));
     check("spell editor offers 'Free cast without a slot'", !!freeBox());
@@ -385,7 +385,7 @@ setTimeout(() => {
     w.menuAction("delete");
 
     // ---- explicit sources (v7, roadmap #33) ----
-    w.menuAction("new");
+    w.menuAction("new"); w.crBlank();
     G(`(() => { const ch = currentChar(); ch.classes = [{ cls: "Rogue", subclass: "Assassin", level: 5 }];
       addClassFeatures("Rogue", "Assassin", 5, ch); addSpecies("Elf"); addBackground("Acolyte");
       ch.options.push(featOption("Sharpshooter")); ch.actions.push(weaponAction("Shortbow")); ch.actions.push(spellFromLibrary("Bless", ch)); })()`);
@@ -428,10 +428,62 @@ setTimeout(() => {
     check("import of pre-v6 file backfills languages/notes", G(`currentChar().notes === "" && currentChar().languages.includes("Thieves' Cant")`));
     w.menuAction("delete");
 
-    w.menuAction("new");
+    w.menuAction("new"); w.crBlank();
     check("new character created", G("DB.characters.length") === 5);
     w.menuAction("delete");
     check("character deleted again", G("DB.characters.length") === 4);
+
+    { // Character creation dialog (roadmap #37 phase 3)
+    const nBefore = G("DB.characters.length"), dbBefore = G("JSON.stringify(DB.characters)");
+    w.menuAction("new");
+    const modal = () => d.querySelector("#modalRoot .modal-body");
+    check("New opens the creation dialog", G("UI.modal && UI.modal.kind") === "create" && /New character/.test(modal().textContent));
+    check("9 step pills, Create not offered on step 1", modal().querySelectorAll(".crstep").length === 9 && !/Create character/.test(modal().textContent));
+    w.closeModal();
+    check("Cancel leaves the characters untouched", G("DB.characters.length") === nBefore && G("JSON.stringify(DB.characters)") === dbBefore);
+    w.menuAction("new");
+    const input = modal().querySelector("input[type=text]"); input.value = "Ilsa"; input.dispatchEvent(new w.Event("input"));
+    w.crGo(1); w.crPickClass("Cleric");
+    check("class step shows the Cleric traits and skill list", /Wisdom, Charisma/.test(modal().textContent) && modal().querySelectorAll(".crgrid .crcheck").length === 5);
+    ["Insight", "Medicine"].forEach(s => w.crToggle("skills", s, 2));
+    w.crChoice("Divine Order", "Protector");
+    check("class step complete → ✓ pill", modal().querySelectorAll(".crstep")[1].classList.contains("ok"));
+    w.crGo(2); w.crPickBackground("Acolyte");
+    check("background overlap greys the class skill: Insight dropped", G("UI.modal.draft.skills.join()") === "Medicine");
+    w.crGo(1);
+    const insight = [...modal().querySelectorAll(".crcheck")].find(l => l.textContent.startsWith("Insight"));
+    check("…and is disabled with the reason", insight.classList.contains("dis") && /from Acolyte/.test(insight.textContent));
+    w.crToggle("skills", "Persuasion", 2);
+    w.crGo(3); w.crPickSpecies("Dwarf");
+    w.crGo(4); ["Dwarvish", "Giant"].forEach(l => w.crToggle("languages", l, 3));
+    w.crGo(5);
+    check("abilities preset to the Cleric's array", G("JSON.stringify(UI.modal.draft.base)") === JSON.stringify({ str: 14, dex: 8, con: 13, int: 10, wis: 15, cha: 12 }));
+    w.crSwap("wis", 14);
+    check("picking a score swaps it", G("UI.modal.draft.base.wis") === 14 && G("UI.modal.draft.base.str") === 15);
+    w.crSwap("wis", 15);
+    w.crBonusMode("21"); w.crBonusPick(2, "wis"); w.crBonusPick(1, "cha");
+    check("bonus +2 WIS +1 CHA", G("JSON.stringify(UI.modal.draft.bonus)") === JSON.stringify({ wis: 2, cha: 1 }));
+    w.crPickMethod("points");
+    check("point cost starts at 8s, 0 spent", /0<\/b> \/ 27/.test(modal().innerHTML));
+    for (let i = 0; i < 7; i++) w.crPoint("wis", 1);
+    check("stepper stops at 15", G("UI.modal.draft.base.wis") === 15);
+    w.crPickMethod("standard");
+    w.crBonusMode("21"); w.crBonusPick(2, "wis"); w.crBonusPick(1, "cha");
+    w.crGo(6);
+    check("spells step: 3 cantrips + 4 prepared to pick", /Cantrips/.test(modal().textContent) && /Prepared level-1 spells/.test(modal().textContent));
+    ["Guidance", "Sacred Flame", "Thaumaturgy", "Bless", "Cure Wounds", "Guiding Bolt", "Shield of Faith"].forEach(n => w.crToggle("spells", n, 0));
+    w.crGo(8);
+    check("review: everything ✓, Create enabled", !modal().querySelector("button.primary").disabled && /Everything checks out/.test(modal().textContent), [...modal().querySelectorAll(".hint")].map(h => h.textContent).join(" | "));
+    check("review shows HP 9+1 dwarf = 10… (d8 + CON +1 + 1)", /Hit Points\s*10/.test(modal().textContent), modal().textContent.match(/Hit Points[^A]*/));
+    w.crGo(2);
+    check("Back keeps the choices", G("UI.modal.draft.background") === "Acolyte" && G("UI.modal.draft.skills.length") === 2);
+    w.crGo(8); w.crCreate();
+    check("Create adds the character and selects it", G("DB.characters.length") === nBefore + 1 && G("currentChar().name") === "Ilsa" && !G("UI.modal"));
+    check("built Cleric: Chain Shirt + Shield, Mace, 5 spells… saved", G(`(() => { const c = currentChar(); return c.armorName === "Chain Shirt" && c.shield && c.actions.some(a => a.name === "Mace" && a.proficient) && c.actions.filter(a => a.kind === "spell").length >= 7; })()`)
+      && JSON.parse(w.localStorage.getItem(G("STORE_KEY"))).characters.some(c => c.name === "Ilsa"));
+    w.menuAction("delete");
+    check("no window errors after the dialog", errors.length === 0, errors);
+    }
 
     // export path shouldn't throw (jsdom lacks URL.createObjectURL — stub it)
     w.URL.createObjectURL = () => "blob:x"; w.URL.revokeObjectURL = () => {};

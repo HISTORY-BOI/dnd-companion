@@ -165,6 +165,12 @@ Decisions already made with the user (don't relitigate):
   `init +PB` modifier. `node tests/rebuild-compare.js <export.json> <draft.json>` rebuilds a
   character from its choices and prints the differences to its export (manual; drafts of real
   characters are named `*_.json` so git ignores them).
+- Creation dialog (phase 3): header menu "＋ New character" → `openCreation()`; `UI.modal =
+  {kind:"create", step, draft}`, `renderCreation()` with one `cr…` render function per step
+  (`CR_STEPS`) and `crSet`/`crToggle`/`crSwap`/`crPoint`/`crRoll`/`crBonus…` handlers. Pills show
+  ✓/⚠ from `validateDraft`; Review previews `buildCharacter`; `crCreate()` stores it, `crBlank()` is
+  the old blank character. Level is fixed at 1 until phase 4. `TOOL_KINDS` (§1) lists instruments
+  and artisan's tools for "choose N" tool proficiencies.
 - 2024 rules gotchas already encoded: Assassinate is **not** auto-crit (advantage +
   initiative advantage + rogue-level bonus damage); Paladins get slots at level 1;
   Cure Wounds/Healing Word are 2d8/2d4 and upcast by the same amount; Inflict Wounds

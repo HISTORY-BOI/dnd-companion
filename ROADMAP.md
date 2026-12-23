@@ -89,7 +89,7 @@ Structural differences to the other tools rather than single features. Agreed or
 
 ## G. Character creation
 
-- [ ] **37. Character creation dialog** *(in progress: phases 1–2 of 5 done)* — a step-by-step wizard following PHB ch. 2 (pp. 34–43),
+- [ ] **37. Character creation dialog** *(in progress: phases 1–3 of 5 done — the dialog works for level 1)* — a step-by-step wizard following PHB ch. 2 (pp. 34–43),
   filling every field by the rules instead of editing a blank character:
   1. *Choose a class* (p. 34) — class, level 1 features, skill choices from the class list,
      weapon/armor/tool proficiencies, saving throws, starting equipment option A/B or gold.

@@ -1,6 +1,6 @@
 # Plan: character creation dialog (#37)
 
-Status: phases 1–2 done · Roadmap: #37 · Rules: PHB 2024 chapter 2 (pp. 34–43), class "Core
+Status: phases 1–3 done · Roadmap: #37 · Rules: PHB 2024 chapter 2 (pp. 34–43), class "Core
 Traits" boxes in chapter 3, species and backgrounds in chapter 4.
 
 ## Why
@@ -110,7 +110,14 @@ page image.
    average, Initiative +4 typed vs Alert's +3, a missing language (Thieves' Cant gives one more),
    Thieves' Tools without PROF, coins and gear changed in play. Spell counts are checked at
    level 1 only (higher levels: phase 4).
-3. **Dialog for level 1** — steps 0–5, 7, 8; "New character" opens it.
+3. **Dialog for level 1** ✅ — steps 0–5, 7, 8; "New character" opens it.
+   *As built:* a separate Spells step (cantrips / prepared / Wizard spellbook from the app's
+   spell library — fewer picks are allowed where the library doesn't cover a class's list yet).
+   Standard Array and rolled scores use swap-selects, so the six scores always stay a permutation;
+   Point Cost uses steppers that refuse to overspend. Picking a background drops class skills it
+   already grants (disabled with the reason). Rolls use 4d6-drop-lowest and show every die.
+   Also in this round: the "Initiative bonus (extra)" field became an option modifier (schema v8),
+   following the same "every bonus is an effect" rule.
 4. **Higher starting levels** — step 6 on top of `levelUpPreview()`; ASI/feat choice.
 5. **Polish** — roll animation for 4d6, prepared-spell count (roadmap #6) on the review.
 
