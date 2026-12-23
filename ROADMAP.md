@@ -29,14 +29,14 @@ refer back to them; add new ideas at the end of their section with the next free
 - [x] **7. Tap-to-roll** — skills, ability checks, saves, initiative and death saves roll a d20
   (ADV/DIS from options applied) and write the result to the Log. *(2026-12-22)*
 - [x] **8. Undo** — one-step undo of the last Use / rest / new turn / HP change. *(2026-12-22)*
-- [ ] **9. Damage / healing input** — type "-12"; Temp HP absorbs first.
-- [ ] **10. Spend Hit Dice on a Short Rest** — rolls the die + CON and heals.
+- [x] **9. Damage / healing input** — type "-12"; Temp HP absorbs first.
+- [x] **10. Spend Hit Dice on a Short Rest** — rolls the die + CON and heals.
 - [ ] **11. Grey out ineligible actions** — no slot left, bonus action already used, once-per-turn spent.
 - [ ] **12. Collapsible / reorderable sheet cards** (like the Features groups).
 - [x] **38. Grouped, searchable Edit lists** — Edit → Actions / Options in foldable groups
   (Weapons, Spells, per class, species, Feats, Items, Custom) with a find box; your manual order
   is kept inside each group. *(2026-12-22)*
-- [ ] **13. Rest summary** — "Long rest: +12 HP, 3 slots, 2 HD, Inspiration".
+- [x] **13. Rest summary** — "Long rest: +12 HP, 3 slots, 2 HD, Inspiration".
 - [x] **36. Free casts without a slot** — species spells (Elven Lineage), Magic Initiate,
   Favored Enemy's Hunter's Mark: N × per Long/Short Rest, chosen in the Use dialog, pips on
   the sheet. *(2026-12-22 — found in the Finarfin coherency check)*
@@ -85,7 +85,7 @@ Structural differences to the other tools rather than single features. Agreed or
   name}` instead of inferring from tags and name suffixes (DiceCloud's tree).
 - [x] **34. Weapons as inventory items** *(v10, docs/plan-items.md: the row is a hub for its attacks and options)* — an inventory weapon carries its attack action; "equipped"
   turns it on (Foundry, D&D Beyond). Pairs with #16.
-- [ ] **35. Rest dialog** — Short Rest: choose Hit Dice to spend and see what resets; Long Rest:
+- [x] **35. Rest dialog** — Short Rest: choose Hit Dice to spend and see what resets; Long Rest:
   summary. Merges #10 and #13.
 
 ## G. Character creation

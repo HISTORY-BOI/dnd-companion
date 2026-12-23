@@ -598,6 +598,8 @@ details.editgroup > summary .count { font-weight: 500; opacity: .7; }
 .needtag { font-size: 10px; font-weight: 700; padding: 0 5px; border-radius: 6px; background: rgba(10,132,255,.12); color: #0a6bd6; margin-left: 4px; }
 .dcpick { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-soft); }
 .dcpick input { width: 56px; }
+.hpinput { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+.hpinput input { width: 90px; }
 .needline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; margin: 10px 0 4px; }
 .needline input { width: 60px; }
 .rollout b.hit { color: var(--good); } .rollout b.miss { color: var(--accent); }
@@ -3103,6 +3105,7 @@ function renderItemPanel() {
       <textarea rows="3" placeholder="What's inside, what it looks like, where it's hidden…" onchange="itemSet('notes', this.value)">${esc(e.notes || "")}</textarea></label>
     <div class="formrow" style="gap:16px">
       <label style="flex-direction:row;align-items:center;gap:6px">${armor ? "Worn" : "Equipped"} <input type="checkbox" ${e.equipped ? "checked" : ""} onchange="itemSet('equipped', this.checked)"></label>
+      <label style="flex-direction:row;align-items:center;gap:6px" title="Add your Proficiency Bonus when you use it (tools, instruments…)">Proficient <input type="checkbox" ${e.prof ? "checked" : ""} onchange="itemSet('prof', this.checked)"></label>
       <label style="flex-direction:row;align-items:center;gap:6px">Requires attunement <input type="checkbox" ${e.attunement ? "checked" : ""} onchange="itemSet('attunement', this.checked)"></label>
       ${e.attunement ? `<label style="flex-direction:row;align-items:center;gap:6px">Attuned (${attunedCount(ch)}/${MAX_ATTUNED}) <input type="checkbox" ${e.attuned ? "checked" : ""} onchange="itemSet('attuned', this.checked)"></label>` : ""}
     </div>
@@ -5324,6 +5327,12 @@ function renderSheet() {
         </span>
         <label class="muted">Temp <input type="number" style="width:60px" value="${ch.state.tempHp}" onchange="setTempHp(this.value)"></label>
       </div>
+      <div class="hpinput">
+        <input type="number" id="hpAmount" min="1" placeholder="amount" onkeydown="if(event.key==='Enter')applyHpInput('damage')">
+        <button class="btn small" onclick="applyHpInput('damage')" title="Temporary HP absorb it first">− Damage</button>
+        <button class="btn small" onclick="applyHpInput('heal')">＋ Heal</button>
+        <button class="btn small" onclick="applyHpInput('temp')" title="Temporary HP don't stack: the higher number stays">Temp HP</button>
+      </div>
       <div class="hpbar"><div class="${hpCls}" style="width:${hpPct}%"></div></div>
       ${concCheckHtml(ch)}
       ${ch.state.hp === 0 ? deathSavesHtml(ch) : ""}
@@ -5383,8 +5392,8 @@ function renderSheet() {
       <div class="btnrow">
         <button class="btn primary" onclick="doNewTurn()">▶ New turn</button>
         <button class="btn" onclick="doNewEncounter()">⚔ New encounter</button>
-        <button class="btn" onclick="doShortRest()">☕ Short rest</button>
-        <button class="btn" onclick="doLongRest()">🌙 Long rest</button>
+        <button class="btn" onclick="openRest('short')">☕ Short rest</button>
+        <button class="btn" onclick="openRest('long')">🌙 Long rest</button>
       </div>
     </div>
 
@@ -5796,6 +5805,18 @@ function rollDeathSave() {
   logEvent(ch, msg); saveDB(); renderSheet(); showToast(msg);
 }
 function setTempHp(v) { snapshot("Temp HP"); currentChar().state.tempHp = Math.max(0, parseInt(v, 10) || 0); saveDB(); renderSheet(); }
+// #9: type an amount, then Damage / Heal / Temp HP.
+function applyHpInput(kind) {
+  const n = parseInt(($("#hpAmount") || {}).value, 10);
+  if (!(n > 0)) return;
+  if (kind === "damage") { adjustHp(-n); logEvent(currentChar(), `${n} damage`); saveDB(); renderSheet(); return; }
+  if (kind === "heal") { adjustHp(n); logEvent(currentChar(), `Healed ${n}`); saveDB(); renderSheet(); return; }
+  const ch = currentChar(), before = ch.state.tempHp || 0;
+  snapshot("Temp HP");
+  ch.state.tempHp = Math.max(before, n);
+  logEvent(ch, `Temporary HP ${n}${n <= before ? ` (kept your ${before})` : ""}`);
+  saveDB(); renderSheet();
+}
 function adjustHitDice(d, die) {
   const ch = currentChar(); snapshot("Hit Dice");
   const pool = hitDicePools(ch).find(p => p.die === die) || hitDicePools(ch)[0];
@@ -5893,6 +5914,80 @@ function addCustomEffect() {
 }
 function toggleEcon(t) { snapshot(cap(t)); const ch = currentChar(); ch.state.econ[t] = !ch.state.econ[t]; saveDB(); renderSheet(); }
 function doNewTurn() { snapshot("New turn"); newTurn(currentChar()); renderSheet(); }
+// --- Rest dialog (#10, #13, #35) -------------------------------------------------------------
+// Short Rest: spend Hit Point Dice one at a time (die + CON, at least 1 HP each — PHB p. 373),
+// then finish. Both rests list what they'll restore first and log a one-line summary.
+function restPreview(ch, kind) {
+  const copy = JSON.parse(JSON.stringify(ch));
+  const keep = DB; (kind === "long" ? longRest : shortRest)(copy); DB = keep;   // run it on a copy
+  const sum = o => Object.values(o || {}).reduce((n, x) => n + (+x || 0), 0);
+  const out = [];
+  if (copy.state.hp > ch.state.hp) out.push(`+${copy.state.hp - ch.state.hp} HP (to ${copy.state.hp})`);
+  const slots = sum(ch.state.slotsUsed) - sum(copy.state.slotsUsed);
+  if (slots > 0) out.push(`${slots} spell slot${slots === 1 ? "" : "s"}`);
+  const pact = (ch.state.pactUsed || 0) - (copy.state.pactUsed || 0);
+  if (pact > 0) out.push(`${pact} Pact Magic slot${pact === 1 ? "" : "s"}`);
+  const hd = sum(ch.state.hdUsed) - sum(copy.state.hdUsed);
+  if (hd > 0) out.push(`${hd} Hit Point ${hd === 1 ? "Die" : "Dice"}`);
+  const free = sum(ch.state.freeUsed) - sum(copy.state.freeUsed);
+  if (free > 0) out.push(`${free} free cast${free === 1 ? "" : "s"}`);
+  for (const e of ch.equipment || []) {
+    const a = (ch.state.charges || {})[e.id] || 0, b = (copy.state.charges || {})[e.id] || 0;
+    if (a > b) out.push(e.charges && e.charges.reset === "dawn" && e.charges.regain ? `${e.name}: regains ${e.charges.regain} charges` : `${e.name}: ${a - b} charge${a - b === 1 ? "" : "s"}`);
+  }
+  if (exhaustionLevel(copy) < exhaustionLevel(ch)) out.push(`Exhaustion ${exhaustionLevel(ch)} → ${exhaustionLevel(copy)}`);
+  const ended = activeEffects(ch).filter(e => !activeEffects(copy).some(x => x.id === e.id)).map(e => e.name);
+  if (ended.length) out.push(`ends ${ended.join(", ")}`);
+  if (ch.state.tempHp && !copy.state.tempHp) out.push(`your ${ch.state.tempHp} Temporary HP end`);
+  if (!ch.state.inspiration && copy.state.inspiration) out.push("Heroic Inspiration (Resourceful)");
+  return out;
+}
+function openRest(kind) { UI.modal = { kind: "rest", rest: kind, spent: [], snap: false }; renderRest(); }
+function renderRest() {
+  const ch = currentChar(), m = UI.modal, long = m.rest === "long", con = mod(ch.abilities.con);
+  const preview = restPreview(ch, m.rest);
+  const hd = long ? "" : `<h3>Spend Hit Point Dice</h3>
+    <div class="hint">Roll one, then decide whether to spend another. Each gives the die + CON (${fmtMod(con)}), at least 1 HP.</div>
+    ${hitDicePools(ch).map(p => `<div class="formrow" style="align-items:center;margin:6px 0"><b>${esc(p.die)}</b> ${p.max - p.used} / ${p.max} left
+      <button class="btn small" ${p.max - p.used > 0 && ch.state.hp < hpMax(ch) ? "" : "disabled"} onclick="spendHitDie('${p.die}')">🎲 Spend one ${esc(p.die)}</button></div>`).join("")}
+    ${m.spent.length ? `<div class="hint">${m.spent.map(x => `${x.die}: ${x.roll} ${fmtMod(con)} = <b>+${x.heal} HP</b>`).join(" · ")}</div>` : ""}
+    <div class="muted">Hit Points: <b>${ch.state.hp} / ${hpMax(ch)}</b></div>`;
+  showModal(`
+    <div class="closebar"><div><h2>${long ? "🌙 Long rest" : "☕ Short rest"}</h2><span class="muted">${long ? "8 hours (at least 6 asleep), at most one per day; you need at least 1 HP." : "1 hour of resting."}</span></div>
+      <button onclick="closeModal()">✕</button></div>
+    ${hd}
+    <h3 style="margin-top:12px">Finishing it ${long ? "restores" : "also restores"}</h3>
+    ${preview.length ? `<ul style="margin:4px 0 0 18px">${preview.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : `<div class="hint">Nothing else to restore.</div>`}
+    <div class="btnrow" style="margin-top:14px">
+      <button class="btn primary" onclick="finishRest()">Finish ${long ? "long" : "short"} rest</button>
+      <button class="btn" onclick="closeModal()">Cancel</button>
+    </div>`);
+}
+function restSnapshot() { if (!UI.modal.snap) { snapshot(UI.modal.rest === "long" ? "Long rest" : "Short rest"); UI.modal.snap = true; } }
+function spendHitDie(die) {
+  const ch = currentChar(), pool = hitDicePools(ch).find(p => p.die === die);
+  if (!pool || pool.max - pool.used <= 0) return;
+  restSnapshot();
+  const size = parseInt(die.slice(1), 10), roll = 1 + Math.floor(Math.random() * size), con = mod(ch.abilities.con);
+  const heal = Math.max(1, roll + con), before = ch.state.hp;
+  ch.state.hdUsed = Object.assign({}, ch.state.hdUsed, { [die]: pool.used + 1 });
+  ch.state.hp = Math.min(hpMax(ch), ch.state.hp + heal);
+  if (before === 0 && ch.state.hp > 0) { ch.state.death = { s: 0, f: 0 }; syncUnconscious(ch, true); }
+  UI.modal.spent.push({ die, roll, heal });
+  logEvent(ch, `Hit Point Die ${die}: ${roll} ${fmtMod(con)} = +${heal} HP`);
+  saveDB(); renderRest(); renderSheet();
+}
+function finishRest() {
+  const ch = currentChar(), m = UI.modal, long = m.rest === "long";
+  const preview = restPreview(ch, m.rest);
+  restSnapshot();
+  const fromDice = m.spent.reduce((n, x) => n + x.heal, 0);
+  (long ? longRest : shortRest)(ch);
+  const bits = (fromDice ? [`+${fromDice} HP from ${m.spent.length} Hit ${m.spent.length === 1 ? "Die" : "Dice"}`] : []).concat(preview);
+  const summary = `${long ? "Long" : "Short"} rest: ${bits.join(", ") || "nothing to restore"}`;
+  logEvent(ch, summary); saveDB();
+  closeModal(); render(); showToast(summary);
+}
 function doNewEncounter() { snapshot("New encounter"); newEncounter(currentChar()); renderSheet(); }
 function doShortRest() { snapshot("Short rest"); shortRest(currentChar()); renderSheet(); }
 function doLongRest() { snapshot("Long rest"); longRest(currentChar()); renderSheet(); }

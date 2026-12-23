@@ -642,6 +642,34 @@ setTimeout(() => {
     check("rolled: HIT or MISS vs AC 15", /(HIT|MISS) vs AC 15/.test(d.querySelector("#modalRoot .rollout").textContent));
     w.closeModal();
 
+    // HP input, rest dialog
+    G(`DB.currentId = DB.characters.find(c => c.name.startsWith("Mira")).id; UI.tab = "sheet"; const c = currentChar(); c.state.hp = c.maxHp; c.state.tempHp = 0; render()`);
+    const hpN = () => G(`currentChar().state.hp`), mx = G(`currentChar().maxHp`);
+    w.eval(`document.querySelector("#hpAmount").value = "4"`); w.applyHpInput("temp");
+    w.eval(`document.querySelector("#hpAmount").value = "10"`); w.applyHpInput("damage");
+    check("typed damage: Temp HP 4 absorb first, then 6 from HP", G(`currentChar().state.tempHp`) === 0 && hpN() === mx - 6);
+    w.eval(`document.querySelector("#hpAmount").value = "2"`); w.applyHpInput("heal");
+    check("typed heal +2", hpN() === mx - 4);
+    G(`currentChar().state.slotsUsed[0] = 2`);
+    w.openRest("short");
+    check("short rest dialog: Hit Dice to spend", /Spend Hit Point Dice/.test(d.querySelector("#modalRoot").textContent));
+    const hd0 = G(`hitDicePools(currentChar())[0].used`);
+    w.spendHitDie(G(`hitDicePools(currentChar())[0].die`));
+    check("spending a Hit Die heals at least 1 and uses the die", hpN() > mx - 4 && G(`hitDicePools(currentChar())[0].used`) === hd0 + 1);
+    w.finishRest();
+    check("short rest summary in the Log: '+N HP from 1 Hit Die'", /^Short rest: \+\d+ HP from 1 Hit Die/.test(G(`currentChar().state.log[0].msg`)), G(`currentChar().state.log[0].msg`));
+    G(`currentChar().state.hp = 5`);
+    w.openRest("long");
+    check("long rest preview: HP and the 2 spell slots", new RegExp(`\\+${mx - 5} HP`).test(d.querySelector("#modalRoot").textContent) && /2 spell slots/.test(d.querySelector("#modalRoot").textContent));
+    w.finishRest();
+    check("long rest done: full HP, slots back, summary logged", hpN() === mx && G(`currentChar().state.slotsUsed[0]`) === 0 && /^Long rest: \+\d+ HP/.test(G(`currentChar().state.log[0].msg`)));
+    w.undoLast();
+    check("↶ undoes the whole rest", hpN() === 5 && G(`currentChar().state.slotsUsed[0]`) === 2);
+    // item proficiency in the panel
+    const iTools = G(`currentChar().equipment.findIndex(e => !isArmorItem(e))`);
+    w.openItem(G(`currentChar().equipment[${iTools}].id`)); w.itemSet("prof", true); w.closeModal();
+    check("item panel: Proficient → PROF tag", !!d.querySelectorAll("#view-sheet .equiprow")[iTools].querySelector(".proftag"));
+
     // phase 5: dice, prepared line, audit
     w.menuAction("new"); go("abilities"); w.crPickMethod("roll"); w.crRoll();
     check("4d6: six rolls of four dice, the lowest struck", modal().querySelectorAll(".crroll").length === 6 && modal().querySelectorAll(".die.dropped").length === 6 && modal().querySelector(".crdice.fresh"));

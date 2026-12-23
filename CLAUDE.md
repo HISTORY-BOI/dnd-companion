@@ -155,6 +155,11 @@ Decisions already made with the user (don't relitigate):
   the die / skill / ability / number. Modifier op `dice` (Bless +1d4) is collected in
   `computeStat().dice`, not summed: tap-to-roll and Roll-to-hit roll it, the to-hit step names it.
   Current-HP code uses `hpMax(ch)`; `ch.maxHp` stays the base maximum.
+- Rests open a dialog (`openRest` → `renderRest`): Short Rest spends Hit Dice one by one (`spendHitDie`:
+  die + CON, min 1); `restPreview(ch, kind)` runs the rest on a copy to list what it restores;
+  `finishRest` applies `shortRest`/`longRest` and logs a one-line summary (one undo step for all).
+  `doShortRest`/`doLongRest` stay as the instant versions (tests). HP card: amount + Damage / Heal /
+  Temp HP (`applyHpInput`).
 - "What do I need": `d20Need(target, bonus, roll, attack)` (a total ≥ DC/AC succeeds; attacks: nat 1
   misses, nat 20 hits; saves/checks have no automatic results). The roll bar's "vs DC" (`UI.nextDC`,
   cleared after one roll like ADV/DIS) puts a need tag on every save/skill and ✓/✗ in the roll;
