@@ -134,3 +134,7 @@ Structural differences to the other tools rather than single features. Agreed or
 
 - [x] **44. Sortable inventory** — drag the ≡ handle on an Equipment row (finger or mouse; the other rows
   slide aside). The Edit lists (Actions, Options) use the same sorter now, so they sort by touch too.
+
+- [x] **45. Journal** — a page of its own: sessions that collect what happens while you play (recap,
+  "next time", the app's summary and timeline), people, quests (open ones on the sheet), places, free
+  pages, search, name links. Plan: `docs/plan-journal.md`.

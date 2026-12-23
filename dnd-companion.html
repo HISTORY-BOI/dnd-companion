@@ -620,6 +620,33 @@ details.editgroup > summary .count { font-weight: 500; opacity: .7; }
 .favstar { color: var(--gold-bright); font-size: 12px; }
 .freeroll { display: flex; gap: 6px; margin: 8px 0; }
 .freeroll input { flex: 1; }
+/* journal */
+.jtop { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+.jtop h2 { flex: none; font-size: 22px; }
+.jentry .formrow input[type=text], .jentry .formrow input:not([type]) { width: 100%; }
+.jtop input[type=search] { flex: 1 1 220px; border-radius: 10px; }
+.jtabs { margin-bottom: 10px; }
+.jentry { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 10px 14px; margin-bottom: 8px; }
+.jentry > summary { cursor: pointer; padding: 4px 0; list-style: none; }
+.jentry > summary::-webkit-details-marker { display: none; }
+.jentry[open] > summary { margin-bottom: 8px; }
+.jentry.running { box-shadow: inset 0 0 0 2px var(--good), var(--shadow); }
+.jentry.quest.done summary b { text-decoration: line-through; opacity: .7; }
+.jentry.quest.failed summary b { opacity: .5; }
+.pill.live { background: rgba(52,168,83,.14); color: var(--good); }
+.jfield { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--ink-soft); margin-bottom: 8px; }
+.jfield textarea, textarea.jpage { width: 100%; font: inherit; font-size: 15px; color: var(--ink); }
+textarea.jpage { min-height: 50vh; margin-top: 6px; }
+.jchips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0; }
+.chip.small { padding: 3px 10px; font-size: 12px; }
+.jauto { background: var(--bg2); border-radius: 10px; padding: 8px 12px; font-size: 14px; margin-top: 6px; }
+.jauto ul { margin: 4px 0 0 18px; }
+.jtimeline { margin-top: 6px; font-size: 13px; } .jtimeline > div { padding: 2px 0; }
+.jatt { font-size: 12px; } .jatt.foe { color: var(--accent); } .jatt.ally { color: var(--good); }
+.jhit { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; text-align: left; background: var(--card); border: none; border-radius: 12px; padding: 10px 14px; margin-bottom: 6px; font: inherit; color: var(--ink); cursor: pointer; box-shadow: var(--shadow); }
+.jhit span { font-size: 13px; }
+.jquest { display: block; width: 100%; text-align: left; background: none; border: none; font: inherit; color: var(--ink); padding: 6px 0; cursor: pointer; box-shadow: 0 .5px 0 var(--line); }
+.cb-tag.sess { background: rgba(52,168,83,.14); color: var(--good); cursor: pointer; }
 .needline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; margin: 10px 0 4px; }
 .needline input { width: 60px; }
 .rollout b.hit { color: var(--good); } .rollout b.miss { color: var(--accent); }
@@ -709,6 +736,7 @@ code { background: var(--bg2); border-radius: 5px; padding: 0 5px; font-size: 13
   <span class="lens" aria-hidden="true"></span>
   <button data-tab="sheet" class="active"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="3"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>Sheet</button>
   <button data-tab="actions"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 17.5 3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2"/></svg>Actions</button>
+  <button data-tab="journal"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5v-15zM5 19.5A1.5 1.5 0 0 0 6.5 21H19M9 7h6M9 10.5h4"/></svg>Journal</button>
   <button data-tab="edit"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></svg>Edit</button>
 </nav>
 
@@ -716,6 +744,7 @@ code { background: var(--bg2); border-radius: 5px; padding: 0 5px; font-size: 13
   <div id="view-sheet"></div>
   <div id="view-actions" class="hidden"></div>
   <div id="view-edit" class="hidden"></div>
+  <div id="view-journal" class="hidden"></div>
 </main>
 
 <div id="modalRoot"></div>
@@ -3088,7 +3117,7 @@ function toggleAttuned(i) {
 function addWeaponItem(ch, libName, opts) {
   const w = libraryWeapon(libName), o = opts || {};
   let row = o.row || null;
-  if (!row) { row = { id: uid(), name: o.name || w.name, qty: o.qty || 1, equipped: true }; if (row.name !== w.name) row.base = w.name; ch.equipment.push(row); }
+  if (!row) { row = { id: uid(), name: o.name || w.name, qty: o.qty || 1, equipped: true }; if (row.name !== w.name) row.base = w.name; ch.equipment.push(row); track(ch, "item", row.name); }
   if (row.equipped === undefined) row.equipped = true;
   const a = weaponAction(w.name, Object.assign({ name: row.name, weapon: w.name, source: { type: "item", name: row.name, itemId: row.id } }, o.action || {}));
   ch.actions.push(a);
@@ -3236,6 +3265,7 @@ function addArmorItem(name) {
   snapshot(`add ${name}`);
   const nothingWorn = name === "Shield" ? !shieldWorn(ch) : !wornArmor(ch);
   ch.equipment.push({ id: uid(), name, qty: 1, equipped: nothingWorn });
+  track(ch, "item", name);
   saveDB(); render();
 }
 
@@ -3880,7 +3910,9 @@ function currentChar() {
 }
 
 function logEvent(ch, msg) {
-  ch.state.log.unshift({ t: Date.now(), msg });
+  const t = Date.now();
+  ch.state.log.unshift({ t, msg });
+  journalEvent(ch, msg, t);                   // a running session collects the Log too
   ch.state.log = ch.state.log.slice(0, 25);
 }
 
@@ -5204,6 +5236,7 @@ function commitSelection(ch, action, sel, r) {
     else if (c.kind === "charges") { ch.state.charges = ch.state.charges || {}; ch.state.charges[c.itemId] = (ch.state.charges[c.itemId] || 0) + c.amount; parts.push(`${c.amount} charge${c.amount === 1 ? "" : "s"}`); }
   }
   pruneEffects(ch);                                  // a new Concentration may have ended an old effect
+  track(ch, "use", action.name);
   const fx = actionEffect(action);
   if (fx && sel.applyEffect !== false) {
     addEffect(ch, Object.assign({}, fx, { name: fx.name || action.name, from: action.id,
@@ -5239,6 +5272,7 @@ function shortRest(ch) {
   ch.state.econ = { action:false, bonus:false, reaction:false };
   ch.state.perTurnUsed = {};
   logEvent(ch, "— Short rest: short-rest resources & pact slots restored —");
+  track(ch, "rest_short");
   saveDB();
 }
 function longRest(ch) {
@@ -5262,6 +5296,7 @@ function longRest(ch) {
   // Human "Resourceful": Heroic Inspiration on every Long Rest. Otherwise rests don't touch it.
   const resourceful = ch.actions.some(a => /^Resourceful\b/.test(a.name));
   if (resourceful) ch.state.inspiration = true;
+  track(ch, "rest_long");
   logEvent(ch, "— Long rest: HP, slots & resources restored" + (resourceful ? ", Heroic Inspiration gained (Resourceful)" : "") + " —");
   saveDB();
 }
@@ -5279,9 +5314,11 @@ function render() {
   $("#view-sheet").classList.toggle("hidden", UI.tab !== "sheet");
   $("#view-actions").classList.toggle("hidden", UI.tab !== "actions");
   $("#view-edit").classList.toggle("hidden", UI.tab !== "edit");
+  $("#view-journal").classList.toggle("hidden", UI.tab !== "journal");
   if (UI.tab === "sheet") renderSheet();
   if (UI.tab === "actions") renderActions();
   if (UI.tab === "edit") renderEdit();
+  if (UI.tab === "journal") renderJournal();
   $("main").classList.toggle("wide", UI.tab === "sheet");   // two-column sheet on big screens (#30)
   updateUndoBtn();
 }
@@ -5425,6 +5462,7 @@ function renderSheet() {
 
     ${conditionsCardHtml(ch)}
 
+    ${questsCardHtml(ch)}
     <div class="card">
       <h3>Notes</h3>
       <textarea class="notes" placeholder="Quests, NPCs, loot, reminders…" oninput="updNotes(this.value)">${esc(ch.notes)}</textarea>
@@ -5568,6 +5606,7 @@ function combatBarHtml(ch) {
     st.hp === 0 ? `<span class="cb-tag death">☠ ${ds.s}✓ ${ds.f}✗</span>` : "",
     lv ? `<span class="cb-tag exh">Exh ${lv}</span>` : "",
     ...(ch.state.conditions || []).filter(n => CONDITIONS[n]).map(n => `<span class="cb-tag cond" title="${esc(CONDITIONS[n].notes)}">${n}</span>`),
+    ...(activeSession(ch) ? [`<span class="cb-tag sess" onclick="jGo('sessions','${activeSession(ch).id}')" title="Session running — tap for the Journal">● Session ${esc(String(activeSession(ch).n))}</span>`] : []),
     ...activeEffects(ch).map(e => `<span class="cb-tag fx" title="${esc(effectSummary(e))}${e.note && (e.modifiers || []).length ? " — " + esc(e.note) : ""}">⏳ ${esc(e.name)}<button onclick="endEffect('${e.id}')" aria-label="End ${esc(e.name)}">✕</button></span>`),
     st.concCheck && conc.length ? `<span class="cb-tag warn">CON save DC ${concentrationDC(st.concCheck.damage)}</span>` : ""
   ].join("");
@@ -5807,7 +5846,7 @@ function addEquip() {
   snapshot(`add ${name}`);
   const w = WEAPON_LIBRARY.find(x => x.name.toLowerCase() === name.toLowerCase());
   if (w) addWeaponItem(ch, w.name);                  // a weapon comes with its attack, equipped
-  else ch.equipment.push(Object.assign({ id: uid(), name, qty: 1 }, prof ? { prof: true } : {}));
+  else { ch.equipment.push(Object.assign({ id: uid(), name, qty: 1 }, prof ? { prof: true } : {})); track(ch, "item", name); }
   saveDB(); render();
 }
 function updCoin(c, v) { currentChar().coins[c] = Math.max(0, parseInt(v, 10) || 0); saveDB(); renderSheet(); }
@@ -5879,6 +5918,7 @@ function d20Check(label, modifier, itemRoll, quiet, extraDice) {
   const adv = (itemRoll > 0) + (manual > 0), dis = (itemRoll < 0) + (manual < 0);
   const st = adv && dis ? 0 : adv ? 1 : dis ? -1 : 0;
   const r = rollD20(st);
+  if (r.pick === 20) track(ch, "nat20"); if (r.pick === 1) track(ch, "nat1");
   // bonus dice (Bless, Guidance): rolled and added
   const extras = (extraDice || []).map(x => ({ label: x.label, expr: x.expr, roll: rollTerms(parseDice(x.expr, contextOf(ch, null)).terms).total }));
   const total = r.pick + modifier + extras.reduce((n, x) => n + x.roll, 0);
@@ -5960,12 +6000,15 @@ function needTag(target, st) {
 function adjustHp(d) {
   const ch = currentChar();
   snapshot(d < 0 ? `${-d} damage` : `+${d} HP`);
-  const dealt = d < 0 ? -d : 0, wasZero = ch.state.hp === 0;
+  const dealt = d < 0 ? -d : 0, wasZero = ch.state.hp === 0, hpBefore = ch.state.hp;
   if (d < 0 && ch.state.tempHp > 0) { // damage eats temp HP first
     const absorb = Math.min(ch.state.tempHp, -d);
     ch.state.tempHp -= absorb; d += absorb;
   }
   ch.state.hp = clamp(ch.state.hp + d, 0, hpMax(ch));
+  if (dealt) track(ch, "damage", dealt);
+  if (ch.state.hp > hpBefore) track(ch, "heal", ch.state.hp - hpBefore);
+  if (hpBefore > 0 && ch.state.hp === 0) track(ch, "down");
   if (ch.state.hp > 0) { ch.state.death = { s: 0, f: 0 }; }
   syncUnconscious(ch, wasZero);
   if (dealt && wasZero) { // 2024: damage at 0 HP is a failed Death Saving Throw (a crit is two — tap a pip)
@@ -6207,6 +6250,7 @@ function spendHitDie(die) {
   const size = parseInt(die.slice(1), 10), roll = 1 + Math.floor(Math.random() * size), con = mod(ch.abilities.con);
   const heal = Math.max(1, roll + con), before = ch.state.hp;
   ch.state.hdUsed = Object.assign({}, ch.state.hdUsed, { [die]: pool.used + 1 });
+  track(ch, "heal", Math.min(hpMax(ch), ch.state.hp + heal) - ch.state.hp);
   ch.state.hp = Math.min(hpMax(ch), ch.state.hp + heal);
   if (before === 0 && ch.state.hp > 0) { ch.state.death = { s: 0, f: 0 }; syncUnconscious(ch, true); }
   UI.modal.spent.push({ die, roll, heal });
@@ -6907,6 +6951,7 @@ function applyLevelUp() {
     lu.dm ? { dm: true, deviations: v.problems.map(x => x.text) } : {}));
   const bits = [`+${hp.gain} max HP`, added && `${added} new feature${added === 1 ? "" : "s"}`, f && featBaseName(f.name),
     (lu.spells || []).length && `${lu.spells.length} spell${lu.spells.length === 1 ? "" : "s"}`].filter(Boolean);
+  track(ch, "level", `${cls} ${row.level}`);
   logEvent(ch, `Level up: ${cls} ${row.level} (character level ${p.totalAfter}) — ${bits.join(", ")}${lu.dm ? " (DM rules)" : ""}`);
   saveDB(); closeModal(); render();
 }
@@ -7035,6 +7080,7 @@ function doAttackRoll() {
   const action = modalAction(ch);
   const r = resolveSelection(ch, action, UI.modal.sel);
   UI.modal.attackRoll = rollD20(r.advState);
+  if (UI.modal.attackRoll.pick === 20) track(ch, "nat20"); if (UI.modal.attackRoll.pick === 1) track(ch, "nat1");
   UI.modal.attackRoll.extras = (r.attackDice || []).map(x => ({ label: x.label, expr: x.expr, roll: rollTerms(parseDice(x.expr, r.ctx).terms).total }));
   renderActionModal();
 }
@@ -8578,6 +8624,260 @@ function renderAudit() {
       ⓘ marks what the sheet can't tell (a roll, a DM ruling).</div>
     ${areas.map(a => `<h3>${esc(a)}</h3>${list.filter(f => f.area === a).map(f => `<div class="audit ${f.level}">${icon[f.level]} ${esc(f.text)}</div>`).join("")}`).join("")}
     <div class="btnrow" style="margin-top:12px"><button class="btn" onclick="closeModal()">Close</button></div>`);
+}
+
+// --- Journal (docs/plan-journal.md) -------------------------------------------------------------
+// The character's own campaign journal, a page of its own (bottom bar). ch.journal = {
+//   sessions[{ id, n, title, date, started, ended, recap, next, events[{t, msg}], stats{} }], active,
+//   people[{ id, name, role, where, attitude, status, notes }], quests[{ id, title, giver, status,
+//   reward, notes }], places[{ id, name, notes }], pages[{ id, title, text }] }
+// Created on first use. While a session runs, every Log line and a few counters (track) are
+// collected into it, so its "from the app" summary writes itself. The sheet's small Notes stay.
+const ATTITUDES = { ally: "🙂 ally", neutral: "😐 neutral", foe: "😠 foe", unknown: "❔ unknown" };
+function journalOf(ch) {
+  if (!ch.journal) ch.journal = { sessions: [], active: null, people: [], quests: [], places: [], pages: [{ id: uid(), title: "Backstory", text: "" }] };
+  const j = ch.journal;
+  for (const k of ["sessions", "people", "quests", "places", "pages"]) j[k] = j[k] || [];
+  return j;
+}
+function activeSession(ch) { const j = ch.journal; return j && j.active ? j.sessions.find(s => s.id === j.active) || null : null; }
+// Count something that happened while a session runs (no session: nothing).
+function track(ch, kind, data) {
+  const s = activeSession(ch); if (!s) return;
+  const st = s.stats = s.stats || {};
+  if (kind === "use") (st.uses = st.uses || {})[data] = (st.uses[data] || 0) + 1;
+  else if (kind === "level" || kind === "item") (st[kind] = st[kind] || []).push(data);
+  else st[kind] = (st[kind] || 0) + (typeof data === "number" ? data : 1);
+}
+function journalEvent(ch, msg, t) {
+  const s = activeSession(ch); if (!s) return;
+  (s.events = s.events || []).push({ t, msg });
+  if (s.events.length > 1000) s.events.splice(0, s.events.length - 1000);
+}
+// "What happened" from the counters, in words.
+function sessionSummary(s) {
+  const st = s.stats || {}, out = [], n = (k, one, many) => st[k] ? `${st[k]} ${st[k] === 1 ? one : many}` : "";
+  const rests = [n("rest_long", "long rest", "long rests"), n("rest_short", "short rest", "short rests")].filter(Boolean).join(", ");
+  if (rests) out.push(rests);
+  const uses = Object.entries(st.uses || {}).sort((a, b) => b[1] - a[1]);
+  if (uses.length) out.push("used " + uses.slice(0, 8).map(([k, v]) => v > 1 ? `${k} ×${v}` : k).join(", ") + (uses.length > 8 ? ` and ${uses.length - 8} more` : ""));
+  if (st.damage) out.push(`took ${st.damage} damage`);
+  if (st.heal) out.push(`healed ${st.heal}`);
+  if (st.down) out.push(`dropped to 0 HP${st.down > 1 ? ` ${st.down} times` : ""}`);
+  if (st.nat20) out.push(`${st.nat20} natural 20${st.nat20 > 1 ? "s" : ""}`);
+  if (st.nat1) out.push(`${st.nat1} natural 1${st.nat1 > 1 ? "s" : ""}`);
+  if ((st.level || []).length) out.push("level up: " + st.level.join(", "));
+  if ((st.item || []).length) out.push("new: " + st.item.join(", "));
+  return out;
+}
+// Which journal entries a text mentions (names of people, places, quests; whole words, any case).
+function mentions(ch, text) {
+  const j = journalOf(ch), t = " " + String(text || "").toLowerCase().replace(/[^\p{L}\p{N}' ]+/gu, " ") + " ";
+  const hit = name => name && name.trim().length > 1 && t.includes(" " + name.trim().toLowerCase().replace(/[^\p{L}\p{N}' ]+/gu, " ") + " ");
+  return [...j.people.filter(p => hit(p.name)).map(p => ({ kind: "people", id: p.id, label: p.name })),
+          ...j.places.filter(p => hit(p.name)).map(p => ({ kind: "places", id: p.id, label: p.name })),
+          ...j.quests.filter(q => hit(q.title)).map(q => ({ kind: "quests", id: q.id, label: q.title }))];
+}
+// The sessions whose title, recap or "next time" mention a name.
+function sessionsMentioning(ch, name) {
+  return journalOf(ch).sessions.filter(s => mentions({ journal: { people: [{ id: "x", name }], places: [], quests: [] } }, `${s.title} ${s.recap} ${s.next}`).length);
+}
+const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+function fmtDate(iso) {
+  if (!iso) return "";
+  const d = new Date(iso + "T12:00:00");
+  return isNaN(d) ? iso : d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+}
+
+// --- actions ---
+function startSession() {
+  const ch = currentChar(), j = journalOf(ch);
+  if (activeSession(ch)) return;
+  const n = j.sessions.reduce((m, s) => Math.max(m, +s.n || 0), 0) + 1;
+  const s = { id: uid(), n, title: "", date: todayIso(), started: Date.now(), ended: null, recap: "", next: "", events: [], stats: {} };
+  j.sessions.unshift(s); j.active = s.id;
+  UI.jopen = s.id;
+  logEvent(ch, `▶ Session ${n} started`);
+  saveDB(); render();
+}
+function endSession() {
+  const ch = currentChar(), s = activeSession(ch);
+  if (!s) return;
+  logEvent(ch, `■ Session ${s.n} ended`);
+  s.ended = Date.now(); journalOf(ch).active = null;
+  UI.tab = "journal"; UI.jtab = "sessions"; UI.jopen = s.id;
+  saveDB(); render();
+  showToast(`Session ${s.n} ended — add a recap while it's fresh`);
+}
+function jList(kind) { return journalOf(currentChar())[kind]; }
+function jFind(kind, id) { return jList(kind).find(x => x.id === id); }
+// Text fields save on change without a re-render (the cursor stays); choices re-render.
+function jSet(kind, id, field, value, rerender) {
+  const x = jFind(kind, id); if (!x) return;
+  x[field] = value;
+  saveDB();
+  if (rerender) renderJournal();
+}
+function jAdd(kind) {
+  const ch = currentChar(), j = journalOf(ch), id = uid();
+  const blank = { people: { id, name: "", role: "", where: "", attitude: "unknown", status: "alive", notes: "" },
+    quests: { id, title: "", giver: "", status: "open", reward: "", notes: "" },
+    places: { id, name: "", notes: "" }, pages: { id, title: "New page", text: "" } }[kind];
+  if (kind === "pages") { j.pages.push(blank); UI.jtab = "page:" + id; }
+  else { j[kind].unshift(blank); UI.jopen = id; }
+  saveDB(); renderJournal();
+  const f = document.querySelector(`[data-jfocus="${id}"]`); if (f) f.focus();
+}
+function jDelete(kind, id) {
+  const x = jFind(kind, id); if (!x) return;
+  const label = x.name || x.title || (x.n ? `Session ${x.n}` : "this entry");
+  if (!confirm(`Delete ${label}?`)) return;
+  const j = journalOf(currentChar());
+  j[kind] = j[kind].filter(y => y.id !== id);
+  if (kind === "sessions" && j.active === id) j.active = null;
+  if (kind === "pages") UI.jtab = "sessions";
+  saveDB(); renderJournal();
+}
+function jGo(kind, id) { UI.tab = "journal"; UI.jtab = kind; UI.jopen = id; UI.jsearch = ""; render(); const el = document.getElementById("j-" + id); if (el && el.scrollIntoView) el.scrollIntoView({ block: "center" }); }
+function jTab(t) { UI.jtab = t; UI.jsearch = ""; renderJournal(); }
+
+// --- rendering ---
+function mentionChips(ch, text) {
+  const m = mentions(ch, text);
+  return m.length ? `<div class="jchips">${m.map(x => `<button class="chip small" onclick="jGo('${x.kind}','${x.id}')">${x.kind === "people" ? "👤" : x.kind === "places" ? "📍" : "📜"} ${esc(x.label)}</button>`).join("")}</div>` : "";
+}
+function sessionHtml(ch, s) {
+  const run = journalOf(ch).active === s.id, sum = sessionSummary(s);
+  const mins = s.started ? Math.round(((s.ended || Date.now()) - s.started) / 60000) : 0;
+  return `<details class="jentry${run ? " running" : ""}" id="j-${s.id}" ${run || UI.jopen === s.id ? "open" : ""}>
+    <summary><b>Session ${esc(String(s.n))}</b> <span class="muted">· ${esc(fmtDate(s.date))}</span>${s.title ? ` · ${esc(s.title)}` : ""}${run ? ` <span class="pill live">● running</span>` : ""}</summary>
+    <div class="formrow">
+      <label style="flex:1">Title <input type="text" value="${esc(s.title)}" placeholder="e.g. The Ashen Bridge" onchange="jSet('sessions','${s.id}','title',this.value,true)"></label>
+      <label>Date <input type="date" value="${esc(s.date || "")}" onchange="jSet('sessions','${s.id}','date',this.value,true)"></label>
+      <label>No. <input type="number" style="width:64px" value="${esc(String(s.n))}" onchange="jSet('sessions','${s.id}','n',parseInt(this.value)||1,true)"></label>
+    </div>
+    <label class="jfield">Recap<textarea rows="4" data-jfocus="${s.id}" placeholder="What happened — in a few lines." onchange="jSet('sessions','${s.id}','recap',this.value,true)">${esc(s.recap)}</textarea></label>
+    <label class="jfield">Next time<textarea rows="2" placeholder="What do I care about next session?" onchange="jSet('sessions','${s.id}','next',this.value,true)">${esc(s.next)}</textarea></label>
+    ${mentionChips(ch, `${s.title} ${s.recap} ${s.next}`)}
+    <div class="jauto"><b>From the app</b>${mins ? ` <span class="muted">· ${mins >= 60 ? `${Math.floor(mins / 60)} h ${mins % 60} min` : `${mins} min`}${run ? " so far" : ""}</span>` : ""}
+      ${sum.length ? `<ul>${sum.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : `<div class="hint">${run ? "Nothing yet — rolls, actions, damage, rests and level-ups land here while the session runs." : "Nothing was recorded (the session wasn't running in the app)."}</div>`}
+      ${(s.events || []).length ? `<details class="jtimeline"><summary>Timeline (${s.events.length})</summary>${s.events.map(e => `<div><span class="muted">${new Date(e.t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span> ${esc(e.msg)}</div>`).join("")}</details>` : ""}
+    </div>
+    <div class="btnrow" style="margin-top:8px">${run ? `<button class="btn small primary" onclick="endSession()">■ End session</button>` : ""}
+      <button class="btn small danger" onclick="jDelete('sessions','${s.id}')">Delete</button></div>
+  </details>`;
+}
+function personHtml(ch, p) {
+  const seen = sessionsMentioning(ch, p.name);
+  return `<details class="jentry" id="j-${p.id}" ${UI.jopen === p.id ? "open" : ""}>
+    <summary><b>${esc(p.name || "New person")}</b>${p.role ? ` <span class="muted">— ${esc(p.role)}</span>` : ""} <span class="jatt ${esc(p.attitude)}">${ATTITUDES[p.attitude] || ""}</span>${p.status === "dead" ? ` <span class="pill">✝ dead</span>` : ""}</summary>
+    <div class="formrow">
+      <label style="flex:1">Name <input type="text" data-jfocus="${p.id}" value="${esc(p.name)}" onchange="jSet('people','${p.id}','name',this.value,true)"></label>
+      <label style="flex:1">Role <input type="text" value="${esc(p.role)}" placeholder="innkeeper, quest giver…" onchange="jSet('people','${p.id}','role',this.value,true)"></label>
+      <label style="flex:1">Where met <input type="text" value="${esc(p.where)}" onchange="jSet('people','${p.id}','where',this.value)"></label>
+    </div>
+    <div class="formrow" style="align-items:center">
+      <span class="seg">${Object.entries(ATTITUDES).map(([k, v]) => `<button class="${p.attitude === k ? "on" : ""}" onclick="jSet('people','${p.id}','attitude','${k}',true)">${v}</button>`).join("")}</span>
+      <label>Status <select onchange="jSet('people','${p.id}','status',this.value,true)">${["alive", "dead", "missing", "unknown"].map(x => `<option ${p.status === x ? "selected" : ""}>${x}</option>`).join("")}</select></label>
+    </div>
+    <label class="jfield">Notes<textarea rows="3" onchange="jSet('people','${p.id}','notes',this.value)">${esc(p.notes)}</textarea></label>
+    ${seen.length ? `<div class="jchips"><span class="muted">In:</span> ${seen.map(s => `<button class="chip small" onclick="jGo('sessions','${s.id}')">Session ${esc(String(s.n))}</button>`).join("")}</div>` : ""}
+    <div class="btnrow" style="margin-top:8px"><button class="btn small danger" onclick="jDelete('people','${p.id}')">Delete</button></div>
+  </details>`;
+}
+function questHtml(ch, q) {
+  const icon = { open: "☐", done: "✓", failed: "✗" }[q.status] || "☐";
+  const giver = journalOf(ch).people.find(p => p.name && q.giver && p.name.toLowerCase() === q.giver.trim().toLowerCase());
+  return `<details class="jentry quest ${esc(q.status)}" id="j-${q.id}" ${UI.jopen === q.id ? "open" : ""}>
+    <summary><span class="qicon">${icon}</span> <b>${esc(q.title || "New quest")}</b>${q.giver ? ` <span class="muted">— from ${esc(q.giver)}</span>` : ""}</summary>
+    <div class="formrow">
+      <label style="flex:2">Quest <input type="text" data-jfocus="${q.id}" value="${esc(q.title)}" onchange="jSet('quests','${q.id}','title',this.value,true)"></label>
+      <label style="flex:1">Given by <input type="text" list="jpeople" value="${esc(q.giver)}" onchange="jSet('quests','${q.id}','giver',this.value,true)"></label>
+    </div>
+    <div class="formrow" style="align-items:center">
+      <span class="seg">${[["open", "☐ open"], ["done", "✓ done"], ["failed", "✗ failed"]].map(([k, v]) => `<button class="${q.status === k ? "on" : ""}" onclick="jSet('quests','${q.id}','status','${k}',true)">${v}</button>`).join("")}</span>
+      <label style="flex:1">Reward <input type="text" value="${esc(q.reward)}" onchange="jSet('quests','${q.id}','reward',this.value)"></label>
+    </div>
+    <label class="jfield">Notes<textarea rows="3" onchange="jSet('quests','${q.id}','notes',this.value,true)">${esc(q.notes)}</textarea></label>
+    ${giver ? `<div class="jchips"><button class="chip small" onclick="jGo('people','${giver.id}')">👤 ${esc(giver.name)}</button></div>` : ""}
+    ${mentionChips(ch, q.notes)}
+    <div class="btnrow" style="margin-top:8px"><button class="btn small danger" onclick="jDelete('quests','${q.id}')">Delete</button></div>
+  </details>`;
+}
+function placeHtml(ch, p) {
+  const seen = sessionsMentioning(ch, p.name);
+  return `<details class="jentry" id="j-${p.id}" ${UI.jopen === p.id ? "open" : ""}>
+    <summary><b>📍 ${esc(p.name || "New place")}</b></summary>
+    <div class="formrow"><label style="flex:1">Name <input type="text" data-jfocus="${p.id}" value="${esc(p.name)}" onchange="jSet('places','${p.id}','name',this.value,true)"></label></div>
+    <label class="jfield">Notes<textarea rows="3" onchange="jSet('places','${p.id}','notes',this.value,true)">${esc(p.notes)}</textarea></label>
+    ${mentionChips(ch, p.notes)}
+    ${seen.length ? `<div class="jchips"><span class="muted">In:</span> ${seen.map(s => `<button class="chip small" onclick="jGo('sessions','${s.id}')">Session ${esc(String(s.n))}</button>`).join("")}</div>` : ""}
+    <div class="btnrow" style="margin-top:8px"><button class="btn small danger" onclick="jDelete('places','${p.id}')">Delete</button></div>
+  </details>`;
+}
+// Search everything; a hit shows where it is and jumps there.
+function journalSearch(ch, q) {
+  const j = journalOf(ch), t = q.trim().toLowerCase(), out = [];
+  const snip = text => { const s = String(text || ""), i = s.toLowerCase().indexOf(t); return i < 0 ? "" : (i > 30 ? "…" : "") + s.slice(Math.max(0, i - 30), i + t.length + 50) + "…"; };
+  const look = (kind, x, label, texts) => { const hit = texts.find(v => String(v || "").toLowerCase().includes(t)); if (hit !== undefined) out.push({ kind, id: x.id, label, snip: snip(hit) }); };
+  for (const s of j.sessions) look("sessions", s, `Session ${s.n}${s.title ? " · " + s.title : ""}`, [s.title, s.recap, s.next, ...(s.events || []).map(e => e.msg)]);
+  for (const p of j.people) look("people", p, `👤 ${p.name}`, [p.name, p.role, p.where, p.notes]);
+  for (const x of j.quests) look("quests", x, `📜 ${x.title}`, [x.title, x.giver, x.reward, x.notes]);
+  for (const x of j.places) look("places", x, `📍 ${x.name}`, [x.name, x.notes]);
+  for (const x of j.pages) look("page:" + x.id, x, `📄 ${x.title}`, [x.title, x.text]);
+  return out;
+}
+function renderJournal() {
+  const ch = currentChar(), j = journalOf(ch), tab = UI.jtab || "sessions", run = activeSession(ch);
+  const openQ = j.quests.filter(q => q.status === "open").length;
+  const tabs = [["sessions", `Sessions${j.sessions.length ? " " + j.sessions.length : ""}`], ["people", `People${j.people.length ? " " + j.people.length : ""}`],
+    ["quests", `Quests${openQ ? " " + openQ : ""}`], ["places", "Places"], ...j.pages.map(p => ["page:" + p.id, "📄 " + (p.title || "Page")])];
+  let body = "";
+  const q = (UI.jsearch || "").trim();
+  if (q) {
+    const hits = journalSearch(ch, q);
+    body = hits.length ? hits.map(h => `<button class="jhit" onclick="${h.kind.startsWith("page:") ? `jTab('${h.kind}')` : `jGo('${h.kind}','${h.id}')`}"><b>${esc(h.label)}</b><span class="muted">${esc(h.snip)}</span></button>`).join("")
+      : `<div class="hint">Nothing found for "${esc(q)}".</div>`;
+  } else if (tab === "sessions") {
+    body = `<div class="btnrow" style="margin-bottom:10px">${run ? `<button class="btn primary" onclick="endSession()">■ End session ${esc(String(run.n))}</button>`
+        : `<button class="btn primary" onclick="startSession()">▶ Start session ${j.sessions.reduce((m, s) => Math.max(m, +s.n || 0), 0) + 1}</button>`}
+      <span class="hint" style="align-self:center">${run ? "Rolls, actions, damage, rests and level-ups are collected into it." : "Start it when you sit down to play — the app collects what happens."}</span></div>
+      ${j.sessions.map(s => sessionHtml(ch, s)).join("") || `<div class="hint">No sessions yet.</div>`}`;
+  } else if (tab === "people") {
+    body = `<div class="btnrow" style="margin-bottom:10px"><button class="btn" onclick="jAdd('people')">＋ Person</button></div>
+      ${j.people.slice().sort((a, b) => (a.name || "￿").localeCompare(b.name || "￿")).map(p => personHtml(ch, p)).join("") || `<div class="hint">Nobody yet — NPCs you meet, allies, enemies.</div>`}`;
+  } else if (tab === "quests") {
+    const f = UI.jqfilter || "open";
+    const list = j.quests.filter(x => f === "all" || x.status === f);
+    body = `<div class="btnrow" style="margin-bottom:10px;align-items:center"><button class="btn" onclick="jAdd('quests')">＋ Quest</button>
+        <span class="seg">${[["open", "Open"], ["done", "Done"], ["failed", "Failed"], ["all", "All"]].map(([k, v]) => `<button class="${f === k ? "on" : ""}" onclick="UI.jqfilter='${k}';renderJournal()">${v}</button>`).join("")}</span></div>
+      ${list.map(x => questHtml(ch, x)).join("") || `<div class="hint">No ${f === "all" ? "" : f + " "}quests.</div>`}`;
+  } else if (tab === "places") {
+    body = `<div class="btnrow" style="margin-bottom:10px"><button class="btn" onclick="jAdd('places')">＋ Place</button></div>
+      ${j.places.slice().sort((a, b) => (a.name || "￿").localeCompare(b.name || "￿")).map(p => placeHtml(ch, p)).join("") || `<div class="hint">No places yet — towns, dungeons, the inn you always return to.</div>`}`;
+  } else if (tab.startsWith("page:")) {
+    const pg = j.pages.find(p => "page:" + p.id === tab);
+    if (!pg) { UI.jtab = "sessions"; return renderJournal(); }
+    body = `<div class="formrow"><label style="flex:1">Page title <input type="text" value="${esc(pg.title)}" onchange="jSet('pages','${pg.id}','title',this.value,true)"></label>
+        <button class="btn small danger" style="align-self:flex-end" onclick="jDelete('pages','${pg.id}')">Delete page</button></div>
+      <textarea class="jpage" data-jfocus="${pg.id}" placeholder="Write anything — copy from the sheet's Notes and back." onchange="jSet('pages','${pg.id}','text',this.value)">${esc(pg.text)}</textarea>
+      ${mentionChips(ch, pg.text)}`;
+  }
+  const active = document.activeElement && document.activeElement.id === "jsearch" ? document.activeElement.selectionStart : null;
+  $("#view-journal").innerHTML = `
+    <div class="jtop"><h2>Journal</h2>
+      <input type="search" id="jsearch" placeholder="Search the journal…" value="${esc(UI.jsearch || "")}" oninput="UI.jsearch=this.value;renderJournal()"></div>
+    <div class="crsteps jtabs">${tabs.map(([k, l]) => `<button class="crstep${!q && tab === k ? " cur" : ""}" onclick="jTab('${k}')">${esc(l)}</button>`).join("")}
+      <button class="crstep" onclick="jAdd('pages')" title="New page">＋ Page</button></div>
+    <datalist id="jpeople">${j.people.map(p => `<option value="${esc(p.name)}">`).join("")}</datalist>
+    <div class="jbody">${body}</div>`;
+  if (active !== null) { const inp = $("#jsearch"); inp.focus(); inp.setSelectionRange(active, active); }
+}
+// The sheet: open quests at a glance (tap one to open it in the Journal).
+function questsCardHtml(ch) {
+  const open = ((ch.journal || {}).quests || []).filter(q => q.status === "open");
+  if (!open.length) return "";
+  return `<div class="card"><h3>Open quests</h3>${open.map(q => `<button class="jquest" onclick="jGo('quests','${q.id}')">☐ ${esc(q.title || "Untitled")}${q.giver ? ` <span class="muted">— ${esc(q.giver)}</span>` : ""}</button>`).join("")}</div>`;
 }
 
 function menuAction(what) {

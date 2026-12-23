@@ -373,6 +373,24 @@ check("sheet-only option never on an action", !optionApplies(cloak, ibow));
     sortDropIndex(others(3), 50, 3) === 1 && sortDropIndex(others(3), 5, 3) === 0 && sortDropIndex(others(0), 105, 0) === 2 && sortDropIndex(others(1), 62, 1) === 1);
 }
 
+// --- journal ---
+{
+  const s = { stats: { rest_long: 1, rest_short: 2, uses: { Shortbow: 7, Fireball: 2 }, damage: 47, heal: 12, down: 1, nat20: 3, level: ["Rogue 6"], item: ["Fire Spear"] } };
+  check("session summary in words", JSON.stringify(sessionSummary(s)) === JSON.stringify(["1 long rest, 2 short rests", "used Shortbow ×7, Fireball ×2", "took 47 damage", "healed 12", "dropped to 0 HP", "3 natural 20s", "level up: Rogue 6", "new: Fire Spear"]), JSON.stringify(sessionSummary(s)));
+  const ch = blankCharacter("J"), j = journalOf(ch);
+  j.people.push({ id: "p1", name: "Brom", role: "innkeeper" }, { id: "p2", name: "Lady Seraphine" });
+  j.quests.push({ id: "q1", title: "The Silver Key", status: "open" });
+  j.places.push({ id: "l1", name: "Waterdeep" });
+  const m = mentions(ch, "We met brom and LADY SERAPHINE in Waterdeep; the silver key is gone. Bromley laughed.").map(x => x.id).sort().join();
+  check("mentions: whole names, any case; 'Bromley' isn't Brom", m === "l1,p1,p2,q1" && !mentions(ch, "Bromley").length, m);
+  track(ch, "use", "Dagger"); logEvent(ch, "nothing");
+  check("no session running: nothing is collected", !j.sessions.length);
+  j.sessions.push({ id: "s1", n: 1, recap: "Brom lied.", next: "", title: "", events: [], stats: {} }); j.active = "s1";
+  track(ch, "use", "Dagger"); track(ch, "use", "Dagger"); track(ch, "damage", 5); logEvent(ch, "🎲 Stealth: 17");
+  check("running: counters and the Log line land in the session", j.sessions[0].stats.uses.Dagger === 2 && j.sessions[0].stats.damage === 5 && j.sessions[0].events.some(e => e.msg === "🎲 Stealth: 17"));
+  check("Brom is mentioned in session 1", sessionsMentioning(ch, "Brom").map(x => x.id).join() === "s1");
+}
+
 // --- temporary effects (roadmap #41) ---
 {
   const w = seedWizard(); migrateCharacterV9(w);

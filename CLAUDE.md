@@ -176,6 +176,13 @@ Decisions already made with the user (don't relitigate):
   between slide aside). Used by the inventory (≡ handle → `moveEquip`, one undo step) and the Edit
   lists (⠿ handle → `moveItemTo`; each group is its own sibling list, so rows stay in their group;
   rows hidden by the search are skipped). No HTML5 drag and drop left.
+- Journal (#45, docs/plan-journal.md): its own page (`renderJournal`, `UI.jtab`, bottom bar). `ch.journal`
+  (`journalOf` creates it) holds sessions / people / quests / places / pages. While a session runs
+  (`startSession`/`endSession`, `activeSession`), `logEvent` also writes into it (`journalEvent`) and
+  `track(ch, kind, data)` counts uses, damage, healing, drops, nat 20/1, rests, level-ups, items —
+  hooks sit in commitSelection, adjustHp, d20Check, doAttackRoll, spendHitDie, rests, applyLevelUp
+  and the item adders; `sessionSummary` turns them into words. `mentions()` links names in texts.
+  The sheet's small Notes card (`ch.notes`) stays separate on purpose.
 - "What do I need": `d20Need(target, bonus, roll, attack)` (a total ≥ DC/AC succeeds; attacks: nat 1
   misses, nat 20 hits; saves/checks have no automatic results). The roll bar's "vs DC" (`UI.nextDC`,
   cleared after one roll like ADV/DIS) puts a need tag on every save/skill and ✓/✗ in the roll;
