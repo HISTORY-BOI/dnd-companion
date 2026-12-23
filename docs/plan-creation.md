@@ -1,6 +1,6 @@
 # Plan: character creation dialog (#37)
 
-Status: phases 1–3 done · Roadmap: #37 · Rules: PHB 2024 chapter 2 (pp. 34–43), class "Core
+Status: phases 1–4 done · Roadmap: #37 · Rules: PHB 2024 chapter 2 (pp. 34–43), class "Core
 Traits" boxes in chapter 3, species and backgrounds in chapter 4.
 
 ## Why
@@ -118,7 +118,19 @@ page image.
    already grants (disabled with the reason). Rolls use 4d6-drop-lowest and show every die.
    Also in this round: the "Initiative bonus (extra)" field became an option modifier (schema v8),
    following the same "every bonus is an effect" rule.
-4. **Higher starting levels** — step 6 on top of `levelUpPreview()`; ASI/feat choice.
+4. **Higher starting levels** ✅ — step 6 on top of `levelUpPreview()`; ASI/feat choice.
+   *As built:* not on `levelUpPreview()` after all — `buildCharacter` already builds any level in
+   one go, so the Levels step only collects choices: HP fixed or rolled per level, the features
+   gained (from `CLASS_LIBRARY`), and a feat at each ASI level with the score(s) it raises.
+   New data: every General and Epic Boon feat's prerequisite and Ability Score Increase, read off
+   pp. 202–211 (the text layer had ~8 wrong; the page images are the source). Found on the way:
+   Epic Boons raise scores to 30, not 20. Rules checked: level, ability 13+, armor training
+   (class, Divine/Primal Order, earlier armor feats), Spellcasting/Pact Magic, no repeats (except
+   ASI and Elemental Adept), Resilient only on a save you lack (and it adds the save), Boon of
+   Fortitude +40 HP, rolled HP within the die, subclass from level 3 (free text for classes without
+   library subclasses), spell level ≤ what the class can cast. The p. 43 equipment table is shown
+   as guidance on the Start step. Not checked yet: spell *counts* above level 1, feats' own
+   skill/Expertise choices (Skill Expert, Keen Mind…), Speedy / Boon of Speed on the Speed number.
 5. **Polish** — roll animation for 4d6, prepared-spell count (roadmap #6) on the review.
 
 ## Decisions (2026-12-23, the proposals were accepted)

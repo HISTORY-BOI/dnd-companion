@@ -568,6 +568,9 @@ details.editgroup > summary .count { font-weight: 500; opacity: .7; }
 .crcount { font-size: 12px; padding: 1px 8px; border-radius: 999px; background: var(--bg2); color: var(--warn); text-transform: none; letter-spacing: 0; }
 .crcount.ok { color: var(--good); }
 .crproblem { color: var(--warn); }
+.crlevel { padding: 10px 12px; border-radius: 12px; background: var(--card); margin-bottom: 8px; box-shadow: inset 0 0 0 1px var(--line); }
+.crlevel.ok { box-shadow: inset 0 0 0 1px var(--good); }
+.crlevel.bad { box-shadow: inset 0 0 0 1px var(--warn); }
 .crabil td { text-align: center; } .crabil td:first-child { text-align: left; }
 .formrow label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 500; color: var(--ink-soft); }
 .formrow input[type=text], .formrow input[type=number] { width: 130px; }
@@ -2417,153 +2420,153 @@ const FEAT_LIBRARY = [
     procedure: "Add 2 × your character level to Max HP in Edit → Character (at level {L}: +{L} twice over)." },
 
   /* ---------- GENERAL FEATS (PHB pp. 202-209) ---------- */
-  { name: "Ability Score Improvement (feat)", page: 202, cat: "General", as: "feature", time: "none",
+  { name: "Ability Score Improvement (feat)", page: 202, cat: "General", req: { level: 4 }, asi: "asi", as: "feature", time: "none",
     description: "Increase one ability score by 2, or two scores by 1 (max 20). Repeatable.",
     procedure: "Edit the ability scores directly in Edit → Character." },
-  { name: "Actor (feat)", page: 202, cat: "General", as: "feature", time: "none",
+  { name: "Actor (feat)", page: 202, cat: "General", req: { level: 4, abilities: ["cha"] }, asi: ["cha"], as: "feature", time: "none",
     description: "Advantage on Deception/Performance checks to pass as a specific person; you can mimic sounds and speech.",
     procedure: "Mimicry: a listener must succeed on a Wisdom (Insight) check, DC {DC-CHA}, to tell it is faked." },
-  { name: "Athlete (feat)", page: 202, cat: "General", as: "feature", time: "none",
+  { name: "Athlete (feat)", page: 202, cat: "General", req: { level: 4, abilities: ["str", "dex"] }, asi: ["str", "dex"], as: "feature", time: "none",
     description: "Climb Speed equal to your Speed; stand up from Prone with 5 ft of movement; run-up jumps need only 5 ft.",
     procedure: "Passive — no roll needed." },
-  { name: "Charger (feat)", page: 202, cat: "General", as: "option",
+  { name: "Charger (feat)", page: 202, cat: "General", req: { level: 4, abilities: ["str", "dex"] }, asi: ["str", "dex"], as: "option",
     description: "Move 10 ft in a straight line, then hit with a melee attack as part of the Attack action: +1d8 damage, or push the target 10 ft. Also Dash +10 ft.",
     applies: { mode: "tags", tags: ["melee"], actionIds: [] }, requires: "attack", defaultOn: false,
     effects: { dice: [{ expr: "1d8", type: "" }], oncePerTurn: true,
       note: "Needs 10 ft of straight-line movement toward the target first, during the Attack action. Instead of the 1d8 you may push the target 10 ft (one size larger at most)." } },
-  { name: "Chef (feat)", page: 202, cat: "General", as: "feature", time: "none",
+  { name: "Chef (feat)", page: 202, cat: "General", req: { level: 4 }, asi: ["con", "wis"], as: "feature", time: "none",
     description: "Short Rest food gives +1d8 HP to anyone spending Hit Dice; treats give Temporary Hit Points equal to your PB.",
     procedure: "Replenishing Meal (Short Rest, 4 + {PB} creatures): each who spends Hit Dice regains an extra 1d8 HP. Bolstering Treats: {PB} treats; eating one as a Bonus Action gives {PB} Temporary HP." },
-  { name: "Crossbow Expert (feat)", page: 203, cat: "General", as: "option",
+  { name: "Crossbow Expert (feat)", page: 203, cat: "General", req: { level: 4, abilities: ["dex"] }, asi: ["dex"], as: "option",
     description: "Ignore the Loading property of crossbows; no Disadvantage for firing a crossbow within 5 ft; the Light-property extra attack with a crossbow adds your ability modifier.",
     applies: { mode: "tags", tags: ["loading"], actionIds: [] }, requires: "attack", defaultOn: true,
     effects: { note: "Ignore Loading (and you can load without a free hand); no Disadvantage in melee with crossbows." } },
-  { name: "Crusher (feat)", page: 203, cat: "General", as: "option",
+  { name: "Crusher (feat)", page: 203, cat: "General", req: { level: 4 }, asi: ["str", "con"], as: "option",
     description: "Once per turn, a Bludgeoning hit moves the target 5 ft. Bludgeoning crits: attack rolls against the target have Advantage until your next turn.",
     applies: { mode: "tags", tags: ["weapon"], actionIds: [] }, requires: "attack", defaultOn: true,
     effects: { note: "Bludgeoning damage only: once per turn move the target 5 ft (one size larger at most). Crit: everyone attacks it with Advantage until the start of your next turn." } },
-  { name: "Defensive Duelist (feat)", page: 203, cat: "General", as: "feature", time: "reaction",
+  { name: "Defensive Duelist (feat)", page: 203, cat: "General", req: { level: 4, abilities: ["dex"] }, asi: ["dex"], as: "feature", time: "reaction",
     description: "Reaction while holding a Finesse weapon: add your PB to AC against a melee attack that hits you.",
     procedure: "When a melee attack hits you: Reaction, add {PB} to your AC against melee attacks until the start of your next turn — it may turn the hit into a miss." },
-  { name: "Dual Wielder (feat)", page: 203, cat: "General", as: "option",
+  { name: "Dual Wielder (feat)", page: 203, cat: "General", req: { level: 4, abilities: ["str", "dex"] }, asi: ["str", "dex"], as: "option",
     description: "After attacking with a Light weapon, one extra Bonus Action attack with a different non-Two-Handed melee weapon. Quick Draw: draw/stow two weapons at once.",
     applies: { mode: "tags", tags: ["light"], actionIds: [] }, requires: "attack", defaultOn: true,
     effects: { note: "Extra Bonus Action attack with a different one-handed Melee weapon; don't add your ability modifier to its damage (unless the modifier is negative)." } },
-  { name: "Durable (feat)", page: 203, cat: "General", as: "feature", time: "bonus",
+  { name: "Durable (feat)", page: 203, cat: "General", req: { level: 4 }, asi: ["con"], as: "feature", time: "bonus",
     description: "Advantage on Death Saving Throws; Bonus Action to spend a Hit Point Die and heal that roll.",
     procedure: "Speedy Recovery: Bonus Action, expend one Hit Point Die, roll it, regain that many HP." },
-  { name: "Elemental Adept (feat)", page: 203, cat: "General", as: "option",
+  { name: "Elemental Adept (feat)", page: 203, cat: "General", req: { level: 4, other: "Spellcasting or Pact Magic Feature" }, asi: ["int", "wis", "cha"], as: "option",
     description: "Choose Acid, Cold, Fire, Lightning, or Thunder: your spells ignore Resistance to it, and damage dice of that type treat 1s as 2s. Repeatable.",
     applies: { mode: "tags", tags: ["spell"], actionIds: [] }, requires: "any", defaultOn: true,
     effects: { note: "Chosen damage type: ignores Resistance; treat any 1 on a damage die as a 2." } },
-  { name: "Fey-Touched (feat)", page: 204, cat: "General", as: "feature", time: "none",
+  { name: "Fey-Touched (feat)", page: 204, cat: "General", req: { level: 4 }, asi: ["int", "wis", "cha"], as: "feature", time: "none",
     description: "Misty Step plus one level 1 Divination or Enchantment spell, always prepared; each free once per Long Rest.",
     procedure: "Add both spells as their own actions. Each can be cast once per Long Rest without a slot, or normally with a slot." },
-  { name: "Grappler (feat)", page: 204, cat: "General", as: "option",
+  { name: "Grappler (feat)", page: 204, cat: "General", req: { level: 4, abilities: ["str", "dex"] }, asi: ["str", "dex"], as: "option",
     description: "Advantage on attacks against creatures you have Grappled; Unarmed Strike can damage and Grapple at once; your Speed isn't halved while dragging.",
     applies: { mode: "all", tags: [], actionIds: [] }, requires: "attack", defaultOn: false,
     effects: { advantage: true, note: "Only against a creature Grappled by you. Punch and Grab: once per turn an Unarmed Strike during the Attack action can use both Damage and Grapple." } },
-  { name: "Great Weapon Master (feat)", page: 204, cat: "General", as: "option",
+  { name: "Great Weapon Master (feat)", page: 204, cat: "General", req: { level: 4, abilities: ["str"] }, asi: ["str"], as: "option",
     description: "When you hit with a Heavy weapon as part of the Attack action, deal extra damage equal to your Proficiency Bonus. Hew: after a crit or a kill with a melee weapon, one extra attack as a Bonus Action.",
     applies: { mode: "tags", tags: ["heavy"], actionIds: [] }, requires: "attack", defaultOn: true,
     effects: { dice: [{ expr: "PB", type: "" }],
       note: "Only during the Attack action. Hew: crit or kill → one Bonus Action attack with the same weapon." } },
-  { name: "Heavily Armored (feat)", page: 204, cat: "General", as: "feature", time: "none",
+  { name: "Heavily Armored (feat)", page: 204, cat: "General", req: { level: 4, other: "Medium Armor Training" }, asi: ["con", "str"], as: "feature", time: "none",
     description: "You gain training with Heavy armor. (Prerequisite: Medium Armor Training)",
     procedure: "Pick Heavy armor in Edit → Character; AC is computed from it." },
-  { name: "Heavy Armor Master (feat)", page: 204, cat: "General", as: "feature", time: "none",
+  { name: "Heavy Armor Master (feat)", page: 204, cat: "General", req: { level: 4, other: "Heavy Armor Training" }, asi: ["con", "str"], as: "feature", time: "none",
     description: "While wearing Heavy armor, Bludgeoning, Piercing and Slashing damage you take is reduced by your Proficiency Bonus.",
     procedure: "Subtract {PB} from every B/P/S hit you take while in Heavy armor." },
-  { name: "Inspiring Leader (feat)", page: 204, cat: "General", as: "feature", time: "none",
+  { name: "Inspiring Leader (feat)", page: 204, cat: "General", req: { level: 4, abilities: ["wis", "cha"] }, asi: ["wis", "cha"], as: "feature", time: "none",
     description: "On a rest, give up to six allies within 30 ft Temporary Hit Points equal to your level + the ability modifier this feat raised.",
     procedure: "After a Short or Long Rest: up to six allies (you may include yourself) within 30 ft each gain {L} + that modifier Temporary HP." },
-  { name: "Keen Mind (feat)", page: 205, cat: "General", as: "feature", time: "none",
+  { name: "Keen Mind (feat)", page: 205, cat: "General", req: { level: 4, abilities: ["int"] }, asi: ["int"], as: "feature", time: "none",
     description: "Proficiency (or Expertise) in Arcana, History, Investigation, Nature, or Religion; take the Study action as a Bonus Action.",
     procedure: "Tick the chosen skill in the sheet's skill list (2 = Expertise)." },
-  { name: "Lightly Armored (feat)", page: 205, cat: "General", as: "feature", time: "none",
+  { name: "Lightly Armored (feat)", page: 205, cat: "General", req: { level: 4 }, asi: ["str", "dex"], as: "feature", time: "none",
     description: "You gain training with Light armor and Shields.",
     procedure: "Pick Light armor / tick Shield in Edit → Character." },
-  { name: "Mage Slayer (feat)", page: 205, cat: "General", as: "option",
+  { name: "Mage Slayer (feat)", page: 205, cat: "General", req: { level: 4 }, asi: ["str", "dex"], as: "option",
     description: "A creature you damage has Disadvantage on its Concentration save; once per rest you can turn a failed INT/WIS/CHA save into a success.",
     applies: { mode: "all", tags: [], actionIds: [] }, requires: "any", defaultOn: true,
     effects: { note: "If the target is concentrating, it has Disadvantage on the save to keep Concentration. Guarded Mind: once per Short or Long Rest, turn one failed INT/WIS/CHA save of yours into a success." } },
-  { name: "Martial Weapon Training (feat)", page: 205, cat: "General", as: "feature", time: "none",
+  { name: "Martial Weapon Training (feat)", page: 205, cat: "General", req: { level: 4 }, asi: ["str", "dex"], as: "feature", time: "none",
     description: "You gain proficiency with Martial weapons.",
     procedure: "Tick 'proficient' on your Martial weapon actions." },
-  { name: "Medium Armor Master (feat)", page: 205, cat: "General", as: "feature", time: "none",
+  { name: "Medium Armor Master (feat)", page: 205, cat: "General", req: { level: 4, other: "Medium Armor Training" }, asi: ["str", "dex"], as: "feature", time: "none",
     description: "In Medium armor you add 3 instead of 2 to AC if your Dexterity is 16 or higher.",
     procedure: "Type the higher AC by hand in Edit → Character (the armor picker uses the standard max 2)." },
-  { name: "Moderately Armored (feat)", page: 205, cat: "General", as: "feature", time: "none",
+  { name: "Moderately Armored (feat)", page: 205, cat: "General", req: { level: 4, other: "Light Armor Training" }, asi: ["str", "dex"], as: "feature", time: "none",
     description: "You gain training with Medium armor.",
     procedure: "Pick Medium armor in Edit → Character." },
-  { name: "Mounted Combatant (feat)", page: 205, cat: "General", as: "option",
+  { name: "Mounted Combatant (feat)", page: 205, cat: "General", req: { level: 4 }, asi: ["str", "dex", "wis"], as: "option",
     description: "While mounted: Advantage against smaller unmounted creatures near your mount; your mount takes no damage on a successful DEX save; you can take a hit meant for your mount.",
     applies: { mode: "all", tags: [], actionIds: [] }, requires: "attack", defaultOn: false,
     effects: { advantage: true, note: "Only while mounted, against an unmounted creature within 5 ft of your mount that is at least one size smaller than it." } },
-  { name: "Observant (feat)", page: 205, cat: "General", as: "feature", time: "none",
+  { name: "Observant (feat)", page: 205, cat: "General", req: { level: 4, abilities: ["int", "wis"] }, asi: ["int", "wis"], as: "feature", time: "none",
     description: "Proficiency (or Expertise) in Insight, Investigation, or Perception; take the Search action as a Bonus Action.",
     procedure: "Tick the chosen skill in the sheet's skill list (2 = Expertise)." },
-  { name: "Piercer (feat)", page: 206, cat: "General", as: "option",
+  { name: "Piercer (feat)", page: 206, cat: "General", req: { level: 4 }, asi: ["str", "dex"], as: "option",
     description: "Once per turn, reroll one damage die of a Piercing attack. Crits with Piercing damage roll one extra damage die.",
     applies: { mode: "tags", tags: ["weapon"], actionIds: [] }, requires: "attack", defaultOn: true,
     effects: { note: "Piercing damage only: once per turn reroll one damage die (keep the new roll). On a crit, roll one additional damage die." } },
-  { name: "Poisoner (feat)", page: 206, cat: "General", as: "option",
+  { name: "Poisoner (feat)", page: 206, cat: "General", req: { level: 4 }, asi: ["dex", "int"], as: "option",
     description: "Bonus Action to coat a weapon in poison: on a hit the target takes 2d8 Poison damage and is Poisoned unless it saves. Your Poison damage ignores Resistance.",
     applies: { mode: "tags", tags: ["weapon"], actionIds: [] }, requires: "attack", defaultOn: false,
     effects: { dice: [{ expr: "2d8", type: "poison" }], time: "bonus",
       note: "Applying the dose is a Bonus Action; it lasts 1 minute or until you hit. CON save DC {DC-DEX} or the target also has the Poisoned condition until the end of your next turn. Your Poison damage ignores Resistance." } },
-  { name: "Polearm Master (feat)", page: 206, cat: "General", as: "option",
+  { name: "Polearm Master (feat)", page: 206, cat: "General", req: { level: 4, abilities: ["str", "dex"] }, asi: ["dex", "str"], as: "option",
     description: "After the Attack action with a Quarterstaff, Spear, or Heavy+Reach weapon: Bonus Action butt-end attack (d4 Bludgeoning). Reaction attack when a creature enters your reach.",
     applies: { mode: "tags", tags: ["melee"], actionIds: [] }, requires: "attack", defaultOn: true,
     effects: { note: "Pole Strike (Bonus Action): butt-end attack, 1d4 + {MOD} Bludgeoning. Reactive Strike: Reaction attack against a creature entering your reach." } },
-  { name: "Resilient (feat)", page: 206, cat: "General", as: "feature", time: "none",
+  { name: "Resilient (feat)", page: 206, cat: "General", req: { level: 4 }, asi: "nosave", as: "feature", time: "none",
     description: "Gain saving throw proficiency with one ability you lacked it in (and +1 to that score).",
     procedure: "Note it here; the app doesn't roll saving throws for you." },
-  { name: "Ritual Caster (feat)", page: 206, cat: "General", as: "feature", time: "none",
+  { name: "Ritual Caster (feat)", page: 206, cat: "General", req: { level: 4, abilities: ["int", "wis", "cha"] }, asi: ["int", "wis", "cha"], as: "feature", time: "none",
     description: "Always have PB level 1 Ritual spells prepared; once per Long Rest cast one at its normal casting time without a slot.",
     procedure: "Choose {PB} level 1 Ritual spells and add them as actions. Quick Ritual: once per Long Rest, cast one at its regular casting time, no slot." },
-  { name: "Sentinel (feat)", page: 207, cat: "General", as: "feature", time: "reaction",
+  { name: "Sentinel (feat)", page: 207, cat: "General", req: { level: 4, abilities: ["str", "dex"] }, asi: ["str", "dex"], as: "feature", time: "reaction",
     description: "Opportunity Attack when a creature near you Disengages or attacks someone else; your Opportunity Attacks drop the target's Speed to 0.",
     procedure: "Guardian (Reaction): a creature within 5 ft Disengages or hits a target other than you → Opportunity Attack against it. Halt: on a hit with an Opportunity Attack, its Speed becomes 0 for the rest of the turn." },
-  { name: "Shadow-Touched (feat)", page: 207, cat: "General", as: "feature", time: "none",
+  { name: "Shadow-Touched (feat)", page: 207, cat: "General", req: { level: 4 }, asi: ["int", "wis", "cha"], as: "feature", time: "none",
     description: "Invisibility plus one level 1 Illusion or Necromancy spell, always prepared; each free once per Long Rest.",
     procedure: "Add both spells as their own actions. Each can be cast once per Long Rest without a slot, or normally with a slot." },
-  { name: "Sharpshooter (feat)", page: 207, cat: "General", as: "option",
+  { name: "Sharpshooter (feat)", page: 207, cat: "General", req: { level: 4, abilities: ["dex"] }, asi: ["dex"], as: "option",
     description: "Ranged weapon attacks ignore Half and Three-Quarters Cover; no Disadvantage from shooting within 5 ft of an enemy or at long range.",
     applies: { mode: "tags", tags: ["ranged"], actionIds: [] }, requires: "attack", defaultOn: true,
     effects: { note: "Ignore Half/Three-Quarters Cover. No Disadvantage for shooting in melee or at long range." } },
-  { name: "Shield Master (feat)", page: 207, cat: "General", as: "option",
+  { name: "Shield Master (feat)", page: 207, cat: "General", req: { level: 4, other: "Shield Training" }, asi: ["str"], as: "option",
     description: "Hit with a melee weapon during the Attack action, then bash with your Shield: STR save or pushed 5 ft / knocked Prone. Reaction for no damage on a successful DEX save.",
     applies: { mode: "tags", tags: ["melee"], actionIds: [] }, requires: "attack", defaultOn: false,
     effects: { oncePerTurn: true,
       note: "Shield Bash (needs an equipped Shield, once per turn): target makes a STR save DC {DC-STR} or you push it 5 ft or knock it Prone. Interpose Shield (Reaction): take no damage on a successful DEX save for half." } },
-  { name: "Skill Expert (feat)", page: 207, cat: "General", as: "feature", time: "none",
+  { name: "Skill Expert (feat)", page: 207, cat: "General", req: { level: 4 }, asi: "any", as: "feature", time: "none",
     description: "One new skill proficiency plus Expertise in a skill you're already proficient in.",
     procedure: "Set the skills to 1 (proficient) and 2 (Expertise) in the sheet's skill list." },
-  { name: "Skulker (feat)", page: 208, cat: "General", as: "feature", time: "none",
+  { name: "Skulker (feat)", page: 208, cat: "General", req: { level: 4, abilities: ["dex"] }, asi: ["dex"], as: "feature", time: "none",
     description: "Blindsight 10 ft; Advantage on Stealth checks made with the Hide action in combat; a missed attack from hiding doesn't reveal you.",
     procedure: "Passive — Sniper: if an attack roll made while hidden misses, your location stays hidden." },
-  { name: "Slasher (feat)", page: 208, cat: "General", as: "option",
+  { name: "Slasher (feat)", page: 208, cat: "General", req: { level: 4 }, asi: ["str", "dex"], as: "option",
     description: "Once per turn, a Slashing hit reduces the target's Speed by 10 ft. Slashing crits give the target Disadvantage on attack rolls until your next turn.",
     applies: { mode: "tags", tags: ["weapon"], actionIds: [] }, requires: "attack", defaultOn: true,
     effects: { note: "Slashing damage only: once per turn −10 ft Speed until the start of your next turn. Crit: the target has Disadvantage on attacks until the start of your next turn." } },
-  { name: "Speedy (feat)", page: 208, cat: "General", as: "feature", time: "none",
+  { name: "Speedy (feat)", page: 208, cat: "General", req: { level: 4, abilities: ["dex", "con"] }, asi: ["dex", "con"], as: "feature", time: "none",
     description: "Speed +10 ft; Dash ignores Difficult Terrain; Opportunity Attacks against you have Disadvantage.",
     procedure: "Raise Speed by 10 in Edit → Character." },
-  { name: "Spell Sniper (feat)", page: 208, cat: "General", as: "option",
+  { name: "Spell Sniper (feat)", page: 208, cat: "General", req: { level: 4, other: "Spellcasting or Pact Magic Feature" }, asi: ["int", "wis", "cha"], as: "option",
     description: "Spell attack rolls ignore Half and Three-Quarters Cover; no Disadvantage for casting within 5 ft of an enemy; +60 ft range on attack-roll spells.",
     applies: { mode: "tags", tags: ["spell"], actionIds: [] }, requires: "attack", defaultOn: true,
     effects: { note: "Ignore Half/Three-Quarters Cover; no Disadvantage in melee; range +60 ft (spells of range 10 ft or more that need an attack roll)." } },
-  { name: "Telekinetic (feat)", page: 208, cat: "General", as: "feature", time: "bonus",
+  { name: "Telekinetic (feat)", page: 208, cat: "General", req: { level: 4 }, asi: ["int", "wis", "cha"], as: "feature", time: "bonus",
     description: "Mage Hand without components and invisible, +30 ft range; Bonus Action to shove a creature 5 ft with your mind.",
     procedure: "Telekinetic Shove (Bonus Action, 30 ft): target makes a STR save DC {DC-INT} or is moved 5 ft toward or away from you." },
-  { name: "Telepathic (feat)", page: 208, cat: "General", as: "feature", time: "none",
+  { name: "Telepathic (feat)", page: 208, cat: "General", req: { level: 4 }, asi: ["int", "wis", "cha"], as: "feature", time: "none",
     description: "Speak telepathically to creatures within 60 ft; Detect Thoughts always prepared, free once per Long Rest.",
     procedure: "Telepathic Utterance is one-way — they can't answer in your head." },
-  { name: "War Caster (feat)", page: 209, cat: "General", as: "feature", time: "none",
+  { name: "War Caster (feat)", page: 209, cat: "General", req: { level: 4, other: "Spellcasting or Pact Magic Feature" }, asi: ["int", "wis", "cha"], as: "feature", time: "none",
     description: "Advantage on Concentration saves; cast a spell as an Opportunity Attack; cast with weapons or a Shield in hand.",
     procedure: "Reactive Spell: when a creature leaves your reach, Reaction to cast a spell at it instead of attacking (casting time 1 action, that creature only)." },
-  { name: "Weapon Master (feat)", page: 209, cat: "General", as: "feature", time: "none",
+  { name: "Weapon Master (feat)", page: 209, cat: "General", req: { level: 4 }, asi: ["str", "dex"], as: "feature", time: "none",
     description: "Use the mastery property of one Simple or Martial weapon you're proficient with; change the choice on a Long Rest.",
     procedure: "Pick the weapon; its mastery is shown on the weapon's action." },
 
@@ -2605,42 +2608,42 @@ const FEAT_LIBRARY = [
     procedure: "Unarmed Strike: attack roll {STR} + {PB}, damage 1d6 + {STR} Bludgeoning — 1d8 + {STR} if you hold no weapon and no Shield. At the start of each of your turns, a creature Grappled by you takes 1d4 Bludgeoning." },
 
   /* ---------- EPIC BOON FEATS (PHB pp. 210-211, level 19+) ---------- */
-  { name: "Boon of Combat Prowess (feat)", page: 210, cat: "Epic Boon", as: "option",
+  { name: "Boon of Combat Prowess (feat)", page: 210, cat: "Epic Boon", req: { level: 19 }, asi: "any", as: "option",
     description: "When you miss with an attack roll, you can hit instead. Once per turn.",
     applies: { mode: "all", tags: [], actionIds: [] }, requires: "attack", defaultOn: false,
     effects: { oncePerTurn: true, note: "Peerless Aim: turn one miss into a hit. Usable again at the start of your next turn." } },
-  { name: "Boon of Dimensional Travel (feat)", page: 210, cat: "Epic Boon", as: "feature", time: "none",
+  { name: "Boon of Dimensional Travel (feat)", page: 210, cat: "Epic Boon", req: { level: 19 }, asi: "any", as: "feature", time: "none",
     description: "Right after the Attack or Magic action, teleport up to 30 ft to a space you can see.",
     procedure: "Free, immediately after that action — no Bonus Action needed." },
-  { name: "Boon of Energy Resistance (feat)", page: 210, cat: "Epic Boon", as: "feature", time: "reaction",
+  { name: "Boon of Energy Resistance (feat)", page: 210, cat: "Epic Boon", req: { level: 19 }, asi: "any", as: "feature", time: "reaction",
     description: "Resistance to two damage types of your choice (changeable on a Long Rest) and a Reaction that redirects that damage.",
     procedure: "Energy Redirection (Reaction): a creature within 60 ft makes a DEX save DC {DC-CON} or takes 2d12 + {CON} damage of that type." },
-  { name: "Boon of Fate (feat)", page: 210, cat: "Epic Boon", as: "feature", time: "none",
+  { name: "Boon of Fate (feat)", page: 210, cat: "Epic Boon", req: { level: 19 }, asi: "any", as: "feature", time: "none",
     description: "Roll 2d4 and add or subtract it from any D20 Test within 60 ft, after it succeeds or fails.",
     procedure: "Once per Initiative roll or Short/Long Rest." },
-  { name: "Boon of Fortitude (feat)", page: 199, cat: "Epic Boon", as: "feature", time: "none",
+  { name: "Boon of Fortitude (feat)", page: 199, cat: "Epic Boon", req: { level: 19 }, asi: "any", as: "feature", time: "none",
     description: "Hit Point maximum +40; healing you receive is increased by your Constitution modifier.",
     procedure: "Add 40 to Max HP. The extra {CON} HP per healing works once, then recharges at the start of your next turn." },
-  { name: "Boon of Irresistible Offense (feat)", page: 211, cat: "Epic Boon", as: "option",
+  { name: "Boon of Irresistible Offense (feat)", page: 211, cat: "Epic Boon", req: { level: 19 }, asi: ["str", "dex"], as: "option",
     description: "Your Bludgeoning, Piercing and Slashing damage ignores Resistance; a natural 20 adds extra damage equal to the ability score this boon raised.",
     applies: { mode: "tags", tags: ["weapon"], actionIds: [] }, requires: "attack", defaultOn: true,
     effects: { note: "B/P/S damage ignores Resistance. On a natural 20, add extra damage equal to the raised ability score (not the modifier)." } },
-  { name: "Boon of Recovery (feat)", page: 211, cat: "Epic Boon", as: "feature", time: "bonus",
+  { name: "Boon of Recovery (feat)", page: 211, cat: "Epic Boon", req: { level: 19 }, asi: "any", as: "feature", time: "bonus",
     description: "Drop to 1 HP and heal half your maximum instead of falling; a pool of ten d10s of Bonus Action healing.",
     procedure: "Recover Vitality (Bonus Action): spend any number of the ten d10s and regain their total. Last Stand: once per Long Rest, avoid dropping to 0 and regain half your HP maximum." },
-  { name: "Boon of Skill (feat)", page: 211, cat: "Epic Boon", as: "feature", time: "none",
+  { name: "Boon of Skill (feat)", page: 211, cat: "Epic Boon", req: { level: 19 }, asi: "any", as: "feature", time: "none",
     description: "Proficiency in all skills, plus Expertise in one.",
     procedure: "Set every skill to 1 in the sheet's skill list, and one to 2." },
-  { name: "Boon of Speed (feat)", page: 211, cat: "Epic Boon", as: "feature", time: "bonus",
+  { name: "Boon of Speed (feat)", page: 211, cat: "Epic Boon", req: { level: 19 }, asi: "any", as: "feature", time: "bonus",
     description: "Speed +30 ft; Bonus Action Disengage that also ends Grappled on you.",
     procedure: "Raise Speed by 30 in Edit → Character." },
-  { name: "Boon of Spell Recall (feat)", page: 211, cat: "Epic Boon", as: "feature", time: "none",
+  { name: "Boon of Spell Recall (feat)", page: 211, cat: "Epic Boon", req: { level: 19, other: "Spellcasting Feature" }, asi: ["int", "wis", "cha"], as: "feature", time: "none",
     description: "When you cast with a level 1-4 slot, roll 1d4: on the slot's level, the slot isn't expended.",
     procedure: "Cast normally and spend the slot here; if the d4 matches, click the slot pip again to give it back." },
-  { name: "Boon of the Night Spirit (feat)", page: 211, cat: "Epic Boon", as: "feature", time: "bonus",
+  { name: "Boon of the Night Spirit (feat)", page: 211, cat: "Epic Boon", req: { level: 19 }, asi: "any", as: "feature", time: "bonus",
     description: "In Dim Light or Darkness: Bonus Action to turn Invisible, and Resistance to all damage except Psychic and Radiant.",
     procedure: "The Invisible condition ends right after you take an action, Bonus Action, or Reaction." },
-  { name: "Boon of Truesight (feat)", page: 211, cat: "Epic Boon", as: "feature", time: "none",
+  { name: "Boon of Truesight (feat)", page: 211, cat: "Epic Boon", req: { level: 19 }, asi: "any", as: "feature", time: "none",
     description: "Truesight with a range of 60 ft.",
     procedure: "Passive — see in Darkness, spot Invisible creatures, see through illusions and into the Ethereal Plane." },
 ];
@@ -3453,7 +3456,7 @@ function findFeat(name) {
 
 function featOption(name, overrides) {
   const f = JSON.parse(JSON.stringify(findFeat(name)));
-  delete f.cat; delete f.as;
+  delete f.cat; delete f.as; delete f.req; delete f.asi;
   return makeOption(Object.assign(f, { source: { type: "feat", name: featBaseName(f.name) } }, overrides || {}));
 }
 
@@ -3676,6 +3679,53 @@ function draftLineage(d) {
   return sc && sc.lineage ? sc.lineage.options.find(o => o.name === d.lineage) || null : null;
 }
 
+// Highest spell level the draft's class can cast at its level (slots or Pact Magic; 0 = none).
+function draftMaxSpellLevel(d) {
+  const ch = { classes: [{ cls: d.cls, subclass: d.subclass || "", level: +d.level || 1 }], casterType: "auto" };
+  const slots = slotsFor(ch), pact = pactFor(ch);
+  return Math.max(slots.reduce((m, n, i) => n ? i + 1 : m, 0), pact ? pact.lvl : 0);
+}
+// Armor training the draft has: the class's, a Divine/Primal Order's, and earlier armor feats'.
+function draftTraining(d, taken) {
+  const t = new Set((CLASS_CORE[d.cls] || { armor: [] }).armor), c = d.choices || {};
+  if (c["Divine Order"] === "Protector") t.add("heavy");
+  if (c["Primal Order"] === "Warden") t.add("medium");
+  for (const x of taken || []) {
+    const n = featBaseName(x.feat.name);
+    if (n === "Lightly Armored") { t.add("light"); t.add("shield"); }
+    if (n === "Moderately Armored") t.add("medium");
+    if (n === "Heavily Armored") t.add("heavy");
+  }
+  return t;
+}
+// Saving throw proficiencies: the class's plus any Resilient taken so far.
+function draftSaves(d, taken) {
+  return ((CLASS_INFO[d.cls] || {}).saves || []).concat((taken || []).filter(x => featBaseName(x.feat.name) === "Resilient" && x.ab).map(x => x.ab));
+}
+// Which scores a feat's "Ability Score Increase" may raise.
+function featAsiChoices(d, f, taken) {
+  if (Array.isArray(f.asi)) return f.asi;
+  if (f.asi === "nosave") { const sv = draftSaves(d, taken); return ABILITIES.filter(a => !sv.includes(a)); }
+  return f.asi ? ABILITIES.slice() : [];
+}
+// Why a feat can't be taken at level l (PHB ch. 5): level, ability 13+, training, casting, repeats.
+function featProblems(d, f, l, scores, taken) {
+  const out = [], req = f.req || {};
+  if (req.level && l < req.level) out.push(`needs level ${req.level}+.`);
+  if (f.cat === "Fighting Style" && !["Fighter", "Paladin", "Ranger"].includes(d.cls)) out.push("needs the Fighting Style feature.");
+  if (req.abilities && !req.abilities.some(a => scores[a] >= 13))
+    out.push(`needs ${req.abilities.map(a => ABILITY_NAMES[a]).join(" or ")} 13+ (you have ${req.abilities.map(a => scores[a]).join(" / ")}).`);
+  const tr = draftTraining(d, taken), ct = CLASSES[d.cls];
+  const third = THIRD_CASTER_SUBCLASSES[d.cls] === d.subclass && l >= 3;
+  const other = { "Light Armor Training": tr.has("light"), "Medium Armor Training": tr.has("medium"), "Heavy Armor Training": tr.has("heavy"),
+    "Shield Training": tr.has("shield"), "Spellcasting or Pact Magic Feature": ct !== "none" || third,
+    "Spellcasting Feature": (ct !== "none" && ct !== "pact") || third };
+  if (req.other && !other[req.other]) out.push(`needs ${req.other}.`);
+  const repeatable = f.asi === "asi" || featBaseName(f.name) === "Elemental Adept";
+  if (!repeatable && taken.some(x => x.feat === f)) out.push("already taken.");
+  return out;
+}
+
 // Every rule check of the dialog, per step. Pure. { ok, steps: { step: [problems] }, problems[] }
 function validateDraft(d) {
   const steps = { start: [], class: [], background: [], species: [], languages: [], abilities: [], levels: [], spells: [], details: [] };
@@ -3689,7 +3739,7 @@ function validateDraft(d) {
   if (!core) P("class", "Choose a class.");
   else {
     const lib = CLASS_LIBRARY[d.cls];
-    if (level >= 3 && lib && lib.subclasses && !lib.subclasses[d.subclass])
+    if (level >= 3 && (lib && lib.subclasses && Object.keys(lib.subclasses).length ? !lib.subclasses[d.subclass] : !String(d.subclass || "").trim()))
       P("class", `Choose a ${d.cls} subclass (level 3+).`);
     const sk = d.skills || [];
     const from = core.skills.from === "any" ? Object.keys(SKILLS) : core.skills.from;
@@ -3762,25 +3812,54 @@ function validateDraft(d) {
   if (bg && bonus.some(([ab]) => !bg.abilities.includes(ab))) P("abilities", `The ${bg.name} background raises only ${bg.abilities.map(a => ABILITY_NAMES[a]).join(", ")}.`);
   if (vals !== "1,2" && vals !== "1,1,1") P("abilities", "Background increase: +2 and +1, or +1 to all three.");
 
-  // Higher levels: one ASI or feat per ASI level reached.
+  // Higher levels: one ASI or feat per ASI level reached, checked in order (an earlier feat can
+  // meet a later one's prerequisite). General feats cap scores at 20, Epic Boons at 30.
   if (core) {
     const due = asiLevels(d.cls).filter(l => l <= level);
+    const scores = Object.fromEntries(ABILITIES.map(ab => [ab, (+d.base[ab] || 0) + (+(d.bonus || {})[ab] || 0)]));
+    const taken = [];
     for (const l of due) {
       const pick = (d.levels || []).find(x => +x.level === l);
       if (!pick || !pick.feat) { P("levels", `Level ${l}: choose an Ability Score Improvement or a feat.`); continue; }
       const f = findFeat(pick.feat);
       if (!f) { P("levels", `Level ${l}: unknown feat "${pick.feat}".`); continue; }
-      if (l === 19 && f.cat !== "Epic Boon" && f.name !== "Ability Score Improvement (feat)") P("levels", "Level 19 grants an Epic Boon feat (or an Ability Score Improvement).");
-      const inc = Object.values(pick.abilities || {}).map(Number).filter(Boolean);
-      if (f.name === "Ability Score Improvement (feat)" && !(inc.join() === "2" || inc.sort().join() === "1,1"))
-        P("levels", `Level ${l}: Ability Score Improvement is +2 to one score or +1 to two.`);
+      const nm = featBaseName(f.name), inc = Object.entries(pick.abilities || {}).filter(([, x]) => +x);
+      for (const msg of featProblems(d, f, l, scores, taken)) P("levels", `Level ${l}, ${nm}: ${msg}`);
+      if (f.asi === "asi") {
+        const vals = inc.map(([, x]) => +x).sort().join();
+        if (vals !== "2" && vals !== "1,1") P("levels", `Level ${l}: Ability Score Improvement is +2 to one score or +1 to two.`);
+      } else if (f.asi) {
+        const allowed = featAsiChoices(d, f, taken);
+        if (inc.length !== 1 || +inc[0][1] !== 1) P("levels", `Level ${l}, ${nm}: choose the score it raises by 1 (${allowed.map(a => a.toUpperCase()).join(", ")}).`);
+        else if (!allowed.includes(inc[0][0])) P("levels", `Level ${l}, ${nm} can't raise ${ABILITY_NAMES[inc[0][0]]}.`);
+      } else if (inc.length) P("levels", `Level ${l}, ${nm} raises no ability score.`);
+      const cap = f.cat === "Epic Boon" ? 30 : 20;
+      for (const [ab, x] of inc) {
+        scores[ab] += +x;
+        if (scores[ab] > cap) P("levels", `Level ${l}: ${ABILITY_NAMES[ab]} would be ${scores[ab]} — the maximum is ${cap}.`);
+      }
+      taken.push({ feat: f, level: l, ab: inc.length ? inc[0][0] : null });
     }
     (d.levels || []).filter(x => !due.includes(+x.level)).forEach(x => P("levels", `Level ${x.level} grants no feat for a ${d.cls}${+x.level > level ? " at this starting level" : ""}.`));
+    if (Array.isArray(d.hp)) {
+      const die = parseInt(CLASS_INFO[d.cls].hitDie.slice(1), 10);
+      for (let l = 2; l <= level; l++) { const r = +d.hp[l - 2]; if (!(Number.isInteger(r) && r >= 1 && r <= die)) P("levels", `Level ${l}: the Hit Point roll must be 1–${die}.`); }
+    }
   }
-  const fin = draftAbilities(d);
-  ABILITIES.filter(ab => fin[ab] > 20).forEach(ab => P(bonus.some(([a]) => a === ab) && !(d.levels || []).length ? "abilities" : "levels", `${ABILITY_NAMES[ab]} would be ${fin[ab]} — the maximum is 20.`));
+  const pre = Object.fromEntries(ABILITIES.map(ab => [ab, (+d.base[ab] || 0) + (+(d.bonus || {})[ab] || 0)]));
+  ABILITIES.filter(ab => pre[ab] > 20).forEach(ab => P("abilities", `${ABILITY_NAMES[ab]} would be ${pre[ab]} — the maximum is 20.`));
 
-  // Spells known/prepared at level 1 (higher levels: phase 4).
+  // Spells: at level 1 the exact counts; above it only the spell level (the counts per level
+  // need every class's table — the library covers five classes so far).
+  if (core && level > 1) {
+    const top = draftMaxSpellLevel(d), list = d.cls.toLowerCase();
+    for (const n of d.spells || []) {
+      const sp = SPELL_LIBRARY.find(s => s.name === n);
+      if (!sp) P("spells", `${n} isn't in the spell library.`);
+      else if (!sp.classes.includes(list)) P("spells", `${sp.name} isn't on the ${d.cls} spell list here.`);
+      else if (sp.level > top) P("spells", `${sp.name} is level ${sp.level} — a level-${level} ${d.cls} casts up to level ${top}.`);
+    }
+  }
   if (core && level === 1) {
     const sp = (d.spells || []).map(n => SPELL_LIBRARY.find(s => s.name === n));
     (d.spells || []).filter((n, i) => !sp[i]).forEach(n => P("spells", `${n} isn't in the spell library.`));
@@ -3899,6 +3978,10 @@ function buildCharacter(d) {
   }
   if (spName === "Dwarf") hp += level;                                   // Dwarven Toughness
   if ([...ch.actions, ...ch.options].some(x => x.name === "Tough (feat)")) hp += 2 * level;
+  if ((d.levels || []).some(x => /^Boon of Fortitude/.test(x.feat || ""))) hp += 40;
+  // Resilient: saving throw proficiency in the score it raised.
+  const res = (d.levels || []).filter(x => /^Resilient/.test(x.feat || "")).map(x => Object.keys(x.abilities || {})[0]).filter(Boolean);
+  if (res.length) ch.saveProfs = [...new Set(info.saves.concat(res))];
   ch.maxHp = hp; ch.state.hp = hp;
 
   // Armor Class from what's worn; Unarmored Defense for Barbarian / Monk.
@@ -6232,7 +6315,7 @@ function download(filename, text) {
 const CR_STEPS = [
   { key: "start", label: "Start" }, { key: "class", label: "Class" }, { key: "background", label: "Background" },
   { key: "species", label: "Species" }, { key: "languages", label: "Languages" }, { key: "abilities", label: "Abilities" },
-  { key: "spells", label: "Spells" }, { key: "details", label: "Details" }, { key: "review", label: "Review" }];
+  { key: "levels", label: "Levels" }, { key: "spells", label: "Spells" }, { key: "details", label: "Details" }, { key: "review", label: "Review" }];
 const jsArg = v => esc(JSON.stringify(v));   // a value as a JS literal inside an onclick="…"
 
 function openCreation() {
@@ -6264,6 +6347,13 @@ function crSet(key, value, rerender) {
     crPruneExpertise(d);
   }
   if (key === "species") { Object.assign(d, { size: "", lineage: "", spellAbility: "", speciesSkills: [], originFeat: "" }); crPruneExpertise(d); }
+  if (key === "level") {
+    d.level = Math.max(1, Math.min(20, parseInt(value, 10) || 1));
+    d.levels = d.levels.filter(x => +x.level <= d.level);
+    if (Array.isArray(d.hp)) d.hp = d.hp.slice(0, d.level - 1);
+    if (d.level < 3) d.subclass = "";
+    crPruneExpertise(d);
+  }
   if (key === "method") {
     d.rolls = []; d.rollDetail = null;
     d.base = value === "standard" ? crSuggested(d.cls) : Object.fromEntries(ABILITIES.map(ab => [ab, 8]));
@@ -6363,7 +6453,7 @@ function renderCreation() {
     return `<button class="crstep${i === m.step ? " cur" : ""}${s.key !== "review" ? (bad ? " bad" : " ok") : ""}" onclick="crGo(${i})">${s.key !== "review" ? (bad ? "⚠ " : "✓ ") : ""}${esc(s.label)}</button>`;
   }).join("");
   const body = ({ start: crStart, class: crClass, background: crBackground, species: crSpecies, languages: crLanguages,
-    abilities: crAbilities, spells: crSpells, details: crDetails, review: crReview })[step.key](d, v);
+    abilities: crAbilities, levels: crLevels, spells: crSpells, details: crDetails, review: crReview })[step.key](d, v);
   const problems = step.key === "review" ? "" : (v.steps[step.key] || []).map(p => `<div class="hint crproblem">⚠ ${esc(p)}</div>`).join("");
   const last = m.step === CR_STEPS.length - 1;
   showModal(`
@@ -6383,11 +6473,14 @@ function renderCreation() {
 function crStart(d) {
   return `<div class="formrow">
       <label style="flex:1">Name <input type="text" value="${esc(d.name)}" placeholder="Character name" oninput="crSet('name', this.value, false)"></label>
-      <label>Level <select disabled><option>1</option></select></label>
+      <label>Starting level <select onchange="crSet('level', this.value)">${Array.from({ length: 20 }, (_, i) => i + 1).map(l =>
+        `<option ${+d.level === l ? "selected" : ""}>${l}</option>`).join("")}</select></label>
     </div>
+    ${+d.level > 1 ? `<div class="hint">${esc(crStartingGear(+d.level))} (Starting Equipment at Higher Levels, p. 43 — your DM decides.)</div>` : ""}
     <div class="hint">The steps follow the Player's Handbook: class, background (origin), species, languages,
       ability scores, then the details. Each step checks your choices against the rules as you go; the
-      pills above turn ✓ once a step is complete. Higher starting levels come in a later update.</div>
+      pills above turn ✓ once a step is complete. Joining a party at a higher level? Pick it here — the Levels step
+      then asks for each level's Hit Points and feats.</div>
     <div class="btnrow" style="margin-top:12px"><button class="btn" onclick="crBlank()">Blank character instead (homebrew)</button></div>`;
 }
 
@@ -6408,6 +6501,12 @@ function crClass(d) {
       <tr><td>Source</td><td>PHB p. ${core.page}</td></tr>
     </table>`;
   const lib = CLASS_LIBRARY[d.cls];
+  if (+d.level >= 3) {
+    const subs = lib && lib.subclasses ? Object.keys(lib.subclasses) : [];
+    out += `<h3>Subclass</h3>${subs.length ? crChips(subs, d.subclass, "crPickSubclass")
+      : `<div class="formrow"><label style="flex:1">${esc(d.cls)} subclass (not in the app yet — its features go in by hand)
+          <input type="text" value="${esc(d.subclass)}" oninput="crSet('subclass', this.value, false)"></label></div>`}`;
+  }
   const from = core.skills.from === "any" ? Object.keys(SKILLS) : core.skills.from;
   out += `<h3>Skills ${crCount(d.skills.length, core.skills.choose)}</h3>
     ${crChecks("skills", from, core.skills.choose, s => bg && bg.skills.includes(s) ? `from ${bg.name}` : "")}`;
@@ -6442,6 +6541,7 @@ function crClass(d) {
   return out;
 }
 function crPickClass(c) { crSet("cls", c); }
+function crPickSubclass(c) { crSet("subclass", c); }
 
 function crBackground(d) {
   let out = `<h3>Background</h3>${crChips(BACKGROUND_LIBRARY.map(b => b.name), d.background, "crPickBackground")}`;
@@ -6548,6 +6648,7 @@ function crSpells(d) {
   const fromSpecies = [...(sc.cantrips || []), ...((lin && lin.cantrips) || [])];
   let out = fromSpecies.length ? `<div class="hint">Already known from your species: ${esc(fromSpecies.join(", "))}.</div>` : "";
   if (!nC && !nL) return out + `<div class="hint">A level-1 ${esc(d.cls)} has no spells to choose.</div>`;
+  if (+d.level > 1) return out + crSpellsHigher(d, fromSpecies);
   const list = d.cls.toLowerCase(), libC = SPELL_LIBRARY.filter(s => s.level === 0 && s.classes.includes(list) && !fromSpecies.includes(s.name));
   const libL = SPELL_LIBRARY.filter(s => s.level === 1 && s.classes.includes(list));
   const n = lv => d.spells.filter(x => (SPELL_LIBRARY.find(s => s.name === x) || {}).level === lv).length;
@@ -6563,6 +6664,121 @@ function crSpells(d) {
   if (lib && lib < 8) out += `<div class="hint">The app's spell library only covers part of the ${esc(d.cls)} list; fewer picks are fine — add the rest by hand later.</div>`;
   return out;
 }
+
+// Above level 1: every library spell of the class up to the highest castable level, grouped.
+function crSpellsHigher(d, fromSpecies) {
+  const top = draftMaxSpellLevel(d), list = d.cls.toLowerCase();
+  const avail = SPELL_LIBRARY.filter(s => s.classes.includes(list) && s.level <= top && !fromSpecies.includes(s.name));
+  const hasCantrips = (CLASS_CORE[d.cls].level1.cantrips || 0) > 0;
+  if (!top && !hasCantrips) return `<div class="hint">A ${esc(d.cls)} doesn't cast spells${THIRD_CASTER_SUBCLASSES[d.cls] ? ` (unless ${esc(THIRD_CASTER_SUBCLASSES[d.cls])})` : ""}.</div>`;
+  let out = `<div class="hint">A level-${+d.level} ${esc(d.cls)} casts spells up to level ${top}. Pick what the ${esc(d.cls)} table on
+    PHB p. ${CLASS_CORE[d.cls].page + 1}-ish allows (cantrips and prepared spells) — the counts aren't checked above level 1 yet.</div>`;
+  for (let lv = hasCantrips ? 0 : 1; lv <= top; lv++) {
+    const items = avail.filter(s => s.level === lv);
+    const n = d.spells.filter(x => (SPELL_LIBRARY.find(s => s.name === x) || {}).level === lv).length;
+    out += `<h3>${lv ? "Level " + lv : "Cantrips"} <span class="crcount ok">${n}</span></h3>${items.length ? `<div class="crgrid">${items.map(s => {
+      const on = d.spells.includes(s.name);
+      return `<label class="crcheck${on ? " on" : ""}"><input type="checkbox" ${on ? "checked" : ""} onchange="crToggle('spells', ${jsArg(s.name)}, 0)"><span>${esc(s.name)}</span></label>`;
+    }).join("")}</div>` : `<div class="hint">None in the app's library for ${esc(d.cls)} at this level yet.</div>`}`;
+  }
+  return out;
+}
+
+// p. 43: what a character starting above level 1 gets (DM guidance, not rolled here).
+function crStartingGear(level) {
+  if (level <= 4) return "Levels 2–4: normal starting equipment and 1 Common magic item";
+  if (level <= 10) return "Levels 5–10: 500 GP + 1d10 × 25 GP and normal starting equipment; 1 Common and 1 Uncommon magic item";
+  if (level <= 16) return "Levels 11–16: 5,000 GP + 1d10 × 250 GP and normal starting equipment; 2 Common, 3 Uncommon, 1 Rare magic item";
+  return "Levels 17–20: 20,000 GP + 1d10 × 250 GP and normal starting equipment; 2 Common, 4 Uncommon, 3 Rare, 1 Very Rare magic item";
+}
+
+// Levels 2+: Hit Points per level, the features gained, and a feat at every ASI level.
+function crLevels(d, v) {
+  const level = +d.level;
+  if (!d.cls) return `<div class="hint">Choose a class first.</div>`;
+  if (level === 1) return `<div class="hint">Starting at level 1 — nothing to choose here. (Pick a higher starting level on the Start step.)</div>`;
+  const info = CLASS_INFO[d.cls], die = parseInt(info.hitDie.slice(1), 10), con = mod(draftAbilities(d).con);
+  const rolled = Array.isArray(d.hp), fixed = die / 2 + 1;
+  let out = `<h3>Hit Points (p. 42)</h3>${crSeg([["average", `Fixed (${fixed} per level)`], ["roll", `Roll ${info.hitDie}`]], rolled ? "roll" : "average", "crHpMode")}`;
+  if (rolled) {
+    out += `<div class="btnrow" style="margin:8px 0"><button class="btn" onclick="crRollHp()">🎲 Roll every level</button></div>
+      <div class="crgrid">${Array.from({ length: level - 1 }, (_, i) => `<label class="crcheck"><span>Level ${i + 2}</span>
+        <input type="number" min="1" max="${die}" value="${esc(d.hp[i] ?? "")}" style="width:64px" onchange="crHpSet(${i}, this.value)"></label>`).join("")}</div>`;
+  }
+  out += `<div class="hint">Level 1: ${die} + CON; each later level: ${rolled ? "the roll" : fixed} ${fmtMod(con)} CON (at least 1).</div>`;
+  // features gained from level 2 on
+  const lib = CLASS_LIBRARY[d.cls];
+  if (lib) {
+    const subs = ((lib.subclasses || {})[d.subclass] || []);
+    const feats = lib.features.concat(subs).filter(f => f.level > 1 && f.level <= level).sort((a, b) => a.level - b.level);
+    out += `<h3>Features gained</h3><div class="hint">${feats.map(f => `<b>${f.level}</b> ${esc(f.name)}`).join(" · ") || "—"}</div>`;
+  } else out += `<div class="hint">${esc(d.cls)}'s features aren't in the app yet — add the ones up to level ${level} by hand.</div>`;
+  // ASI / feat picks
+  const due = asiLevels(d.cls).filter(l => l <= level);
+  if (due.length) out += `<h3>Ability Score Improvements & feats</h3>`;
+  const scores = Object.fromEntries(ABILITIES.map(ab => [ab, (+d.base[ab] || 0) + (+(d.bonus || {})[ab] || 0)]));
+  const taken = [];
+  for (const l of due) {
+    const pick = d.levels.find(x => +x.level === l) || {}, f = pick.feat ? findFeat(pick.feat) : null;
+    const pool = FEAT_LIBRARY.filter(x => x.cat === "General" || x.cat === "Origin" || (l === 19 && x.cat === "Epic Boon")
+      || (x.cat === "Fighting Style" && ["Fighter", "Paladin", "Ranger"].includes(d.cls)));
+    const opt = x => { const n = featBaseName(x.name), bad = featProblems(d, x, l, scores, taken).length;
+      return `<option value="${esc(n)}" ${pick.feat === n ? "selected" : ""}>${esc(n)}${bad ? " ✗" : ""}</option>`; };
+    const groups = ["General", "Origin", "Fighting Style", "Epic Boon"].map(c => [c, pool.filter(x => x.cat === c)]).filter(([, l]) => l.length);
+    let abil = "";
+    const inc = Object.entries(pick.abilities || {}).filter(([, x]) => +x);
+    if (f && f.asi === "asi") {
+      const a1 = inc[0] ? inc[0][0] : "", a2 = inc[0] && +inc[0][1] === 2 ? a1 : (inc[1] ? inc[1][0] : "");
+      const sel = (cur, which) => `<select onchange="crLevelAsi(${l}, ${which}, this.value)"><option value="">—</option>${ABILITIES.map(a => `<option value="${a}" ${cur === a ? "selected" : ""}>+1 ${ABILITY_NAMES[a]}</option>`).join("")}</select>`;
+      abil = `<label>Scores (same twice = +2) <span style="display:flex;gap:6px">${sel(a1, 1)}${sel(a2, 2)}</span></label>`;
+    } else if (f && f.asi) {
+      const allowed = featAsiChoices(d, f, taken), cur = inc[0] ? inc[0][0] : "";
+      abil = `<label>+1 to <select onchange="crLevelAb(${l}, this.value)"><option value="">—</option>${allowed.map(a => `<option value="${a}" ${cur === a ? "selected" : ""}>${ABILITY_NAMES[a]} (${scores[a]})</option>`).join("")}</select></label>`;
+    }
+    const req = f && f.req ? [f.req.abilities && f.req.abilities.map(a => a.toUpperCase()).join(" or ") + " 13+", f.req.other].filter(Boolean).join(", ") : "";
+    const probs = (v.steps.levels || []).filter(p => p.startsWith(`Level ${l}:`) || p.startsWith(`Level ${l},`));
+    out += `<div class="crlevel${probs.length ? " bad" : pick.feat ? " ok" : ""}"><div class="formrow" style="margin:0;align-items:flex-end">
+        <label><b>Level ${l}</b><select onchange="crLevelFeat(${l}, this.value)"><option value="">— choose —</option>
+          ${groups.map(([c, list]) => `<optgroup label="${esc(c)}">${list.map(opt).join("")}</optgroup>`).join("")}</select></label>${abil}</div>
+        ${f ? `<div class="hint">${esc(f.description || "")}${req ? ` <i>Needs ${esc(req)}.</i>` : ""} PHB p. ${f.page}.</div>` : ""}</div>`;
+    if (f) {   // advance the running scores like the validator does
+      for (const [ab, x] of inc) scores[ab] += +x;
+      taken.push({ feat: f, level: l, ab: inc.length ? inc[0][0] : null });
+    }
+  }
+  out += `<div class="hint">✗ = you don't qualify (yet). Feats come in level order, so an earlier one can unlock a later one.</div>`;
+  return out;
+}
+function crLevelPick(l) {
+  const d = crDraft();
+  let p = d.levels.find(x => +x.level === l);
+  if (!p) { p = { level: l, feat: "", abilities: {} }; d.levels.push(p); d.levels.sort((a, b) => a.level - b.level); }
+  return p;
+}
+function crLevelFeat(l, name) {
+  const p = crLevelPick(l), f = name ? findFeat(name) : null;
+  p.feat = name; p.abilities = {};
+  if (f && Array.isArray(f.asi) && f.asi.length === 1) p.abilities[f.asi[0]] = 1;   // only one choice anyway
+  if (!name) crDraft().levels = crDraft().levels.filter(x => x !== p);
+  renderCreation();
+}
+function crLevelAb(l, ab) { const p = crLevelPick(l); p.abilities = ab ? { [ab]: 1 } : {}; renderCreation(); }
+function crLevelAsi(l, which, ab) {
+  const p = crLevelPick(l), inc = Object.entries(p.abilities).filter(([, x]) => +x);
+  let a1 = inc[0] ? inc[0][0] : "", a2 = inc[0] && +inc[0][1] === 2 ? a1 : (inc[1] ? inc[1][0] : "");
+  if (which === 1) a1 = ab; else a2 = ab;
+  p.abilities = {};
+  if (a1 && a1 === a2) p.abilities[a1] = 2;
+  else { if (a1) p.abilities[a1] = 1; if (a2) p.abilities[a2] = 1; }
+  renderCreation();
+}
+function crHpMode(m) { const d = crDraft(); d.hp = m === "roll" ? [] : "average"; renderCreation(); }
+function crRollHp() {
+  const d = crDraft(), die = parseInt(CLASS_INFO[d.cls].hitDie.slice(1), 10);
+  d.hp = Array.from({ length: +d.level - 1 }, () => 1 + Math.floor(Math.random() * die));
+  renderCreation();
+}
+function crHpSet(i, val) { const d = crDraft(); if (!Array.isArray(d.hp)) d.hp = []; d.hp[i] = parseInt(val, 10) || ""; renderCreation(); }
 
 function crDetails(d) {
   return `<div class="formrow"><label>Alignment (p. 39) <select onchange="crSet('alignment', this.value)"><option value="">—</option>
@@ -6585,8 +6801,8 @@ function crReview(d, v) {
   const feats = [...ch.actions, ...ch.options].filter(x => x.source && x.source.type === "feat").map(x => featBaseName(x.name)).join(", ");
   return `<div class="hint">✓ Everything checks out. This is the sheet you'll get:</div>
     <table class="lvtable">
-      <tr><td>${esc(ch.name)}</td><td>${esc(d.cls)} 1 · ${esc(d.species)}${d.lineage ? " (" + esc(d.lineage) + ")" : ""} · ${esc(d.background)}${d.alignment ? " · " + esc(d.alignment) : ""}</td></tr>
-      <tr><td>Hit Points</td><td><b>${ch.maxHp}</b> <span class="muted">(${ch.hitDie} max + CON${d.species === "Dwarf" ? " + Dwarven Toughness" : ""}${/Tough/.test(feats) ? " + Tough" : ""})</span></td></tr>
+      <tr><td>${esc(ch.name)}</td><td>${esc(d.cls)}${d.subclass ? " (" + esc(d.subclass) + ")" : ""} ${+d.level} · ${esc(d.species)}${d.lineage ? " (" + esc(d.lineage) + ")" : ""} · ${esc(d.background)}${d.alignment ? " · " + esc(d.alignment) : ""}</td></tr>
+      <tr><td>Hit Points</td><td><b>${ch.maxHp}</b> <span class="muted">(${+d.level > 1 ? `${ch.hitDie} max + CON, then ${Array.isArray(d.hp) ? "rolls" : "fixed"} + CON per level` : `${ch.hitDie} max + CON`}${d.species === "Dwarf" ? " + Dwarven Toughness" : ""}${/Tough/.test(feats) ? " + Tough" : ""})</span></td></tr>
       <tr><td>Armor Class</td><td><b>${computeStat(ch, "ac").total}</b> <span class="muted">${esc(ch.armorName || "no armor")}${ch.shield ? " + Shield" : ""}</span></td></tr>
       <tr><td>Initiative · Speed</td><td>${fmtMod(computeStat(ch, "init").total)} · ${computeStat(ch, "speed").total} ft</td></tr>
       <tr><td>Abilities</td><td>${ABILITIES.map(a => `${a.toUpperCase()} ${ch.abilities[a]}`).join(" · ")}</td></tr>

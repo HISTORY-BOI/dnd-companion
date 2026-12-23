@@ -127,6 +127,10 @@
     "name": "Ability Score Improvement (feat)",
     "page": 202,
     "cat": "General",
+    "req": {
+      "level": 4
+    },
+    "asi": "asi",
     "as": "feature",
     "time": "none",
     "description": "Increase one ability score by 2, or two scores by 1 (max 20). Repeatable.",
@@ -136,6 +140,15 @@
     "name": "Actor (feat)",
     "page": 202,
     "cat": "General",
+    "req": {
+      "level": 4,
+      "abilities": [
+        "cha"
+      ]
+    },
+    "asi": [
+      "cha"
+    ],
     "as": "feature",
     "time": "none",
     "description": "Advantage on Deception/Performance checks to pass as a specific person; you can mimic sounds and speech.",
@@ -145,6 +158,17 @@
     "name": "Athlete (feat)",
     "page": 202,
     "cat": "General",
+    "req": {
+      "level": 4,
+      "abilities": [
+        "str",
+        "dex"
+      ]
+    },
+    "asi": [
+      "str",
+      "dex"
+    ],
     "as": "feature",
     "time": "none",
     "description": "Climb Speed equal to your Speed; stand up from Prone with 5 ft of movement; run-up jumps need only 5 ft.",
@@ -154,6 +178,17 @@
     "name": "Charger (feat)",
     "page": 202,
     "cat": "General",
+    "req": {
+      "level": 4,
+      "abilities": [
+        "str",
+        "dex"
+      ]
+    },
+    "asi": [
+      "str",
+      "dex"
+    ],
     "as": "option",
     "description": "Move 10 ft in a straight line, then hit with a melee attack as part of the Attack action: +1d8 damage, or push the target 10 ft. Also Dash +10 ft.",
     "applies": {
@@ -180,6 +215,13 @@
     "name": "Chef (feat)",
     "page": 202,
     "cat": "General",
+    "req": {
+      "level": 4
+    },
+    "asi": [
+      "con",
+      "wis"
+    ],
     "as": "feature",
     "time": "none",
     "description": "Short Rest food gives +1d8 HP to anyone spending Hit Dice; treats give Temporary Hit Points equal to your PB.",
@@ -189,6 +231,15 @@
     "name": "Crossbow Expert (feat)",
     "page": 203,
     "cat": "General",
+    "req": {
+      "level": 4,
+      "abilities": [
+        "dex"
+      ]
+    },
+    "asi": [
+      "dex"
+    ],
     "as": "option",
     "description": "Ignore the Loading property of crossbows; no Disadvantage for firing a crossbow within 5 ft; the Light-property extra attack with a crossbow adds your ability modifier.",
     "applies": {
@@ -208,6 +259,13 @@
     "name": "Crusher (feat)",
     "page": 203,
     "cat": "General",
+    "req": {
+      "level": 4
+    },
+    "asi": [
+      "str",
+      "con"
+    ],
     "as": "option",
     "description": "Once per turn, a Bludgeoning hit moves the target 5 ft. Bludgeoning crits: attack rolls against the target have Advantage until your next turn.",
     "applies": {
@@ -227,6 +285,15 @@
     "name": "Defensive Duelist (feat)",
     "page": 203,
     "cat": "General",
+    "req": {
+      "level": 4,
+      "abilities": [
+        "dex"
+      ]
+    },
+    "asi": [
+      "dex"
+    ],
     "as": "feature",
     "time": "reaction",
     "description": "Reaction while holding a Finesse weapon: add your PB to AC against a melee attack that hits you.",
@@ -236,6 +303,17 @@
     "name": "Dual Wielder (feat)",
     "page": 203,
     "cat": "General",
+    "req": {
+      "level": 4,
+      "abilities": [
+        "str",
+        "dex"
+      ]
+    },
+    "asi": [
+      "str",
+      "dex"
+    ],
     "as": "option",
     "description": "After attacking with a Light weapon, one extra Bonus Action attack with a different non-Two-Handed melee weapon. Quick Draw: draw/stow two weapons at once.",
     "applies": {
@@ -255,6 +333,12 @@
     "name": "Durable (feat)",
     "page": 203,
     "cat": "General",
+    "req": {
+      "level": 4
+    },
+    "asi": [
+      "con"
+    ],
     "as": "feature",
     "time": "bonus",
     "description": "Advantage on Death Saving Throws; Bonus Action to spend a Hit Point Die and heal that roll.",
@@ -264,6 +348,15 @@
     "name": "Elemental Adept (feat)",
     "page": 203,
     "cat": "General",
+    "req": {
+      "level": 4,
+      "other": "Spellcasting or Pact Magic Feature"
+    },
+    "asi": [
+      "int",
+      "wis",
+      "cha"
+    ],
     "as": "option",
     "description": "Choose Acid, Cold, Fire, Lightning, or Thunder: your spells ignore Resistance to it, and damage dice of that type treat 1s as 2s. Repeatable.",
     "applies": {
@@ -283,6 +376,14 @@
     "name": "Fey-Touched (feat)",
     "page": 204,
     "cat": "General",
+    "req": {
+      "level": 4
+    },
+    "asi": [
+      "int",
+      "wis",
+      "cha"
+    ],
     "as": "feature",
     "time": "none",
     "description": "Misty Step plus one level 1 Divination or Enchantment spell, always prepared; each free once per Long Rest.",
@@ -292,6 +393,17 @@
     "name": "Grappler (feat)",
     "page": 204,
     "cat": "General",
+    "req": {
+      "level": 4,
+      "abilities": [
+        "str",
+        "dex"
+      ]
+    },
+    "asi": [
+      "str",
+      "dex"
+    ],
     "as": "option",
     "description": "Advantage on attacks against creatures you have Grappled; Unarmed Strike can damage and Grapple at once; your Speed isn't halved while dragging.",
     "applies": {
@@ -310,6 +422,15 @@
     "name": "Great Weapon Master (feat)",
     "page": 204,
     "cat": "General",
+    "req": {
+      "level": 4,
+      "abilities": [
+        "str"
+      ]
+    },
+    "asi": [
+      "str"
+    ],
     "as": "option",
     "description": "When you hit with a Heavy weapon as part of the Attack action, deal extra damage equal to your Proficiency Bonus. Hew: after a crit or a kill with a melee weapon, one extra attack as a Bonus Action.",
     "applies": {
@@ -335,6 +456,14 @@
     "name": "Heavily Armored (feat)",
     "page": 204,
     "cat": "General",
+    "req": {
+      "level": 4,
+      "other": "Medium Armor Training"
+    },
+    "asi": [
+      "con",
+      "str"
+    ],
     "as": "feature",
     "time": "none",
     "description": "You gain training with Heavy armor. (Prerequisite: Medium Armor Training)",
@@ -344,6 +473,14 @@
     "name": "Heavy Armor Master (feat)",
     "page": 204,
     "cat": "General",
+    "req": {
+      "level": 4,
+      "other": "Heavy Armor Training"
+    },
+    "asi": [
+      "con",
+      "str"
+    ],
     "as": "feature",
     "time": "none",
     "description": "While wearing Heavy armor, Bludgeoning, Piercing and Slashing damage you take is reduced by your Proficiency Bonus.",
@@ -353,6 +490,17 @@
     "name": "Inspiring Leader (feat)",
     "page": 204,
     "cat": "General",
+    "req": {
+      "level": 4,
+      "abilities": [
+        "wis",
+        "cha"
+      ]
+    },
+    "asi": [
+      "wis",
+      "cha"
+    ],
     "as": "feature",
     "time": "none",
     "description": "On a rest, give up to six allies within 30 ft Temporary Hit Points equal to your level + the ability modifier this feat raised.",
@@ -362,6 +510,15 @@
     "name": "Keen Mind (feat)",
     "page": 205,
     "cat": "General",
+    "req": {
+      "level": 4,
+      "abilities": [
+        "int"
+      ]
+    },
+    "asi": [
+      "int"
+    ],
     "as": "feature",
     "time": "none",
     "description": "Proficiency (or Expertise) in Arcana, History, Investigation, Nature, or Religion; take the Study action as a Bonus Action.",
@@ -371,6 +528,13 @@
     "name": "Lightly Armored (feat)",
     "page": 205,
     "cat": "General",
+    "req": {
+      "level": 4
+    },
+    "asi": [
+      "str",
+      "dex"
+    ],
     "as": "feature",
     "time": "none",
     "description": "You gain training with Light armor and Shields.",
@@ -380,6 +544,13 @@
     "name": "Mage Slayer (feat)",
     "page": 205,
     "cat": "General",
+    "req": {
+      "level": 4
+    },
+    "asi": [
+      "str",
+      "dex"
+    ],
     "as": "option",
     "description": "A creature you damage has Disadvantage on its Concentration save; once per rest you can turn a failed INT/WIS/CHA save into a success.",
     "applies": {
@@ -397,6 +568,13 @@
     "name": "Martial Weapon Training (feat)",
     "page": 205,
     "cat": "General",
+    "req": {
+      "level": 4
+    },
+    "asi": [
+      "str",
+      "dex"
+    ],
     "as": "feature",
     "time": "none",
     "description": "You gain proficiency with Martial weapons.",
@@ -406,6 +584,14 @@
     "name": "Medium Armor Master (feat)",
     "page": 205,
     "cat": "General",
+    "req": {
+      "level": 4,
+      "other": "Medium Armor Training"
+    },
+    "asi": [
+      "str",
+      "dex"
+    ],
     "as": "feature",
     "time": "none",
     "description": "In Medium armor you add 3 instead of 2 to AC if your Dexterity is 16 or higher.",
@@ -415,6 +601,14 @@
     "name": "Moderately Armored (feat)",
     "page": 205,
     "cat": "General",
+    "req": {
+      "level": 4,
+      "other": "Light Armor Training"
+    },
+    "asi": [
+      "str",
+      "dex"
+    ],
     "as": "feature",
     "time": "none",
     "description": "You gain training with Medium armor.",
@@ -424,6 +618,14 @@
     "name": "Mounted Combatant (feat)",
     "page": 205,
     "cat": "General",
+    "req": {
+      "level": 4
+    },
+    "asi": [
+      "str",
+      "dex",
+      "wis"
+    ],
     "as": "option",
     "description": "While mounted: Advantage against smaller unmounted creatures near your mount; your mount takes no damage on a successful DEX save; you can take a hit meant for your mount.",
     "applies": {
@@ -442,6 +644,17 @@
     "name": "Observant (feat)",
     "page": 205,
     "cat": "General",
+    "req": {
+      "level": 4,
+      "abilities": [
+        "int",
+        "wis"
+      ]
+    },
+    "asi": [
+      "int",
+      "wis"
+    ],
     "as": "feature",
     "time": "none",
     "description": "Proficiency (or Expertise) in Insight, Investigation, or Perception; take the Search action as a Bonus Action.",
@@ -451,6 +664,13 @@
     "name": "Piercer (feat)",
     "page": 206,
     "cat": "General",
+    "req": {
+      "level": 4
+    },
+    "asi": [
+      "str",
+      "dex"
+    ],
     "as": "option",
     "description": "Once per turn, reroll one damage die of a Piercing attack. Crits with Piercing damage roll one extra damage die.",
     "applies": {
@@ -470,6 +690,13 @@
     "name": "Poisoner (feat)",
     "page": 206,
     "cat": "General",
+    "req": {
+      "level": 4
+    },
+    "asi": [
+      "dex",
+      "int"
+    ],
     "as": "option",
     "description": "Bonus Action to coat a weapon in poison: on a hit the target takes 2d8 Poison damage and is Poisoned unless it saves. Your Poison damage ignores Resistance.",
     "applies": {
@@ -496,6 +723,17 @@
     "name": "Polearm Master (feat)",
     "page": 206,
     "cat": "General",
+    "req": {
+      "level": 4,
+      "abilities": [
+        "str",
+        "dex"
+      ]
+    },
+    "asi": [
+      "dex",
+      "str"
+    ],
     "as": "option",
     "description": "After the Attack action with a Quarterstaff, Spear, or Heavy+Reach weapon: Bonus Action butt-end attack (d4 Bludgeoning). Reaction attack when a creature enters your reach.",
     "applies": {
@@ -515,6 +753,10 @@
     "name": "Resilient (feat)",
     "page": 206,
     "cat": "General",
+    "req": {
+      "level": 4
+    },
+    "asi": "nosave",
     "as": "feature",
     "time": "none",
     "description": "Gain saving throw proficiency with one ability you lacked it in (and +1 to that score).",
@@ -524,6 +766,19 @@
     "name": "Ritual Caster (feat)",
     "page": 206,
     "cat": "General",
+    "req": {
+      "level": 4,
+      "abilities": [
+        "int",
+        "wis",
+        "cha"
+      ]
+    },
+    "asi": [
+      "int",
+      "wis",
+      "cha"
+    ],
     "as": "feature",
     "time": "none",
     "description": "Always have PB level 1 Ritual spells prepared; once per Long Rest cast one at its normal casting time without a slot.",
@@ -533,6 +788,17 @@
     "name": "Sentinel (feat)",
     "page": 207,
     "cat": "General",
+    "req": {
+      "level": 4,
+      "abilities": [
+        "str",
+        "dex"
+      ]
+    },
+    "asi": [
+      "str",
+      "dex"
+    ],
     "as": "feature",
     "time": "reaction",
     "description": "Opportunity Attack when a creature near you Disengages or attacks someone else; your Opportunity Attacks drop the target's Speed to 0.",
@@ -542,6 +808,14 @@
     "name": "Shadow-Touched (feat)",
     "page": 207,
     "cat": "General",
+    "req": {
+      "level": 4
+    },
+    "asi": [
+      "int",
+      "wis",
+      "cha"
+    ],
     "as": "feature",
     "time": "none",
     "description": "Invisibility plus one level 1 Illusion or Necromancy spell, always prepared; each free once per Long Rest.",
@@ -551,6 +825,15 @@
     "name": "Sharpshooter (feat)",
     "page": 207,
     "cat": "General",
+    "req": {
+      "level": 4,
+      "abilities": [
+        "dex"
+      ]
+    },
+    "asi": [
+      "dex"
+    ],
     "as": "option",
     "description": "Ranged weapon attacks ignore Half and Three-Quarters Cover; no Disadvantage from shooting within 5 ft of an enemy or at long range.",
     "applies": {
@@ -570,6 +853,13 @@
     "name": "Shield Master (feat)",
     "page": 207,
     "cat": "General",
+    "req": {
+      "level": 4,
+      "other": "Shield Training"
+    },
+    "asi": [
+      "str"
+    ],
     "as": "option",
     "description": "Hit with a melee weapon during the Attack action, then bash with your Shield: STR save or pushed 5 ft / knocked Prone. Reaction for no damage on a successful DEX save.",
     "applies": {
@@ -590,6 +880,10 @@
     "name": "Skill Expert (feat)",
     "page": 207,
     "cat": "General",
+    "req": {
+      "level": 4
+    },
+    "asi": "any",
     "as": "feature",
     "time": "none",
     "description": "One new skill proficiency plus Expertise in a skill you're already proficient in.",
@@ -599,6 +893,15 @@
     "name": "Skulker (feat)",
     "page": 208,
     "cat": "General",
+    "req": {
+      "level": 4,
+      "abilities": [
+        "dex"
+      ]
+    },
+    "asi": [
+      "dex"
+    ],
     "as": "feature",
     "time": "none",
     "description": "Blindsight 10 ft; Advantage on Stealth checks made with the Hide action in combat; a missed attack from hiding doesn't reveal you.",
@@ -608,6 +911,13 @@
     "name": "Slasher (feat)",
     "page": 208,
     "cat": "General",
+    "req": {
+      "level": 4
+    },
+    "asi": [
+      "str",
+      "dex"
+    ],
     "as": "option",
     "description": "Once per turn, a Slashing hit reduces the target's Speed by 10 ft. Slashing crits give the target Disadvantage on attack rolls until your next turn.",
     "applies": {
@@ -627,6 +937,17 @@
     "name": "Speedy (feat)",
     "page": 208,
     "cat": "General",
+    "req": {
+      "level": 4,
+      "abilities": [
+        "dex",
+        "con"
+      ]
+    },
+    "asi": [
+      "dex",
+      "con"
+    ],
     "as": "feature",
     "time": "none",
     "description": "Speed +10 ft; Dash ignores Difficult Terrain; Opportunity Attacks against you have Disadvantage.",
@@ -636,6 +957,15 @@
     "name": "Spell Sniper (feat)",
     "page": 208,
     "cat": "General",
+    "req": {
+      "level": 4,
+      "other": "Spellcasting or Pact Magic Feature"
+    },
+    "asi": [
+      "int",
+      "wis",
+      "cha"
+    ],
     "as": "option",
     "description": "Spell attack rolls ignore Half and Three-Quarters Cover; no Disadvantage for casting within 5 ft of an enemy; +60 ft range on attack-roll spells.",
     "applies": {
@@ -655,6 +985,14 @@
     "name": "Telekinetic (feat)",
     "page": 208,
     "cat": "General",
+    "req": {
+      "level": 4
+    },
+    "asi": [
+      "int",
+      "wis",
+      "cha"
+    ],
     "as": "feature",
     "time": "bonus",
     "description": "Mage Hand without components and invisible, +30 ft range; Bonus Action to shove a creature 5 ft with your mind.",
@@ -664,6 +1002,14 @@
     "name": "Telepathic (feat)",
     "page": 208,
     "cat": "General",
+    "req": {
+      "level": 4
+    },
+    "asi": [
+      "int",
+      "wis",
+      "cha"
+    ],
     "as": "feature",
     "time": "none",
     "description": "Speak telepathically to creatures within 60 ft; Detect Thoughts always prepared, free once per Long Rest.",
@@ -673,6 +1019,15 @@
     "name": "War Caster (feat)",
     "page": 209,
     "cat": "General",
+    "req": {
+      "level": 4,
+      "other": "Spellcasting or Pact Magic Feature"
+    },
+    "asi": [
+      "int",
+      "wis",
+      "cha"
+    ],
     "as": "feature",
     "time": "none",
     "description": "Advantage on Concentration saves; cast a spell as an Opportunity Attack; cast with weapons or a Shield in hand.",
@@ -682,6 +1037,13 @@
     "name": "Weapon Master (feat)",
     "page": 209,
     "cat": "General",
+    "req": {
+      "level": 4
+    },
+    "asi": [
+      "str",
+      "dex"
+    ],
     "as": "feature",
     "time": "none",
     "description": "Use the mastery property of one Simple or Martial weapon you're proficient with; change the choice on a Long Rest.",
@@ -845,6 +1207,10 @@
     "name": "Boon of Combat Prowess (feat)",
     "page": 210,
     "cat": "Epic Boon",
+    "req": {
+      "level": 19
+    },
+    "asi": "any",
     "as": "option",
     "description": "When you miss with an attack roll, you can hit instead. Once per turn.",
     "applies": {
@@ -863,6 +1229,10 @@
     "name": "Boon of Dimensional Travel (feat)",
     "page": 210,
     "cat": "Epic Boon",
+    "req": {
+      "level": 19
+    },
+    "asi": "any",
     "as": "feature",
     "time": "none",
     "description": "Right after the Attack or Magic action, teleport up to 30 ft to a space you can see.",
@@ -872,6 +1242,10 @@
     "name": "Boon of Energy Resistance (feat)",
     "page": 210,
     "cat": "Epic Boon",
+    "req": {
+      "level": 19
+    },
+    "asi": "any",
     "as": "feature",
     "time": "reaction",
     "description": "Resistance to two damage types of your choice (changeable on a Long Rest) and a Reaction that redirects that damage.",
@@ -881,6 +1255,10 @@
     "name": "Boon of Fate (feat)",
     "page": 210,
     "cat": "Epic Boon",
+    "req": {
+      "level": 19
+    },
+    "asi": "any",
     "as": "feature",
     "time": "none",
     "description": "Roll 2d4 and add or subtract it from any D20 Test within 60 ft, after it succeeds or fails.",
@@ -890,6 +1268,10 @@
     "name": "Boon of Fortitude (feat)",
     "page": 199,
     "cat": "Epic Boon",
+    "req": {
+      "level": 19
+    },
+    "asi": "any",
     "as": "feature",
     "time": "none",
     "description": "Hit Point maximum +40; healing you receive is increased by your Constitution modifier.",
@@ -899,6 +1281,13 @@
     "name": "Boon of Irresistible Offense (feat)",
     "page": 211,
     "cat": "Epic Boon",
+    "req": {
+      "level": 19
+    },
+    "asi": [
+      "str",
+      "dex"
+    ],
     "as": "option",
     "description": "Your Bludgeoning, Piercing and Slashing damage ignores Resistance; a natural 20 adds extra damage equal to the ability score this boon raised.",
     "applies": {
@@ -918,6 +1307,10 @@
     "name": "Boon of Recovery (feat)",
     "page": 211,
     "cat": "Epic Boon",
+    "req": {
+      "level": 19
+    },
+    "asi": "any",
     "as": "feature",
     "time": "bonus",
     "description": "Drop to 1 HP and heal half your maximum instead of falling; a pool of ten d10s of Bonus Action healing.",
@@ -927,6 +1320,10 @@
     "name": "Boon of Skill (feat)",
     "page": 211,
     "cat": "Epic Boon",
+    "req": {
+      "level": 19
+    },
+    "asi": "any",
     "as": "feature",
     "time": "none",
     "description": "Proficiency in all skills, plus Expertise in one.",
@@ -936,6 +1333,10 @@
     "name": "Boon of Speed (feat)",
     "page": 211,
     "cat": "Epic Boon",
+    "req": {
+      "level": 19
+    },
+    "asi": "any",
     "as": "feature",
     "time": "bonus",
     "description": "Speed +30 ft; Bonus Action Disengage that also ends Grappled on you.",
@@ -945,6 +1346,15 @@
     "name": "Boon of Spell Recall (feat)",
     "page": 211,
     "cat": "Epic Boon",
+    "req": {
+      "level": 19,
+      "other": "Spellcasting Feature"
+    },
+    "asi": [
+      "int",
+      "wis",
+      "cha"
+    ],
     "as": "feature",
     "time": "none",
     "description": "When you cast with a level 1-4 slot, roll 1d4: on the slot's level, the slot isn't expended.",
@@ -954,6 +1364,10 @@
     "name": "Boon of the Night Spirit (feat)",
     "page": 211,
     "cat": "Epic Boon",
+    "req": {
+      "level": 19
+    },
+    "asi": "any",
     "as": "feature",
     "time": "bonus",
     "description": "In Dim Light or Darkness: Bonus Action to turn Invisible, and Resistance to all damage except Psychic and Radiant.",
@@ -963,6 +1377,10 @@
     "name": "Boon of Truesight (feat)",
     "page": 211,
     "cat": "Epic Boon",
+    "req": {
+      "level": 19
+    },
+    "asi": "any",
     "as": "feature",
     "time": "none",
     "description": "Truesight with a range of 60 ft.",

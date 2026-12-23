@@ -169,8 +169,15 @@ Decisions already made with the user (don't relitigate):
   {kind:"create", step, draft}`, `renderCreation()` with one `cr…` render function per step
   (`CR_STEPS`) and `crSet`/`crToggle`/`crSwap`/`crPoint`/`crRoll`/`crBonus…` handlers. Pills show
   ✓/⚠ from `validateDraft`; Review previews `buildCharacter`; `crCreate()` stores it, `crBlank()` is
-  the old blank character. Level is fixed at 1 until phase 4. `TOOL_KINDS` (§1) lists instruments
-  and artisan's tools for "choose N" tool proficiencies.
+  the old blank character. `TOOL_KINDS` (§1) lists instruments and artisan's tools for "choose N"
+  tool proficiencies.
+- Higher starting levels (phase 4): Start picks 1–20, the Levels step (`crLevels`) takes HP (fixed or
+  rolled, `d.hp`) and one feat per ASI level (`d.levels`). General / Epic Boon feats carry
+  `req: {level, abilities?: any-of 13+, other?: "Medium Armor Training"|"Spellcasting or Pact Magic
+  Feature"|…}` and `asi` (abilities it may raise, "any", "nosave" = Resilient, "asi" = the ASI feat);
+  `featProblems()` / `featAsiChoices()` check them in level order (an earlier feat can unlock a
+  later one). Epic Boons cap scores at 30, everything else at 20. Above level 1 spells are capped
+  by `draftMaxSpellLevel()` (via `slotsFor`/`pactFor`), counts are not checked yet.
 - 2024 rules gotchas already encoded: Assassinate is **not** auto-crit (advantage +
   initiative advantage + rogue-level bonus damage); Paladins get slots at level 1;
   Cure Wounds/Healing Word are 2d8/2d4 and upcast by the same amount; Inflict Wounds

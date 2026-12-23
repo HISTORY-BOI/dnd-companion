@@ -511,6 +511,30 @@ check("rule: rolled scores must be the rolls", bad({ method: "roll", rolls: [16,
 check("rule: rolled scores ok", validateDraft(Object.assign(elf(), { method: "roll", rolls: [12, 15, 13, 12, 10, 8] })).steps.abilities.length === 0);
 check("background gold: 50 GP, no gear, tool still proficient", (c => c.coins.gp === 58 && !c.equipment.some(e => e.name === "Crowbar"))(buildCharacter(Object.assign(elf(), { bgEquipment: "gold" }))));
 
+// Phase 4: higher starting levels — feats with prerequisites, ability choices, HP rolls, spells.
+check("feat data: 43 General + 12 Epic Boon carry req/asi", FEAT_LIBRARY.filter(f => f.req).length === 55 && FEAT_LIBRARY.filter(f => f.cat === "General").every(f => f.req.level === 4 && f.asi));
+check("Sharpshooter: DEX 13+, raises DEX; Boon of Spell Recall: Spellcasting", (f => f.req.abilities.join() === "dex" && f.asi.join() === "dex")(findFeat("Sharpshooter")) && findFeat("Boon of Spell Recall").req.other === "Spellcasting Feature");
+check("rule: feat ability prerequisite", bad({ base: { str: 12, dex: 11, con: 13, int: 14, wis: 10, cha: 8 }, method: "points", bonus: { int: 2, con: 1 } }, "levels", /needs Dexterity 13\+/));
+check("rule: feat raises only its scores", bad({ levels: [{ level: 4, feat: "Sharpshooter", abilities: { str: 1 } }] }, "levels", /can't raise Strength/));
+check("rule: feat needs its one +1", bad({ levels: [{ level: 4, feat: "Alert", abilities: { dex: 1 } }] }, "levels", /raises no ability score/));
+check("rule: armor-training prerequisite", bad({ levels: [{ level: 4, feat: "Heavy Armor Master", abilities: { str: 1 } }] }, "levels", /needs Heavy Armor Training/));
+check("rule: casting prerequisite", bad({ levels: [{ level: 4, feat: "War Caster", abilities: { int: 1 } }] }, "levels", /Spellcasting or Pact Magic/));
+check("rule: Epic Boon needs level 19", featProblems(elf(), findFeat("Boon of Fate"), 16, { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, []).some(p => /level 19/.test(p)));
+check("rule: no feat twice (ASI may repeat)", bad({ level: 8, expertise: ["Stealth", "Sleight of Hand", "Acrobatics", "Athletics"], levels: [{ level: 4, feat: "Sharpshooter", abilities: { dex: 1 } }, { level: 8, feat: "Sharpshooter", abilities: { dex: 1 } }] }, "levels", /already taken/)
+  && validateDraft(Object.assign(elf(), { level: 8, expertise: ["Stealth", "Sleight of Hand", "Acrobatics", "Athletics"], levels: [{ level: 4, feat: "Ability Score Improvement", abilities: { str: 1, con: 1 } }, { level: 8, feat: "Ability Score Improvement", abilities: { con: 2 } }] })).ok);
+check("rule: Resilient only on a save you lack", bad({ levels: [{ level: 4, feat: "Resilient", abilities: { dex: 1 } }] }, "levels", /can't raise Dexterity/));
+const resil = buildCharacter(Object.assign(elf(), { levels: [{ level: 4, feat: "Resilient", abilities: { con: 1 } }] }));
+check("built: Resilient (CON) adds the save", saveProfs(resil).join() === "dex,int,con" && resil.abilities.con === 14);
+check("rule: rolled HP within the die", bad({ hp: [9, 3, 4, 5] }, "levels", /Level 2: the Hit Point roll must be 1–8/));
+const rolledHp = buildCharacter(Object.assign(elf(), { hp: [1, 8, 4, 5] }));
+check("built: rolled HP 9 + (1+1)+(8+1)+(4+1)+(5+1) = 31", rolledHp.maxHp === 31, rolledHp.maxHp);
+check("rule: subclass text for a class without library subclasses", bad({ cls: "Ranger", subclass: "", level: 3 }, "class", /Ranger subclass/) && !validateDraft(Object.assign(elf(), { cls: "Ranger", subclass: "Hunter", level: 3 })).steps.class.some(p => /subclass/.test(p)));
+const caster = (cls, level, subclass) => draftMaxSpellLevel({ cls, level, subclass: subclass || "" });
+check("max spell level: Cleric 5 → 3, Paladin 5 → 2, Warlock 5 → 3, Rogue 5 → 0, Arcane Trickster 7 → 2",
+  caster("Cleric", 5) === 3 && caster("Paladin", 5) === 2 && caster("Warlock", 5) === 3 && caster("Rogue", 5) === 0 && caster("Rogue", 7, "Arcane Trickster") === 2);
+const clericHi = d => validateDraft(Object.assign(emptyDraft(), { name: "C", level: 3, cls: "Cleric", subclass: "Life Domain", spells: d })).steps.spells;
+check("rule: spell level capped by the class table", clericHi(["Animate Dead"]).some(p => /casts up to level 2/.test(p)) && clericHi(["Bless", "Aid"]).length === 0, JSON.stringify(clericHi(["Bless", "Aid"])));
+
 // Every class at level 1: standard array by class, option A, a Dwarf Soldier.
 const results = [];
 for (const cls of Object.keys(CLASS_CORE)) {

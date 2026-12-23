@@ -433,30 +433,31 @@ setTimeout(() => {
     w.menuAction("delete");
     check("character deleted again", G("DB.characters.length") === 4);
 
-    { // Character creation dialog (roadmap #37 phase 3)
+    { // Character creation dialog (roadmap #37 phases 3-4)
+    const go = k => w.crGo(G(`CR_STEPS.findIndex(s => s.key === "${k}")`));
     const nBefore = G("DB.characters.length"), dbBefore = G("JSON.stringify(DB.characters)");
     w.menuAction("new");
     const modal = () => d.querySelector("#modalRoot .modal-body");
     check("New opens the creation dialog", G("UI.modal && UI.modal.kind") === "create" && /New character/.test(modal().textContent));
-    check("9 step pills, Create not offered on step 1", modal().querySelectorAll(".crstep").length === 9 && !/Create character/.test(modal().textContent));
+    check("10 step pills, Create not offered on step 1", modal().querySelectorAll(".crstep").length === 10 && !/Create character/.test(modal().textContent));
     w.closeModal();
     check("Cancel leaves the characters untouched", G("DB.characters.length") === nBefore && G("JSON.stringify(DB.characters)") === dbBefore);
     w.menuAction("new");
     const input = modal().querySelector("input[type=text]"); input.value = "Ilsa"; input.dispatchEvent(new w.Event("input"));
-    w.crGo(1); w.crPickClass("Cleric");
+    go("class"); w.crPickClass("Cleric");
     check("class step shows the Cleric traits and skill list", /Wisdom, Charisma/.test(modal().textContent) && modal().querySelectorAll(".crgrid .crcheck").length === 5);
     ["Insight", "Medicine"].forEach(s => w.crToggle("skills", s, 2));
     w.crChoice("Divine Order", "Protector");
     check("class step complete → ✓ pill", modal().querySelectorAll(".crstep")[1].classList.contains("ok"));
-    w.crGo(2); w.crPickBackground("Acolyte");
+    go("background"); w.crPickBackground("Acolyte");
     check("background overlap greys the class skill: Insight dropped", G("UI.modal.draft.skills.join()") === "Medicine");
-    w.crGo(1);
+    go("class");
     const insight = [...modal().querySelectorAll(".crcheck")].find(l => l.textContent.startsWith("Insight"));
     check("…and is disabled with the reason", insight.classList.contains("dis") && /from Acolyte/.test(insight.textContent));
     w.crToggle("skills", "Persuasion", 2);
-    w.crGo(3); w.crPickSpecies("Dwarf");
-    w.crGo(4); ["Dwarvish", "Giant"].forEach(l => w.crToggle("languages", l, 3));
-    w.crGo(5);
+    go("species"); w.crPickSpecies("Dwarf");
+    go("languages"); ["Dwarvish", "Giant"].forEach(l => w.crToggle("languages", l, 3));
+    go("abilities");
     check("abilities preset to the Cleric's array", G("JSON.stringify(UI.modal.draft.base)") === JSON.stringify({ str: 14, dex: 8, con: 13, int: 10, wis: 15, cha: 12 }));
     w.crSwap("wis", 14);
     check("picking a score swaps it", G("UI.modal.draft.base.wis") === 14 && G("UI.modal.draft.base.str") === 15);
@@ -469,19 +470,35 @@ setTimeout(() => {
     check("stepper stops at 15", G("UI.modal.draft.base.wis") === 15);
     w.crPickMethod("standard");
     w.crBonusMode("21"); w.crBonusPick(2, "wis"); w.crBonusPick(1, "cha");
-    w.crGo(6);
+    go("spells");
     check("spells step: 3 cantrips + 4 prepared to pick", /Cantrips/.test(modal().textContent) && /Prepared level-1 spells/.test(modal().textContent));
     ["Guidance", "Sacred Flame", "Thaumaturgy", "Bless", "Cure Wounds", "Guiding Bolt", "Shield of Faith"].forEach(n => w.crToggle("spells", n, 0));
-    w.crGo(8);
+    go("review");
     check("review: everything ✓, Create enabled", !modal().querySelector("button.primary").disabled && /Everything checks out/.test(modal().textContent), [...modal().querySelectorAll(".hint")].map(h => h.textContent).join(" | "));
     check("review shows HP 9+1 dwarf = 10… (d8 + CON +1 + 1)", /Hit Points\s*10/.test(modal().textContent), modal().textContent.match(/Hit Points[^A]*/));
-    w.crGo(2);
+    go("background");
     check("Back keeps the choices", G("UI.modal.draft.background") === "Acolyte" && G("UI.modal.draft.skills.length") === 2);
-    w.crGo(8); w.crCreate();
+    go("review"); w.crCreate();
     check("Create adds the character and selects it", G("DB.characters.length") === nBefore + 1 && G("currentChar().name") === "Ilsa" && !G("UI.modal"));
     check("built Cleric: Chain Shirt + Shield, Mace, 5 spells… saved", G(`(() => { const c = currentChar(); return c.armorName === "Chain Shirt" && c.shield && c.actions.some(a => a.name === "Mace" && a.proficient) && c.actions.filter(a => a.kind === "spell").length >= 7; })()`)
       && JSON.parse(w.localStorage.getItem(G("STORE_KEY"))).characters.some(c => c.name === "Ilsa"));
     w.menuAction("delete");
+    // phase 4: starting above level 1
+    w.menuAction("new"); w.crSet("level", "5"); go("class"); w.crPickClass("Rogue");
+    check("level 5: subclass chips on the class step", [...modal().querySelectorAll(".crchips")][1].querySelectorAll(".chip").length === 4);
+    go("levels");
+    check("Levels step: one ASI row (Rogue 4) + features list", modal().querySelectorAll(".crlevel").length === 1 && /Uncanny Dodge/.test(modal().textContent));
+    w.crLevelFeat(4, "Sharpshooter");
+    check("one-score feat picks its score itself", G("JSON.stringify(UI.modal.draft.levels)") === JSON.stringify([{ level: 4, feat: "Sharpshooter", abilities: { dex: 1 } }]));
+    w.crLevelFeat(4, "Ability Score Improvement"); w.crLevelAsi(4, 1, "dex"); w.crLevelAsi(4, 2, "dex");
+    check("ASI: same score twice = +2", G("JSON.stringify(UI.modal.draft.levels[0].abilities)") === JSON.stringify({ dex: 2 }));
+    w.crLevelAsi(4, 2, "con");
+    check("ASI: two scores = +1 each", G("JSON.stringify(UI.modal.draft.levels[0].abilities)") === JSON.stringify({ dex: 1, con: 1 }));
+    w.crHpMode("roll"); w.crRollHp();
+    check("HP rolls: one d8 per level 2-5", G("UI.modal.draft.hp.length") === 4 && G("UI.modal.draft.hp.every(r => r >= 1 && r <= 8)") && modal().querySelectorAll(".crgrid input[type=number]").length === 4);
+    w.crSet("level", "3");
+    check("lowering the level drops later picks and rolls", G("UI.modal.draft.levels.length") === 0 && G("UI.modal.draft.hp.length") === 2);
+    w.closeModal();
     check("no window errors after the dialog", errors.length === 0, errors);
     }
 
