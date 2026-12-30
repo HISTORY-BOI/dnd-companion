@@ -193,17 +193,27 @@ Spells
 
 Inventory
 
-- [ ] **49. Backpack for loot and keepsakes** — a second list beside Equipment for what isn't gear:
+- [~] **49. Backpack for loot and keepsakes** — a second list beside Equipment for what isn't gear:
   letters, curios, valuables, materials, food. Quick add reads a count ("3 lamps", "potion x2") and
   merges it with a row of the same name. Rows sort into categories by keyword, and you can change
   the category. Each row has a note: where it came from, what it's worth. Related: #15.
-- [ ] **50. "Gone" history** — × moves an item to a folded Gone list instead of deleting it, with a
+  *Shipped (2026-12-30), the quick add only:* the Equipment field reads "3 torches" / "torch x3" /
+  "2× potion" and adds to the row you have (plural, case and apostrophes don't matter; a row in Gone
+  comes back); a library weapon's count is its quantity on the one row. Notes already existed (item
+  panel ⚙ → Notes, shown under the name). Not built: a second list and keyword categories.
+- [x] **50. "Gone" history** — × moves an item to a folded Gone list instead of deleting it, with a
   reason: used up, sold, lost, given away or broken. Counting down to 0 means used up, and
-  "↩ Back" puts it back. A running session could log it.
-- [ ] **51. Rations counter** — days of food with − / +, on the inventory card.
-- [ ] **52. Stats line on inventory rows** — weapons show to-hit, damage, properties and
+  "↩ Back" puts it back. A running session could log it. *(2026-12-30)*
+  *Shipped:* a gone item is inactive like an unequipped one (attacks greyed out with the reason, no
+  AC, doesn't count as attuned); ↩ Back re-wears / re-attunes it only if that still fits; 🗑 there
+  deletes it with its parts. Logged, and a running session lists it ("gone: Rope (sold)").
+- [ ] **51. Rations counter** — days of food with − / +, on the inventory card. *(2026-12-30: not
+  built — with the #49 quick add, "10 rations" makes a row whose − / + is that counter.)*
+- [x] **52. Stats line on inventory rows** — weapons show to-hit, damage, properties and
   "Mastery ✓"; armor shows its AC, Dex cap, STR need and Stealth DIS. Today the attack numbers are
-  only in the Weapons card.
+  only in the Weapons card. *(2026-12-30)* *Shipped:* weapon numbers as when it's in your hand
+  (default-on options and the magic +N included), "not mastered" once masteries are chosen; armor
+  also says when you lack the training or the STR; the Shield shows +0 without Shield training.
 - [ ] **53. Equipment slots view** — Armor / Main hand / Off hand / Ring / Neck / Other pickers that
   only offer items that fit. Our `equipped` flags already drive the rules, so this would only
   summarize what you wear and hold. Low priority.
