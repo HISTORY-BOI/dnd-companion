@@ -918,6 +918,26 @@ setTimeout(async () => {
     w.mapPinNew("Castle Ward");
     const cw = G(`currentChar().journal.places.find(p => p.name === "Castle Ward")`);
     check("a new place from a pin lies in this place", !!cw && cw.parentId === wd && J().places.find(p => p.id === wd).pins.length === 2);
+    // pin a place you already have (find it by typing); ↔ Change place points a pin at another place
+    const dw = G(`jAddPlace(null, "Dock Ward")`), pinsOf = () => J().places.find(p => p.id === wd).pins;
+    fake(); ptr(stage(), "pointerdown", 800, 100); ptr(stage(), "pointerup", 800, 100);
+    const pickList = () => mr().querySelector("#mapPickList");
+    check("new pin: the picker lists your places (not this one, not ones pinned here)", !!mr().querySelector("#mapNewName") && /Dock Ward/.test(pickList().textContent) && !/Yawning Portal|Castle Ward/.test(pickList().textContent));
+    w.mapPickFilter("dock");
+    check("typing filters; a name you don't have offers ＋ New place", pickList().querySelectorAll(".mappick:not(.new)").length === 1 && /New place “dock”/.test(pickList().textContent));
+    w.mapPickEnter("dock ward");
+    check("Enter on an exact name pins that place, which now lies in this one", pinsOf().length === 3 && pinsOf().some(pn => pn.placeId === dw) && J().places.find(p => p.id === dw).parentId === wd);
+    fake(); ptr(stage(), "pointerdown", 700, 400); ptr(stage(), "pointerup", 700, 400);
+    w.mapPinNew("Yawning Portal");
+    check("a place already pinned here isn't pinned twice", pinsOf().length === 3 && !G(`UI.modal.pick`));
+    const cwPin = pinsOf().find(pn => pn.placeId === cw.id).id;
+    w.mapTap(cwPin, { x: 0, y: 0 });
+    check("a pin's panel offers ↔ Change place", /Change place/.test(mr().textContent));
+    w.mapRelinkStart(cwPin);
+    check("↔ Change place opens the picker for that pin", /This pin shows Castle Ward/.test(mr().textContent) && /Dock Ward/.test(pickList().textContent) === false);
+    w.mapPickFilter("Sea Ward"); w.mapPickNew();
+    const sw = G(`currentChar().journal.places.find(p => p.name === "Sea Ward")`);
+    check("…to a new place: the pin shows it, the old place stays in the journal", !!sw && sw.parentId === wd && pinsOf().find(pn => pn.id === cwPin).placeId === sw.id && J().places.some(p => p.id === cw.id));
     w.eval(`UI.modal.edit = false; UI.modal.sel = null; renderMap()`); fake();
     ptr(stage(), "pointerdown", 500, 250); ptr(stage(), "pointermove", 520, 260); ptr(stage(), "pointermove", 540, 270); ptr(stage(), "pointerup", 540, 270);
     check("dragging the map pans it", /translate\(40px, 20px\) scale\(1\)/.test(d.querySelector("#mapStage .mapinner").style.transform));
@@ -1308,6 +1328,129 @@ setTimeout(async () => {
     delete d.visibilityState; G(`saveDB = window.__sd`); nameField().blur();
     G(`UI.tab = "sheet"; render()`);
 
+    }
+
+    // #18 share by link: the menu makes a link; opening one asks first, then adds or replaces
+    {
+      G(`closeModal(); UI.tab = "sheet"; render()`);
+      const srcId = G("currentChar().id"), name0 = G("currentChar().name"), n0 = G("DB.characters.length");
+      w.menuAction("share"); for (let i = 0; i < 30 && G("!!(UI.modal && UI.modal.busy)"); i++) await tick();
+      const link = (d.querySelector(".sharelink") || {}).value || "";
+      check("share: the menu makes a link with the character in its fragment", /#import=1[zj][A-Za-z0-9_-]+$/.test(link) && /Link: /.test(d.querySelector(".modal-body").textContent), link.slice(0, 80));
+      G("closeModal()");
+      const dlg = async () => { for (let i = 0; i < 30; i++) { const b = d.querySelector("#dialogRoot .dlg-layer:not(.leaving)"); if (b) return b; await tick(); } return null; };
+      const press = (box, re) => [...box.querySelectorAll(".dlg-btn")].find(b => re.test(b.textContent)).click();
+      const open = payload => { w.history.replaceState(null, "", "#import=" + payload); return w.checkShareLink(); };
+      let pending = open(link.split("#import=")[1]), box = await dlg();
+      check("opening a link asks first (who, Add / Replace / Cancel); the fragment is gone, nothing added yet",
+        box && box.textContent.includes(name0) && /Add as a new character/.test(box.textContent) && /Replace/.test(box.textContent)
+        && w.location.hash === "" && G("DB.characters.length") === n0);
+      press(box, /Add as a new character/); await pending;
+      check("Add: a new character (its own id) with the same name, now current", G("DB.characters.length") === n0 + 1 && G("currentChar().name") === name0 && G("currentChar().id") !== srcId);
+      const copyId = G("currentChar().id");
+      G(`DB.characters.find(c => c.id === ${JSON.stringify(srcId)}).name = "Changed"`);
+      pending = open(link.split("#import=")[1]); box = await dlg();
+      press(box, /Replace Changed/); await pending;
+      check("Replace: overwrites the same character, one undo step", G(`DB.characters.find(c => c.id === ${JSON.stringify(srcId)}).name`) === name0
+        && G("DB.characters.length") === n0 + 1 && G("UI.undo && UI.undo.id") === srcId);
+      G("undoLast()");
+      check("↶ brings the replaced copy back", G(`DB.characters.find(c => c.id === ${JSON.stringify(srcId)}).name`) === "Changed");
+      G(`DB.characters.find(c => c.id === ${JSON.stringify(srcId)}).name = ${JSON.stringify(name0)}; DB.characters = DB.characters.filter(c => c.id !== ${JSON.stringify(copyId)}); DB.currentId = ${JSON.stringify(srcId)}; saveDB(); render()`);
+      const cut = link.split("#import=")[1]; pending = open(cut.slice(0, Math.floor(cut.length / 2))); box = await dlg();
+      check("a cut-off link: a plain message, nothing added", box && /Couldn.t open the character link/.test(box.textContent) && /broken|can.t open/.test(box.textContent));
+      await answer(); await pending;
+      check("…and the characters are unchanged", G("DB.characters.length") === n0);
+    }
+    // #17 print: beforeprint fills the print-only sheet with the sheet's own numbers, afterprint empties it
+    {
+      G(`DB.currentId = DB.characters.find(c => /Eldrin/.test(c.name)).id; render()`);
+      w.dispatchEvent(new w.Event("beforeprint"));
+      const ps = d.querySelector("#printSheet"), txt = ps.textContent.replace(/\s+/g, " ");
+      check("print: two pages, AC / spell DC / attack bonus / a weapon or cantrip row as on the sheet",
+        ps.querySelectorAll(".ps-page").length === 2 && new RegExp(`Armor Class\\s*${G("computeStat(currentChar(), 'ac').total")}(?!\\d)`).test(txt)
+        && new RegExp(`Spell save DC\\s*${G("contextOf(currentChar(), null).dc")}(?!\\d)`).test(txt) && new RegExp(`Passive Perception\\s*${G("passivePerception(currentChar())")}(?!\\d)`).test(txt)
+        && G("attackRows(currentChar()).every(r => document.querySelector('#printSheet').textContent.includes(r.a.name))")
+        && G("spellRows(currentChar()).every(r => document.querySelector('#printSheet').textContent.includes(r.a.name))"), txt.slice(0, 300));
+      check("print: abilities with saves and skills, coins", /Intelligence/.test(txt) && /Saving Throw/.test(txt) && /Arcana/.test(txt) && /GP/.test(txt));
+      w.dispatchEvent(new w.Event("afterprint"));
+      check("afterprint empties it again", ps.innerHTML === "");
+      let printed = false; w.print = () => { printed = !!d.querySelector("#printSheet .ps-page"); };
+      w.menuAction("print");
+      check("menu → Print fills the sheet and opens the print dialog", printed);
+      w.dispatchEvent(new w.Event("afterprint"));
+    }
+
+    // ---------- #31 edit in place: the sheet's 🔒 / 🔓 ----------
+    {
+      const before = G(`DB.characters.length`);
+      w.menuAction("new"); w.crBlank(); await answer("Inplace");
+      G(`UI.tab = "sheet"; render()`);
+      const ip = () => w.currentChar(), sv = () => d.querySelector("#view-sheet"), lock = () => d.querySelector("#sheetLock");
+      const type = async (sel, v) => { const el = d.querySelector(sel); el.value = v; el.dispatchEvent(new w.Event("change", { bubbles: true })); await tick(); };
+      check("#31 locked by default: a 🔒 Edit pill, numbers roll, no in-place fields", ip().name === "Inplace" && !lock().classList.contains("hidden")
+        && !!lock().querySelector(".lockpill") && !sv().classList.contains("editing") && !d.querySelector("#ip-name") && !!sv().querySelector("button.ab"));
+      lock().querySelector(".lockpill").click();
+      check("#31 unlocked: tinted sheet, Done bar, fields where the values stand", G(`UI.sheetEdit`) === true && sv().classList.contains("editing")
+        && !!lock().querySelector(".lockdone") && !!d.querySelector("#ip-name") && d.querySelectorAll("#view-sheet .ipab input").length === 6
+        && !!d.querySelector("#ip-speed") && !!d.querySelector("#ip-maxhp") && !!d.querySelector("#ip-size") && !!d.querySelector("#ip-lang")
+        && d.querySelector("#ip-ab-str").getAttribute("inputmode") === "numeric");
+      await type("#ip-ab-str", "16");
+      check("#31 ability score: saved, one undo step, the tile shows the new modifier", ip().abilities.str === 16 && G(`UI.undo.label`) === "STR 10 → 16"
+        && d.querySelector("#ip-ab-str").closest(".ab").querySelector(".mod").textContent === "+3" && !!d.querySelector("#ip-ab-str"));
+      w.undoLast(); G(`renderSheet()`);
+      check("#31 ↶ undoes it", ip().abilities.str === 10 && d.querySelector("#ip-ab-str").value === "10");
+      await type("#ip-ab-str", "45"); const clamped = ip().abilities.str;
+      await type("#ip-ab-str", "");
+      check("#31 scores clamp to 1–30; an empty box keeps the score", clamped === 30 && ip().abilities.str === 30 && d.querySelector("#ip-ab-str").value === "30");
+      // the cursor is in the next box (iPhone "Next"): no re-draw under it until it leaves
+      d.querySelector("#ip-ab-dex").focus();
+      const dexBox = d.querySelector("#ip-ab-dex");
+      await type("#ip-ab-con", "14");
+      check("#31 typing on: saved at once, the sheet waits while the cursor is in the next field", ip().abilities.con === 14 && d.querySelector("#ip-ab-dex") === dexBox && d.activeElement === dexBox);
+      dexBox.blur(); await tick(); await tick();
+      check("#31 …and re-draws once it leaves (CON 14 → +2 on CON saves)", d.querySelector("#ip-ab-dex") !== dexBox
+        && [...sv().querySelectorAll(".save")].some(b => /CON/.test(b.textContent) && /\+2/.test(b.textContent)));
+      const athl = () => [...sv().querySelectorAll(".skill")].find(b => /Athletics/.test(b.textContent));
+      const logA = ip().state.log.length;
+      athl().click(); const l1 = ip().skills.Athletics; athl().click(); const l2 = ip().skills.Athletics; athl().click();
+      check("#31 tap a skill: ○ → ● → ★ → ○, no roll", l1 === 1 && l2 === 2 && !ip().skills.Athletics && ip().state.log.length === logA);
+      const save = ab => [...sv().querySelectorAll(".save")].find(b => b.textContent.includes(ab));
+      const hadDex = G(`saveProfs(currentChar()).includes("dex")`);
+      save("STR").click(); save("DEX").click();
+      check("#31 tap a save: proficiency on / off", G(`saveProfs(currentChar()).includes("str")`) && hadDex && !G(`saveProfs(currentChar()).includes("dex")`) && G(`UI.undo.label`) === "Dexterity save: not proficient");
+      ip().state.hp = 10; await type("#ip-maxhp", "8");
+      check("#31 base max HP: a lower maximum lowers current HP", ip().maxHp === 8 && ip().state.hp === 8);
+      await type("#ip-speed", "35");
+      check("#31 base Speed", ip().speed === 35 && d.querySelector("#ip-speed").value === "35");
+      await type("#ip-name", "  "); const kept = ip().name;
+      await type("#ip-name", "Brightblade");
+      check("#31 name: empty keeps it, a new one shows in the character picker", kept === "Inplace" && ip().name === "Brightblade"
+        && [...d.querySelectorAll("#charSelect option")].some(o => o.textContent === "Brightblade"));
+      await type("#ip-size", "Small");
+      check("#31 Size", ip().size === "Small" && /Small/.test(sv().querySelector(".identity").textContent));
+      d.querySelector("#ip-lang").value = "Elvish"; d.querySelector("#ip-lang").dispatchEvent(new w.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      d.querySelector("#ip-lang").value = "elvish"; d.querySelector("#ip-lang").dispatchEvent(new w.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      check("#31 languages: Enter adds one, the same one twice doesn't", ip().languages.filter(l => /elvish/i.test(l)).length === 1);
+      [...sv().querySelectorAll(".iplangs .flag")].find(f => /Elvish/.test(f.textContent)).querySelector("button").click();
+      check("#31 languages: × removes it", !ip().languages.includes("Elvish"));
+      const logB = ip().state.log.length;
+      [...sv().querySelectorAll(".statrow .stat")].find(b => /Initiative/.test(b.textContent)).click();
+      check("#31 unlocked, a computed number opens its breakdown with where each part is changed (no roll)",
+        /Where to change it/.test(d.querySelector(".modal").textContent) && /DEX box/.test(d.querySelector(".modal").textContent)
+        && !/🎲 Roll/.test(d.querySelector(".modal").textContent) && ip().state.log.length === logB);
+      w.closeModal();
+      G(`UI.tab = "actions"; render()`);
+      check("#31 the lock shows on the Sheet only", lock().classList.contains("hidden"));
+      G(`UI.tab = "sheet"; render()`);
+      lock().querySelector(".lockdone").click();
+      check("#31 Done: locked again, plain numbers", !G(`UI.sheetEdit`) && !sv().classList.contains("editing") && !d.querySelector("#ip-name") && !!lock().querySelector(".lockpill"));
+      const logC = ip().state.log.length; athl().click();
+      check("#31 locked: tapping a skill rolls again", ip().state.log.length === logC + 1 && ip().state.log.some(l => /Athletics/.test(l.msg)));
+      w.showBreakdown("init");
+      check("#31 locked breakdown: as before (Roll button, no 'where' list)", /🎲 Roll/.test(d.querySelector(".modal").textContent) && !/Where to change it/.test(d.querySelector(".modal").textContent));
+      w.closeModal();
+      w.menuAction("delete"); await answer();
+      check("#31 test character removed", G(`DB.characters.length`) === before);
     }
 
     // export path shouldn't throw (jsdom lacks URL.createObjectURL — stub it)

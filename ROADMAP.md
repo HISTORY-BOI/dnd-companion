@@ -53,8 +53,18 @@ refer back to them; add new ideas at the end of their section with the next free
 
 ## D. Sharing & safety
 
-- [ ] **17. Print / PDF view** — print CSS laid out like the official 2024 sheet.
-- [ ] **18. Share by link / QR** — compressed JSON in the URL fragment, no server.
+- [x] **17. Print / PDF view** — print CSS laid out like the official 2024 sheet. *(2026-12-30)*
+  *Shipped:* header menu "🖨 Print / Save as PDF" (the browser's own Print works too). Two pages like the official
+  sheet: name block, AC, HP and Hit Dice with blank boxes for what changes, death saves, abilities with saves and
+  skills, initiative / speed / size / passive Perception, weapons & damage cantrips, class features / species
+  traits / feats in one line each, training; then spellcasting, slots, the spell list, languages, equipment with
+  attunement, coins, notes. Black on white; iOS / macOS "Save as PDF" from the print dialog.
+- [x] **18. Share by link / QR** — compressed JSON in the URL fragment, no server. *(2026-12-30, link; no QR)*
+  *Shipped:* header menu "🔗 Share character as a link" → Share… (phone share sheet) or Copy link. The character
+  rides in `#import=…` (deflate, ~2.5–6 KB for our sheets; a warning above 8 KB), without portrait, Log and map
+  pictures; "Include the journal" is a checkbox, off by default. Opening the link asks first: Add as a new
+  character, or Replace the same character (↶ undoes it), or Cancel. From `file://` the link only works on that
+  device — the dialog says so. QR left out: a 3–6 KB link is too dense for a phone camera.
 - [x] **19. Automatic backups** — keep the last N snapshots in localStorage, "restore yesterday".
   *Shipped:* header menu "💾 Backups". A dated backup file (all characters, journals, settings) with
   a reminder on the sheet after 7 days or once a session has ended since; restore adds the missing
@@ -105,8 +115,15 @@ Structural differences to the other tools rather than single features. Agreed or
 - [x] **29. Slot pips in the spell-level headings** *(2026-12-22)* of the Actions list ("Level 1 ●●○○").
 - [x] **30. Two-column layout on wide screens** *(2026-12-22)* — abilities / saves / skills left, the rest right
   (Tidy 5e, D&D Beyond desktop). CSS only.
-- [ ] **31. Edit-in-place lock** — unlock the sheet to edit ability scores, AC, max HP, coins where
+- [x] **31. Edit-in-place lock** *(2026-12-30)* — unlock the sheet to edit ability scores, AC, max HP, coins where
   they are; the Edit tab stays for building (Tidy 5e).
+  *Shipped:* a floating "🔒 Edit" pill above the tab bar (bottom right on a computer). Unlocked, the sheet
+  is tinted and an "Editing the sheet · Done" bar replaces the pill: name, portrait (📷), Size, ability
+  scores, base Speed and base max HP become fields where they stand; a tap on a skill cycles ○ → ● → ★,
+  on a save switches its proficiency; languages get × and an add box. Taps edit instead of rolling; AC,
+  Initiative and Passive Perception open their breakdown with "Where to change it" (the worn armor, the
+  score box, an option in Edit → Options, an item's ⚙, the Conditions card). Each change is one undo
+  step; coins and HP stay as they were. The lock lasts for the session.
 - [x] **32. Generic effects model** *(2026-12-22, schema v7 — see docs/plan-effects.md)* — replace `acBonus` / `saveBonus` / `skills[]` with one list of
   `{target, op, value}` (add / advantage / disadvantage / set / min), read by one function
   (Foundry Active Effects, DiceCloud). Conditions, Exhaustion, Aura of Protection and

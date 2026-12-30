@@ -365,6 +365,46 @@ button.skill:hover, .save:hover { background: var(--bg2); }
 .proftag { font-size: 10px; font-weight: 700; color: var(--good); background: rgba(52,168,83,.14); border-radius: 5px; padding: 1px 5px; vertical-align: 2px; }
 .profpick { display: inline-flex; align-items: center; gap: 5px; font-size: 14px; color: var(--ink-soft); white-space: nowrap; }
 .langline b { margin-right: 6px; }
+/* Edit in place (#31): the sheet's 🔒 / 🔓, floating above the tab bar (bottom right on a computer).
+   Unlocked, what can be edited is tinted; inputs sit where the numbers were, at their size. */
+.sheetlock { position: fixed; z-index: 19; right: max(16px, calc(50% - 210px)); bottom: calc(86px + env(safe-area-inset-bottom)); }
+.sheetlock.on { right: auto; left: 50%; transform: translateX(-50%); width: min(420px, calc(100% - 32px)); }
+@media (min-width: 700px) { .sheetlock { right: 24px; bottom: calc(20px + env(safe-area-inset-bottom)); } .sheetlock.on { right: auto; } }
+.lockpill, .lockbar {
+  background: var(--chrome); -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%);
+  box-shadow: 0 6px 20px rgba(0,0,0,.14), inset 0 .5px 0 var(--chrome-edge), 0 0 0 .5px var(--line);
+}
+.lockpill { height: 44px; padding: 0 18px; border-radius: 22px; font: inherit; font-size: 15px; font-weight: 600; color: var(--ink); cursor: pointer; }
+.lockbar { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 14px; border-radius: 28px; box-shadow: 0 8px 26px rgba(0,0,0,.18), 0 0 0 2px var(--accent); }
+.lockbar .locktext { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; font-size: 15px; }
+.lockbar .locktext b { color: var(--accent); }
+.lockbar .locktext small { font-size: 12px; color: var(--ink-soft); }
+.lockdone { min-height: 44px; padding: 0 20px; border-radius: 22px; background: var(--accent); color: #fff; font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; }
+#view-sheet { padding-bottom: 56px; }   /* the last card scrolls clear of the floating control */
+#view-sheet.editing .ipfield, #view-sheet.editing .save, #view-sheet.editing .skill { background: var(--accent-soft); }
+#view-sheet.editing .save .dot, #view-sheet.editing .skill .dot { color: var(--accent); }
+#view-sheet.editing .skill { border-radius: 8px; padding: 3px 6px; margin: 0 -6px; }
+.ipfield { border: 1px dashed var(--accent); color: var(--ink); }
+.ipnum { display: block; width: 100%; padding: 0 4px; border-radius: 8px; text-align: center; font-weight: inherit; letter-spacing: inherit; -moz-appearance: textfield; appearance: textfield; }
+.ipnum::-webkit-outer-spin-button, .ipnum::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.ab .score { line-height: 20px; }
+.ab .ipnum.score { font-size: 16px; height: 20px; width: calc(100% - 14px); margin: 0 auto; }
+.ipstat .ipnum.v { font-size: 24px; font-weight: 700; height: 29px; line-height: 29px; padding: 0; }
+.ipname { display: block; width: 100%; font-size: 28px; padding: 0 6px; margin-left: -7px; border-radius: 10px; line-height: 1.1; }
+.ipsize { font-size: 16px; padding: 1px 8px; border-radius: 8px; }
+.ipmaxhp { display: inline-flex; align-items: baseline; gap: 4px; }
+.ipmaxhp .ipnum { display: inline-block; width: 2.6em; font-size: 30px; font-weight: 700; height: 36px; }
+.ipmaxhp .ipnote { font-size: 13px; font-weight: 500; letter-spacing: 0; }
+.iplangs { padding: 8px 10px; margin-left: -10px; margin-right: -10px; border-radius: 10px; }
+.iplangadd { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 4px; }
+.iplangadd input { width: 170px; }
+.ipportrait { position: relative; display: block; flex: none; cursor: pointer; border-radius: 50%; }
+.ipportrait .ipbadge { position: absolute; right: -2px; bottom: -2px; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
+  font-size: 14px; background: var(--accent); box-shadow: 0 0 0 2px var(--card); }
+.rollbar.off .seg, .rollbar.off .dcpick { opacity: .35; pointer-events: none; }
+.bdwhere { margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: var(--accent-soft); font-size: 15px; }
+.bdwhere-h { font-weight: 700; color: var(--accent); margin-bottom: 4px; }
+.bdwhere-r { padding: 3px 0; }
 textarea.notes { width: 100%; min-height: 320px; resize: vertical; display: block; }
 .flag button { font-size: 16px; line-height: 1; color: inherit; width: 22px; height: 22px; border-radius: 50%; }
 .economy { display: flex; gap: 8px; margin-bottom: 12px; }
@@ -766,6 +806,12 @@ textarea.jpage { min-height: 50vh; margin-top: 6px; }
 .mappin.pick { background: #fff; border-color: var(--accent); pointer-events: none; }
 .mapstage.edit .mappin { cursor: move; }
 .mappanel { margin-top: 10px; }
+.mapfind { width: 100%; margin: 8px 0 6px; font-size: 16px; }
+.mappicklist { display: flex; flex-direction: column; gap: 4px; max-height: min(34vh, 300px); overflow-y: auto; margin-bottom: 8px; -webkit-overflow-scrolling: touch; }
+.mappick { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; text-align: left; background: var(--bg2); color: var(--ink); border: none; border-radius: 10px; padding: 10px 12px; font: inherit; cursor: pointer; }
+.mappick.def { box-shadow: inset 0 0 0 2px var(--accent); }
+.mappick.new { color: var(--accent); font-weight: 600; }
+.mappick.cur { opacity: .6; }
 .jhit { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; text-align: left; background: var(--card); border: none; border-radius: 12px; padding: 10px 14px; margin-bottom: 6px; font: inherit; color: var(--ink); cursor: pointer; box-shadow: var(--shadow); }
 .jhit span { font-size: 13px; }
 .jquest { display: block; width: 100%; text-align: left; background: none; border: none; font: inherit; color: var(--ink); padding: 6px 0; cursor: pointer; box-shadow: 0 .5px 0 var(--line); }
@@ -857,6 +903,66 @@ code { background: var(--bg2); border-radius: 5px; padding: 0 5px; font-size: 13
   :root { --line: var(--ink-soft); --ink-soft: var(--ink); }
   .card, .stat, .ab, .group, .instructions, nav.tabs, fieldset, .btn { outline: 1px solid var(--line-strong); }
 }
+/* Share by link (#18) */
+.sharelink { width: 100%; margin: 10px 0 4px; font: 12px/1.35 ui-monospace, Menlo, monospace; word-break: break-all; resize: vertical; }
+/* Print / Save as PDF (#17): only #printSheet prints, black on white, like the official sheet */
+#printSheet { display: none; }
+@media print {
+  @page { margin: 9mm; }
+  html, body { background: #fff !important; }
+  body > *:not(#printSheet) { display: none !important; }
+  #printSheet { display: block; color: #000; font: 8.6pt/1.28 -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  #printSheet * { color: #000; background: none; box-shadow: none; text-shadow: none; }
+  .ps-page { break-after: page; }
+  .ps-page:last-child { break-after: auto; }
+  .ps-box { border: 0.7pt solid #000; border-radius: 5pt; padding: 4pt 6pt; margin: 0 0 5pt; break-inside: avoid; }
+  .ps-l, .ps-h, .ps-abh { font-size: 7pt; font-weight: 700; text-transform: uppercase; letter-spacing: .5pt; }
+  .ps-h { text-align: center; border-bottom: 0.5pt solid #000; padding-bottom: 2pt; margin-bottom: 3pt; }
+  .ps-stat { text-align: center; }
+  .ps-v { font-size: 15pt; font-weight: 700; line-height: 1.15; }
+  .ps-sub { font-size: 7pt; font-weight: 400; }
+  .ps-blank { display: inline-block; min-width: 34pt; border-bottom: 0.5pt solid #000; height: 10pt; vertical-align: bottom; }
+  #printSheet i { font-style: normal; font-size: 6.5pt; text-transform: uppercase; letter-spacing: .4pt; margin-right: 3pt; }
+  .ps-muted { color: #555 !important; }
+  .ps-top { display: grid; grid-template-columns: 3.4fr 0.8fr 1fr 2.1fr 1.5fr 1.2fr; gap: 5pt; align-items: stretch; }
+  .ps-top .ps-box { margin: 0; }
+  .ps-name { font-size: 15pt; font-weight: 700; border-bottom: 0.5pt solid #000; margin-bottom: 3pt; }
+  .ps-idgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 1pt 8pt; }
+  .ps-idgrid span, .ps-hprow span { display: flex; flex-direction: column; }
+  .ps-hprow { display: flex; gap: 8pt; justify-content: space-around; margin-top: 3pt; }
+  .ps-hprow b { font-size: 12pt; }
+  .ps-death div { font-size: 7.5pt; white-space: nowrap; }
+  .ps-cols { display: grid; grid-template-columns: 1fr 1fr 2.7fr; gap: 5pt; margin-top: 6pt; }
+  .ps-ab .ps-abh { text-align: center; }
+  .ps-abn { display: flex; justify-content: center; align-items: baseline; gap: 6pt; margin: 1pt 0 3pt; }
+  .ps-mod { font-size: 16pt; font-weight: 700; }
+  .ps-score { border: 0.6pt solid #000; border-radius: 4pt; padding: 0 4pt; font-weight: 600; }
+  .ps-row { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ps-row b { display: inline-block; min-width: 15pt; }
+  .ps-save { border-bottom: 0.5pt solid #000; padding-bottom: 1pt; margin-bottom: 1pt; }
+  .ps-dot { display: inline-block; width: 9pt; }
+  .ps-statline { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5pt; }
+  .ps-table { width: 100%; border-collapse: collapse; }
+  .ps-table th { font-size: 6.5pt; text-transform: uppercase; text-align: left; border-bottom: 0.5pt solid #000; }
+  .ps-table td { border-bottom: 0.4pt solid #999; padding: 1pt 2pt; vertical-align: top; }
+  .ps-table tr { break-inside: avoid; }
+  .ps-crm span { color: #bbb !important; }
+  .ps-feats { break-inside: auto; }
+  .ps-feat { margin-bottom: 2pt; break-inside: avoid; }
+  .ps-twocol { column-count: 2; column-gap: 9pt; }
+  .ps-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 5pt; }
+  .ps-train div { margin: 1pt 0; }
+  .ps-cols2 { display: grid; grid-template-columns: 2fr 1fr; gap: 6pt; }
+  .ps-cast { display: grid; grid-template-columns: 1fr 1.6fr; gap: 5pt; }
+  .ps-castab div { margin: 1pt 0; }
+  .ps-slotgrid { display: grid; grid-template-columns: repeat(3, auto); gap: 1pt 8pt; }
+  .ps-pre { white-space: pre-wrap; min-height: 30pt; }
+  .ps-notes .ps-pre { min-height: 90pt; }
+  .ps-notes.tall .ps-pre { min-height: 420pt; }
+  .ps-item { border-bottom: 0.4pt solid #999; padding: 0.5pt 0; }
+  .ps-coins { display: grid; grid-template-columns: repeat(5, 1fr); text-align: center; }
+  .ps-coins span { display: flex; flex-direction: column; }
+}
 </style>
 </head>
 <body>
@@ -874,6 +980,8 @@ code { background: var(--bg2); border-radius: 5px; padding: 0 5px; font-size: 13
     <button data-menu="duplicate">⧉ Duplicate character</button>
     <button data-menu="export">⬇ Export character</button>
     <button data-menu="copy">📋 Copy character as text</button>
+    <button data-menu="share">🔗 Share character as a link</button>
+    <button data-menu="print">🖨 Print / Save as PDF</button>
     <button data-menu="exportAll">⬇ Export all</button>
     <button data-menu="import">⬆ Import file</button>
     <button data-menu="paste">📋 Import pasted text</button>
@@ -898,7 +1006,9 @@ code { background: var(--bg2); border-radius: 5px; padding: 0 5px; font-size: 13
 
 <div id="modalRoot"></div>
 <div id="dialogRoot"></div>
+<div id="printSheet" aria-hidden="true"></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div id="sheetLock" class="sheetlock hidden"></div>
 <input type="file" id="importFile" accept=".json,application/json" class="hidden">
 
 <script>
@@ -5639,6 +5749,7 @@ function render() {
   if (UI.tab === "edit") renderEdit();
   if (UI.tab === "journal") renderJournal();
   $("main").classList.toggle("wide", UI.tab === "sheet");   // two-column sheet on big screens (#30)
+  const lock = $("#sheetLock"); if (lock) lock.classList.toggle("hidden", UI.tab !== "sheet");   // edit in place (#31)
   updateUndoBtn();
 }
 
@@ -5692,15 +5803,24 @@ function renderSheet() {
 
   const logHtml = ch.state.log.map(l => `<div>${esc(l.msg)}</div>`).join("") || `<span class="muted">Nothing yet — use an action!</span>`;
 
+  const E = !!UI.sheetEdit;   // edit in place (#31): unlocked, stored values are edited where they stand
+  const portrait = ch.portrait ? `<img class="portrait" src="${ch.portrait}" alt="Portrait of ${esc(ch.name)}">` : `<div class="portrait placeholder">⚔️</div>`;
+  const idp = identityParts(ch);
+  $("#view-sheet").classList.toggle("editing", E);
   $("#view-sheet").innerHTML = `
     ${backupBannerHtml()}
     ${combatBarHtml(ch)}
     <div class="card namecard">
-      ${ch.portrait ? `<img class="portrait" src="${ch.portrait}" alt="Portrait of ${esc(ch.name)}">` : `<div class="portrait placeholder">⚔️</div>`}
+      ${E ? `<label class="ipportrait" title="Choose a new portrait">${portrait}<span class="ipbadge" aria-hidden="true">📷</span>
+        <input type="file" accept="image/*" class="hidden" onchange="ipPortrait(this.files[0])"></label>` : portrait}
       <div style="flex:1;min-width:140px">
-        <b class="charname">${esc(ch.name)}</b>
+        ${E ? `<input type="text" id="ip-name" class="charname ipfield ipname" value="${esc(ch.name)}" aria-label="Name" autocomplete="off"
+            onchange="ipName(this.value)" onkeydown="if(event.key==='Enter')this.blur()">` : `<b class="charname">${esc(ch.name)}</b>`}
         <div class="muted">${esc(clsLine)} · Level ${totalLevel(ch)}</div>
-        ${identityLine(ch) ? `<div class="muted identity">${esc(identityLine(ch))}</div>` : ""}
+        ${E ? `<div class="muted identity">${[idp.who ? esc(idp.who) : "", `<select id="ip-size" class="ipfield ipsize" aria-label="Size" onchange="ipSize(this.value)">
+            <option value="">${ch.size ? "size from species" : idp.size ? `${esc(idp.size)} (from species)` : "— size —"}</option>
+            ${SIZES.map(z => `<option ${ch.size === z ? "selected" : ""}>${z}</option>`).join("")}</select>`, idp.background ? esc(idp.background) : ""].filter(Boolean).join(" · ")}</div>`
+          : identityLine(ch) ? `<div class="muted identity">${esc(identityLine(ch))}</div>` : ""}
       </div>
       <div class="muted" style="text-align:right">Spell DC <b>${ctx.dc}</b><br>Spell atk <b>${fmtMod(ctx.spellMod + ctx.pb)}</b></div>
       <label class="inspo ${ch.state.inspiration ? "on" : ""}" title="Heroic Inspiration: reroll any die once, then it's gone">
@@ -5710,20 +5830,27 @@ function renderSheet() {
 
     <div class="statrow">
       <button class="stat tap" onclick="showBreakdown('ac')" title="${esc(breakdownText(ch, "ac"))}"><div class="v">${computeStat(ch, "ac").total}</div><div class="l">AC</div></button>
-      <button class="stat tap" onclick="tapped()&&rollInitiative()" ${holdAttrs(ch, "init")}><div class="v">${fmtMod(computeStat(ch, "init").total)}</div><div class="l">Initiative</div></button>
-      <button class="stat tap" onclick="showBreakdown('speed')" title="${esc(breakdownText(ch, "speed"))}"><div class="v ${speedZero ? "zeroed" : ""}">${speedZero ? 0 : computeStat(ch, "speed").total}</div><div class="l">Speed</div></button>
+      <button class="stat tap" onclick="${E ? "showBreakdown('init')" : "tapped()&&rollInitiative()"}" ${holdAttrs(ch, "init")}><div class="v">${fmtMod(computeStat(ch, "init").total)}</div><div class="l">Initiative</div></button>
+      ${E ? `<label class="stat ipstat" title="Your base Speed; effects, armor and conditions change it from there">
+          <input type="number" id="ip-speed" class="v ipfield ipnum" inputmode="numeric" min="0" max="300" step="5" value="${ch.speed}" aria-label="Base speed"
+            onchange="ipNumber('speed',this.value,0,300,'Speed')" onkeydown="if(event.key==='Enter')this.blur()">
+          <div class="l">${computeStat(ch, "speed").total !== ch.speed || speedZero ? `Base · now ${speedZero ? 0 : computeStat(ch, "speed").total}` : "Base speed"}</div></label>`
+        : `<button class="stat tap" onclick="showBreakdown('speed')" title="${esc(breakdownText(ch, "speed"))}"><div class="v ${speedZero ? "zeroed" : ""}">${speedZero ? 0 : computeStat(ch, "speed").total}</div><div class="l">Speed</div></button>`}
       <div class="stat"><div class="v">${fmtMod(ctx.pb)}</div><div class="l">Prof.</div></div>
       <button class="stat tap" onclick="showBreakdown('passive.Perception')" title="${esc(breakdownText(ch, "passive.Perception"))}"><div class="v">${passivePerception(ch)}</div><div class="l">Pass. Perc.</div></button>
     </div>
 
     <div class="sheetcols"><div class="col">
-    <div class="abilities">${ABILITIES.map(a => `
+    <div class="abilities">${ABILITIES.map(a => E ? `
+      <label class="ab ipab"><div class="name">${a.toUpperCase()}</div><div class="mod">${fmtMod(ctx.mods[a])}</div>
+        <input type="number" id="ip-ab-${a}" class="score ipfield ipnum" inputmode="numeric" min="1" max="30" value="${ch.abilities[a]}" aria-label="${ABILITY_NAMES[a]} score"
+          onchange="ipAbility('${a}',this.value)" onkeydown="if(event.key==='Enter')this.blur()"></label>` : `
       <button class="ab tap" onclick="tapped()&&rollAbility('${a}')" ${holdAttrs(ch, "check." + a)}><div class="name">${a.toUpperCase()}</div><div class="mod">${fmtMod(ctx.mods[a])}</div><div class="score">${ch.abilities[a]}</div></button>`).join("")}
     </div>
 
     ${favoritesHtml(ch)}
-    <div class="rollbar">
-      <span class="muted">Tap a number to roll · hold it to see how it's made up · next roll:</span>
+    <div class="rollbar${E ? " off" : ""}">
+      <span class="muted">${E ? "Editing: tap a value to change it · rolls are off until you tap Done" : "Tap a number to roll · hold it to see how it's made up · next roll:"}</span>
       <span class="seg">${[[0, "Normal"], [1, "ADV"], [-1, "DIS"]].map(([v, t]) => `<button class="${(UI.nextRoll || 0) === v ? "on" : ""}" onclick="setNextRoll(${v})">${t}</button>`).join("")}</span>
       <label class="dcpick" title="A save or check against a DC: you succeed on a total equal to or above it. Each save and skill then shows the d20 number it needs.">vs DC
         <input type="number" min="1" max="40" id="nextDC" value="${UI.nextDC || ""}" placeholder="—" onchange="setNextDC(this.value)"></label>
@@ -5736,7 +5863,7 @@ function renderSheet() {
         const p = saveProfs(ch).includes(a);
         const sv = computeStat(ch, "save." + a);
         const tag = (sv.roll > 0 ? `<span class="advtag">ADV</span>` : sv.roll < 0 ? `<span class="advtag dis">DIS</span>` : "") + diceTag(sv);
-        return `<button class="save ${p ? "trained" : ""}" onclick="tapped()&&rollSave('${a}')" ${holdAttrs(ch, "save." + a)}><span class="dot l${p ? 1 : 0}">${p ? "●" : "○"}</span><span class="sn">${a.toUpperCase()}</span>${tag}${sv.fail ? "" : needTag(UI.nextDC, sv)}<b>${sv.fail ? `<span class="failtag">fail</span>` : fmtMod(sv.total)}</b></button>`;
+        return `<button class="save ${p ? "trained" : ""}" onclick="tapped()&&${E ? "ipSave" : "rollSave"}('${a}')" ${holdAttrs(ch, "save." + a)}${E ? ` aria-label="${ABILITY_NAMES[a]} save: ${p ? "proficient" : "not proficient"} — tap to change"` : ""}><span class="dot l${p ? 1 : 0}">${p ? "●" : "○"}</span><span class="sn">${a.toUpperCase()}</span>${tag}${sv.fail ? "" : needTag(UI.nextDC, sv)}<b>${sv.fail ? `<span class="failtag">fail</span>` : fmtMod(sv.total)}</b></button>`;
       }).join("")}</div>
       ${(() => { const parts = computeStat(ch, "save.all").parts;   // name each source (item, Exhaustion …)
         return parts.length ? `<div class="hint" style="margin-top:6px">Includes ${esc(parts.map(p => `${fmtMod(p.value)} ${p.label}`).join(", "))}.</div>` : ""; })()}
@@ -5748,10 +5875,15 @@ function renderSheet() {
         const lv = skillLevel(ch, name);
         const se = skillEffects(ch, name);
         const tag = diceTag(computeStat(ch, "skill." + name)) + (se.roll > 0 ? `<span class="advtag" title="Advantage">ADV</span>` : se.roll < 0 ? `<span class="advtag dis" title="Disadvantage">DIS</span>` : "");
-        return `<button class="skill tap ${lv ? "trained" : ""}" onclick="tapped()&&rollSkill('${name}')" ${holdAttrs(ch, "skill." + name)}><span class="dot l${lv}">${lv === 2 ? "★" : lv === 1 ? "●" : "○"}</span><span class="sn">${esc(name)}</span>${tag}${needTag(UI.nextDC, computeStat(ch, "skill." + name))}<b>${fmtMod(skillMod(ch, name))}</b></button>`;
+        return `<button class="skill tap ${lv ? "trained" : ""}" onclick="tapped()&&${E ? "ipSkill" : "rollSkill"}(${jsArg(name)})" ${holdAttrs(ch, "skill." + name)}${E ? ` aria-label="${esc(name)}: ${["not proficient", "proficient", "expertise"][lv]} — tap to change"` : ""}><span class="dot l${lv}">${lv === 2 ? "★" : lv === 1 ? "●" : "○"}</span><span class="sn">${esc(name)}</span>${tag}${needTag(UI.nextDC, computeStat(ch, "skill." + name))}<b>${fmtMod(skillMod(ch, name))}</b></button>`;
       }).join("")}</div>
-      <div class="hint" style="margin-top:6px">● proficient · ★ expertise — set in Edit → Character · ADV/DIS and item bonuses come from Edit → Options</div>
-      <div class="langline"><b>Languages</b> ${ch.languages.length ? esc(ch.languages.join(", ")) : `<span class="muted">none — add in Edit → Character</span>`}</div>
+      <div class="hint" style="margin-top:6px">${E ? "Tap a skill: ○ none → ● proficient → ★ expertise → ○ · tap a save to switch its proficiency · ADV/DIS and item bonuses come from Edit → Options"
+        : "● proficient · ★ expertise — set in Edit → Character · ADV/DIS and item bonuses come from Edit → Options"}</div>
+      ${E ? `<div class="langline ipfield iplangs"><b>Languages</b> ${ch.languages.map((l, i) => `<span class="flag lang">${esc(l)} <button onclick="ipRemoveLanguage(${i})" aria-label="Remove ${esc(l)}">×</button></span>`).join("")}
+          <span class="iplangadd"><input type="text" id="ip-lang" list="ipLangList" placeholder="Add a language…" autocomplete="off" onkeydown="if(event.key==='Enter')ipAddLanguage(this.value)">
+          <datalist id="ipLangList">${[...LANGUAGES.standard, ...LANGUAGES.rare].filter(l => !ch.languages.includes(l)).map(l => `<option value="${esc(l)}">`).join("")}</datalist>
+          <button class="btn small" onclick="ipAddLanguage($('#ip-lang').value)">＋ Add</button></span></div>`
+        : `<div class="langline"><b>Languages</b> ${ch.languages.length ? esc(ch.languages.join(", ")) : `<span class="muted">none — add in Edit → Character</span>`}</div>`}
     </div>
 
     ${trainingCardHtml(ch)}
@@ -5762,7 +5894,9 @@ function renderSheet() {
     <div class="card">
       <h3>Hit Points</h3>
       <div class="hpctl">
-        <span class="bignum">${ch.state.hp} / ${hpMax(ch)}</span>
+        ${E ? `<label class="bignum ipmaxhp" title="Your base maximum; effects like Aid raise it from there">${ch.state.hp} / <input type="number" id="ip-maxhp" class="ipfield ipnum" inputmode="numeric" min="1" max="999" value="${ch.maxHp}" aria-label="Maximum Hit Points"
+            onchange="ipNumber('maxHp',this.value,1,999,'Max HP')" onkeydown="if(event.key==='Enter')this.blur()">${hpMax(ch) !== ch.maxHp ? `<span class="muted ipnote"> base · now ${hpMax(ch)}</span>` : ""}</label>`
+          : `<span class="bignum">${ch.state.hp} / ${hpMax(ch)}</span>`}
         <span class="stepper">
           <button onclick="adjustHp(-5)">−5</button><button onclick="adjustHp(-1)">−1</button>
           <button onclick="adjustHp(1)">+1</button><button onclick="adjustHp(5)">+5</button>
@@ -5855,6 +5989,119 @@ function renderSheet() {
     </div>
     </div></div>`;
   decorateCards();
+  renderSheetLock();
+}
+
+/* ---------------- EDIT IN PLACE (#31) ----------------
+   The sheet's 🔒 / 🔓 (UI.sheetEdit, this session only; a floating control above the tab bar, outside
+   <main> so the sheet's scale-back behind a modal doesn't move it). Unlocked, stored values are changed
+   where they stand — name, portrait, Size, ability scores, base Speed and max HP, the save / skill dots,
+   languages — through the Edit → Character handlers, one snapshot (undo step) per change. Taps edit
+   instead of rolling; AC / Initiative / Passive open their breakdown with where each part is changed. */
+function renderSheetLock() {
+  const el = $("#sheetLock"); if (!el) return;
+  const on = !!UI.sheetEdit;
+  el.classList.toggle("on", on);
+  el.classList.toggle("hidden", UI.tab !== "sheet");
+  el.innerHTML = on
+    ? `<div class="lockbar" role="status"><span class="lockico" aria-hidden="true">🔓</span><span class="locktext"><b>Editing the sheet</b><small>Tap a value to change it · ↶ undoes each change</small></span>
+        <button class="lockdone" onclick="setSheetEdit(false)">Done</button></div>`
+    : `<button class="lockpill" onclick="setSheetEdit(true)" title="Unlock to change scores, proficiencies, name, Speed, max HP and languages right on the sheet" aria-label="Edit the sheet"><span aria-hidden="true">🔒</span> Edit</button>`;
+}
+function setSheetEdit(on) {
+  UI.sheetEdit = !!on;
+  renderSheet();
+}
+// A typed value is saved at once, but the sheet re-draws only once the cursor has left the in-place
+// fields: with the keyboard's "Next" (iPhone) or Tab the focus is already in the next box, and re-drawing
+// under it would close the keyboard. The edited tile shows its new modifier right away.
+const IP = { defer: false, timer: 0 };
+function ipTyped(fn) { IP.defer = true; try { fn(); } finally { IP.defer = false; } }
+function ipRenderSoon() {
+  clearTimeout(IP.timer);
+  IP.timer = setTimeout(function again() {
+    const a = document.activeElement;
+    if (a && a.isConnected && a.id && a.id.startsWith("ip-") && /^(INPUT|SELECT)$/.test(a.tagName)) {
+      a.addEventListener("blur", () => { clearTimeout(IP.timer); IP.timer = setTimeout(again, 0); }, { once: true });
+      return;
+    }
+    if (UI.tab === "sheet") renderSheet();
+  }, 0);
+}
+function ipAbility(a, v) {
+  const ch = currentChar(), n = clamp(parseInt(v, 10), 1, 30);
+  if (String(v).trim() === "" || !Number.isFinite(n) || n === ch.abilities[a]) return ipRenderSoon();   // empty or unchanged: show the stored value again
+  snapshot(`${a.toUpperCase()} ${ch.abilities[a]} → ${n}`);
+  ipTyped(() => updAbility(a, n));
+  const box = document.getElementById("ip-ab-" + a), tile = box && box.closest(".ab");
+  if (box) box.value = n;
+  if (tile && tile.querySelector(".mod")) tile.querySelector(".mod").textContent = fmtMod(mod(n));
+}
+// Base Speed / max HP: whole numbers within [min, max]; a lower max HP also lowers current HP.
+function ipNumber(field, v, min, max, label) {
+  const ch = currentChar(), n = Math.round(Number(v)), val = clamp(n, min, max);
+  if (String(v).trim() === "" || !Number.isFinite(n) || val === ch[field]) return ipRenderSoon();   // empty / unchanged: show the stored value
+  snapshot(`${label} ${ch[field]} → ${val}`);
+  if (field === "maxHp") { ch.maxHp = val; clampHp(ch); }
+  ipTyped(() => updChar(field, val));
+  const box = document.getElementById(field === "maxHp" ? "ip-maxhp" : "ip-speed"); if (box) box.value = val;
+}
+function ipName(v) {
+  const ch = currentChar(), n = String(v || "").trim();
+  if (!n || n === ch.name) return renderSheet();   // a character keeps a name
+  snapshot(`name ${ch.name} → ${n}`); updChar("name", n);
+}
+function ipSize(v) { const ch = currentChar(); snapshot(`size ${sizeOf(ch) || "—"} → ${v || "from species"}`); updChar("size", v || undefined); }
+function ipSave(ab) {
+  const ch = currentChar(), on = !saveProfs(ch).includes(ab);
+  snapshot(`${ABILITY_NAMES[ab]} save: ${on ? "proficient" : "not proficient"}`);
+  toggleSaveProf(ab, on);
+}
+function ipSkill(name) {   // ○ → ● → ★ → ○
+  const ch = currentChar(), lv = (skillLevel(ch, name) + 1) % 3;
+  snapshot(`${name}: ${["not proficient", "proficient", "expertise"][lv]}`);
+  updSkill(name, lv);
+}
+function ipAddLanguage(v) {
+  const ch = currentChar(), n = String(v || "").trim();
+  if (!n) return;
+  if (ch.languages.some(l => l.toLowerCase() === n.toLowerCase())) { showToast(`${n} is already on the list.`); return; }
+  snapshot(`language ${n}`); addLanguage(n);
+}
+function ipRemoveLanguage(i) { const ch = currentChar(); if (!ch.languages[i]) return; snapshot(`remove ${ch.languages[i]}`); removeLanguage(i); }
+function ipPortrait(file) { if (!file) return; snapshot("portrait"); setPortraitFile(file); }
+
+// Where each part of a computed number is changed (#31) — the breakdown lists it while the sheet is
+// unlocked. Pure: [{ label, where }]: the base parts first, then every modifier by the name it came from.
+function statWhere(ch, target) {
+  const passive = target === "passive.Perception", t = passive ? "skill.Perception" : target;
+  const kind = t.split(".")[0], which = t.slice(t.indexOf(".") + 1), out = [];
+  const st = passive ? computeStat(ch, t, { skipD20: true }) : computeStat(ch, t);
+  const scoreAt = ab => ({ label: `${ab.toUpperCase()} score`, where: `the ${ab.toUpperCase()} box at the top of the sheet` });
+  if (t === "ac") {
+    const row = wornArmorRow(ch), base = acBaseChoice(ch);
+    out.push(row ? { label: row.name, where: "the armor you wear: WORN in the Equipment card (its ⚙ for a magic +N)" }
+                 : { label: base.label, where: "no armor worn: tick WORN on an armor in the Equipment card" });
+    for (const p of base.parts) { const m = /^(DEX|CON|WIS) modifier/.exec(p.label); if (m) out.push(scoreAt(m[1].toLowerCase())); }
+    if (shieldWorn(ch)) out.push({ label: "Shield", where: "the Shield row's WORN in the Equipment card" });
+  }
+  if (t === "speed") out.push({ label: "Base speed", where: "the Speed box (while the sheet is unlocked)" });
+  if (t === "init") out.push(scoreAt("dex"));
+  if (kind === "skill" || ((kind === "save" || kind === "check") && which !== "all")) out.push(scoreAt(kind === "skill" ? SKILLS[which] : which));
+  if (kind === "skill" && skillLevel(ch, which)) out.push({ label: "Proficiency", where: `tap ${which} in the Skills card: ● proficient / ★ expertise; the bonus grows with your level` });
+  if (kind === "skill" && !skillLevel(ch, which)) out.push({ label: "Proficiency", where: `none yet: tap ${which} in the Skills card` });
+  if (kind === "save" && which !== "all") out.push({ label: "Proficiency", where: `tap ${ABILITY_NAMES[which]} in the Saving Throws card` });
+  const worn = wornArmor(ch), labels = [...new Set([...st.from, ...(st.baseIgnored || [])])];
+  for (const label of labels) {
+    const o = (ch.options || []).find(x => x.name === label), item = o && o.source && o.source.itemId ? itemById(ch, o.source.itemId) : null;
+    out.push({ label, where: item ? `belongs to ${item.name}: its ⚙ in the Equipment card`
+      : o ? "an option: Edit → Options"
+      : worn && label.startsWith(worn.name) ? "the armor you wear (Equipment card)"
+      : CONDITIONS[label] || /^Exhaustion \d/.test(label) ? "the Conditions card"
+      : activeEffects(ch).some(e => e.name === label) ? "a temporary effect: ✕ End in the Conditions card"
+      : "Edit → Options" });
+  }
+  return out;
 }
 
 // #12: tap a card's title to fold it (remembered per title in DB.settings.closedCards); "Arrange
@@ -6446,11 +6693,12 @@ function showBreakdown(target) {
       ${b.rows.map(r => `<tr><td>${esc(r.label)}</td><td>${val(r)}</td></tr>`).join("")}
       <tr class="bdtotal"><td>Total${b.roll === 1 ? " · roll with Advantage" : b.roll === -1 ? " · roll with Disadvantage" : ""}</td><td><b>${esc(b.totalText)}</b></td></tr>
     </table>
+    ${UI.sheetEdit ? `<div class="bdwhere"><div class="bdwhere-h">Where to change it</div>${statWhere(ch, target).map(w => `<div class="bdwhere-r"><b>${esc(w.label)}</b> <span class="muted">${esc(w.where)}</span></div>`).join("")}</div>` : ""}
     <div class="btnrow" style="margin-top:12px">
-      ${b.rollable && b.roll !== "fail" ? `<button class="btn primary" onclick="closeModal();rollTarget('${esc(target)}')">🎲 Roll</button>` : ""}
+      ${b.rollable && b.roll !== "fail" && !UI.sheetEdit ? `<button class="btn primary" onclick="closeModal();rollTarget('${esc(target)}')">🎲 Roll</button>` : ""}
       <button class="btn" onclick="closeModal()">Close</button>
     </div>
-    <div class="hint" style="margin-top:8px">Hold any number on the sheet (right-click on a computer) to see this. Change the parts in Edit → Character / Options.</div>`);
+    ${UI.sheetEdit ? "" : `<div class="hint" style="margin-top:8px">Hold any number on the sheet (right-click on a computer) to see this. Change the parts in Edit → Character / Options, or unlock the sheet (🔒 Edit).</div>`}`);
 }
 function rollTarget(target) {
   const kind = target.split(".")[0], which = target.slice(target.indexOf(".") + 1);
@@ -6801,9 +7049,10 @@ function sizeOf(ch) {
   return sp && SIZES.includes(sp.size) ? sp.size : "";
 }
 // "Wood Elf · Medium · Criminal" — what the sheet knows about who the character is.
-function identityLine(ch) {
+function identityLine(ch) { const p = identityParts(ch); return [p.who, p.size, p.background].filter(Boolean).join(" · "); }
+function identityParts(ch) {
   const sp = sheetSpecies(ch), lin = sheetLineage(ch);
-  return [lin && sp ? `${lin.name}${/Elf|Gnome/.test(lin.name) ? "" : " " + sp}` : sp, sizeOf(ch), (ch.origin || {}).background].filter(Boolean).join(" · ");
+  return { who: lin && sp ? `${lin.name}${/Elf|Gnome/.test(lin.name) ? "" : " " + sp}` : sp, size: sizeOf(ch), background: (ch.origin || {}).background };
 }
 // Weapon proficiencies in words: the first class's, the multiclass ones, Protector/Warden, feats.
 function weaponTrainingText(ch) {
@@ -6866,18 +7115,23 @@ function itemStatsLine(ch, e) {
 }
 // The official sheet's "Weapons & Damage Cantrips": attack bonus or DC and damage, with the
 // always-on options (a +1, a flaming weapon) included. Tap a row to use it.
-function attacksCardHtml(ch) {
-  const list = sheetActions(ch).filter(a => (a.kind === "weapon" || (a.kind === "spell" && !a.spellLevel)) && (a.damage || []).length);
-  if (!list.length) return "";
-  const row = a => {
+// Its rows (the card and the print sheet): { a, hit, dmg, note, active }.
+function attackRows(ch) {
+  return sheetActions(ch).filter(a => (a.kind === "weapon" || (a.kind === "spell" && !a.spellLevel)) && (a.damage || []).length).map(a => {
     const { hit, dmg } = attackNumbers(ch, a), ist = itemState(ch, itemOf(ch, a));
     const w = a.kind === "weapon" ? weaponBaseOf(ch, a) : null;
     const note = [w && hasMastery(ch, a) ? w.mastery : "", w ? (w.props.match(/\((\d+\/\d+)\)/) || [])[1] && `${w.props.match(/\((\d+\/\d+)\)/)[1]} ft` : "", ist.active ? "" : ist.why].filter(Boolean).join(" · ");
-    return `<button class="atkrow${ist.active ? "" : " inactive"}" onclick="openAction('${a.id}')"><span class="atk-n">${esc(a.name)}</span><b class="atk-b">${esc(hit)}</b><span class="atk-d">${esc(dmg)}</span><span class="atk-x muted">${esc(note)}</span></button>`;
-  };
+    return { a, hit, dmg, note, active: ist.active };
+  });
+}
+function attacksCardHtml(ch) {
+  const rows = attackRows(ch);
+  if (!rows.length) return "";
+  const row = ({ a, hit, dmg, note, active }) =>
+    `<button class="atkrow${active ? "" : " inactive"}" onclick="openAction('${a.id}')"><span class="atk-n">${esc(a.name)}</span><b class="atk-b">${esc(hit)}</b><span class="atk-d">${esc(dmg)}</span><span class="atk-x muted">${esc(note)}</span></button>`;
   return `<div class="card"><h3>Weapons &amp; Damage Cantrips</h3>
     <div class="atkhead muted"><span class="atk-n">Name</span><span class="atk-b">Atk / DC</span><span class="atk-d">Damage &amp; type</span><span class="atk-x">Notes</span></div>
-    ${list.map(row).join("")}</div>`;
+    ${rows.map(row).join("")}</div>`;
 }
 // Spell details for the sheet's spell table: the action's own, else the library spell's (old actions).
 function spellMeta(a) {
@@ -6891,16 +7145,20 @@ function crmHtml(m) {
     .map(([l, on, t]) => `<span class="${on ? "on" : ""}" title="${esc(on ? t : "")}">${l}</span>`).join("")}</span>`;
 }
 // The official sheet's "Cantrips & Prepared Spells": level, name, casting time, range, C / R / M, notes.
-function spellsCardHtml(ch) {
-  const list = sheetActions(ch).filter(a => a.kind === "spell").sort((x, y) => (x.spellLevel || 0) - (y.spellLevel || 0));
-  if (!list.length) return "";
+// Its rows (the card and the print sheet): { a, m: spellMeta, note }, cantrips first.
+function spellRows(ch) {
   const always = alwaysPreparedTest(ch);
-  const row = a => {
+  return sheetActions(ch).filter(a => a.kind === "spell").sort((x, y) => (x.spellLevel || 0) - (y.spellLevel || 0)).map(a => {
     const m = spellMeta(a);
-    const note = [a.freeCast ? `free ${freeCastLeft(ch, a)}/${freeCastMax(ch, a)}` : "", always(a) ? "always prepared" : "", m.material].filter(Boolean).join(" · ");
-    return `<button class="splrow" onclick="openAction('${a.id}')"><span class="sp-l">${a.spellLevel ? a.spellLevel : "C"}</span><span class="sp-n">${esc(a.name)}</span>
+    return { a, m, note: [a.freeCast ? `free ${freeCastLeft(ch, a)}/${freeCastMax(ch, a)}` : "", always(a) ? "always prepared" : "", m.material].filter(Boolean).join(" · ") };
+  });
+}
+function spellsCardHtml(ch) {
+  const list = spellRows(ch);
+  if (!list.length) return "";
+  const row = ({ a, m, note }) =>
+    `<button class="splrow" onclick="openAction('${a.id}')"><span class="sp-l">${a.spellLevel ? a.spellLevel : "C"}</span><span class="sp-n">${esc(a.name)}</span>
       <span class="sp-t">${esc(m.time)}</span><span class="sp-r">${esc(m.range)}</span>${crmHtml(m)}<span class="sp-x muted">${esc(note)}</span></button>`;
-  };
   return `<div class="card"><h3>Cantrips &amp; Prepared Spells</h3>
     <div class="splhead muted"><span class="sp-l">Lvl</span><span class="sp-n">Name</span><span class="sp-t">Casting time</span><span class="sp-r">Range</span><span class="crm"><span>C</span><span>R</span><span>M</span></span><span class="sp-x">Notes</span></div>
     ${list.map(row).join("")}</div>`;
@@ -8057,17 +8315,19 @@ function toggleSaveProf(ab, on) {
   const ch = currentChar(), list = saveProfs(ch).filter(x => x !== ab);
   if (on) list.push(ab);
   ch.saveProfs = ABILITIES.filter(a => list.includes(a));
-  saveDB(); renderEdit();
+  saveDB(); renderCharViews();
 }
 function addLanguage(name) {
   const ch = currentChar(), n = String(name || "").trim();
   if (!n) return;
   if (!ch.languages.some(l => l.toLowerCase() === n.toLowerCase())) ch.languages.push(n);
-  saveDB(); renderEdit();
-  const inp = $("#newLang"); if (inp) inp.focus();
+  saveDB(); renderCharViews();
+  const inp = $(UI.tab === "sheet" ? "#ip-lang" : "#newLang"); if (inp) inp.focus();
 }
-function removeLanguage(i) { currentChar().languages.splice(i, 1); saveDB(); renderEdit(); }
-function updChar(f, v) { currentChar()[f] = v; saveDB(); if (f === "name") render(); else renderEdit(); }
+function removeLanguage(i) { currentChar().languages.splice(i, 1); saveDB(); renderCharViews(); }
+// The Edit → Character handlers also serve the sheet's edit in place (#31): re-draw the view that's showing.
+function renderCharViews() { if (UI.tab !== "sheet") renderEdit(); else if (IP.defer) ipRenderSoon(); else renderSheet(); }
+function updChar(f, v) { currentChar()[f] = v; saveDB(); if (f === "name") render(); else renderCharViews(); }
 function setPortraitFile(file) {
   if (!file) return;
   const img = new Image();
@@ -8080,12 +8340,12 @@ function setPortraitFile(file) {
     canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
     currentChar().portrait = canvas.toDataURL("image/jpeg", 0.78);
     URL.revokeObjectURL(img.src);
-    saveDB(); renderEdit();
+    saveDB(); renderCharViews();
   };
   img.onerror = () => { showToast("Couldn't read that image."); URL.revokeObjectURL(img.src); };
   img.src = URL.createObjectURL(file);
 }
-function updAbility(a, v) { currentChar().abilities[a] = clamp(parseInt(v, 10) || 10, 1, 30); saveDB(); renderEdit(); }
+function updAbility(a, v) { currentChar().abilities[a] = clamp(parseInt(v, 10) || 10, 1, 30); saveDB(); renderCharViews(); }
 function updClass(i, f, v) { currentChar().classes[i][f] = v; saveDB(); renderEdit(); }
 
 // --- Multiclass-only parts of the Edit view ---
@@ -8127,7 +8387,7 @@ async function removeClass(i) {
 function updSkill(name, lv) {
   const ch = currentChar();
   if (lv) ch.skills[name] = lv; else delete ch.skills[name];
-  saveDB(); renderEdit();
+  saveDB(); renderCharViews();
 }
 function updResource(i, f, v) { currentChar().resources[i][f] = v; saveDB(); renderEdit(); }
 function addResource() { currentChar().resources.push({ id: uid(), name: "New resource", max: 1, reset: "long", style: "pips" }); saveDB(); renderEdit(); }
@@ -10648,18 +10908,17 @@ function renderMap() {
   const pins = (p.pins || []).filter(pn => placeById(j, pn.placeId));
   const up = path.slice(0, -1).reverse().find(x => x.map);           // the nearest place around it with a map
   const sel = pins.find(pn => pn.id === m.sel), sp = sel && placeById(j, sel.placeId);
+  const relinkPin = m.relink ? pins.find(pn => pn.id === m.relink) : null, relinkPlace = relinkPin && placeById(j, relinkPin.placeId);
+  const pickPanel = title => `<div class="mappanel"><b>${title}</b>
+      <input type="search" id="mapNewName" class="mapfind" enterkeyhint="done" autocomplete="off" value="${esc(m.pickQ || "")}"
+        placeholder="Find a place you have, or name a new one" oninput="mapPickFilter(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();mapPickEnter(this.value)}">
+      <div id="mapPickList" class="mappicklist">${mapPickListHtml(m.pickQ)}</div>
+      <button class="btn small" onclick="mapPickCancel()">Cancel</button></div>`;
   let panel;
   if (m.pick) {
-    const pinned = new Set(pins.map(pn => pn.placeId));
-    const cands = j.places.filter(x => x.id !== p.id && !pinned.has(x.id) && !isInside(j, p, x.id));
-    cands.sort((a, b) => (b.parentId === p.id) - (a.parentId === p.id) || placeName(a).localeCompare(placeName(b)));
-    panel = `<div class="mappanel"><b>New pin</b>
-      <div class="formrow" style="align-items:flex-end">
-        <label style="flex:1">A new place in ${esc(placeName(p))} <input type="text" id="mapNewName" placeholder="name" onkeydown="if(event.key==='Enter')mapPinNew(this.value)"></label>
-        <button class="btn small primary" onclick="mapPinNew(document.getElementById('mapNewName').value)">Add</button></div>
-      ${cands.length ? `<div class="formrow" style="align-items:flex-end"><label style="flex:1">or a place you have <select id="mapPinSel">${cands.map(x => `<option value="${x.id}">${esc(placePath(j, x).map(placeName).join(" › "))}</option>`).join("")}</select></label>
-        <button class="btn small" onclick="mapPinPlace(document.getElementById('mapPinSel').value)">Pin it</button></div>` : ""}
-      <button class="btn small" onclick="UI.modal.pick=null;renderMap()">Cancel</button></div>`;
+    panel = pickPanel("New pin — which place?");
+  } else if (relinkPlace) {
+    panel = pickPanel(`This pin shows ${esc(placeName(relinkPlace))} — show instead…`);
   } else if (sp) {
     const people = j.people.filter(x => x.placeId && isInside(j, placeById(j, x.placeId), sp.id));
     const isHere = here && here.id === sp.id;
@@ -10669,6 +10928,7 @@ function renderMap() {
       <div class="btnrow" style="margin-top:6px"><button class="btn small primary" onclick="closeModal();jGo('places','${sp.id}')">Open in the journal</button>
         ${sp.map ? `<button class="btn small" onclick="openMap('${sp.id}')">🗺 Its map</button>` : ""}
         ${isHere ? "" : `<button class="btn small" onclick="setHere('${sp.id}')">📍 We're here</button>`}
+        <button class="btn small" onclick="mapRelinkStart('${sel.id}')">↔ Change place</button>
         <button class="btn small danger" onclick="mapRemovePin('${sel.id}')">Remove pin</button></div></div>`;
   } else {
     panel = `<div class="hint mappanel">${m.edit ? "Tap the map to drop a pin · drag a pin to move it." : "Drag to move · pinch, scroll or double-tap to zoom · tap a pin."}</div>`;
@@ -10694,7 +10954,13 @@ function renderMap() {
     </div>
     ${panel}`, { wide: true });
   mapAttach(p);
-  if (m.pick) { const f = document.getElementById("mapNewName"); if (f) f.focus({ preventScroll: true }); }
+  if (m.pick || relinkPlace) {
+    // a mouse gets the cursor in the search; on a phone the keyboard would cover the list, so only scroll to it
+    const fine = window.matchMedia && window.matchMedia("(pointer: fine)").matches;
+    const f = document.getElementById("mapNewName"), pl = document.querySelector(".mappanel");
+    if (fine && f) f.focus({ preventScroll: true });
+    else if (pl && pl.scrollIntoView) pl.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
 }
 function mapStageSize() { const st = document.getElementById("mapStage"), r = st ? st.getBoundingClientRect() : null; return r && r.width ? { w: r.width, h: r.height, left: r.left, top: r.top } : { w: 0, h: 0, left: 0, top: 0 }; }
 function mapApply() {
@@ -10783,9 +11049,9 @@ function mapUp(e) {
 // A tap: on a pin selects it; on the map drops a pin (editing) or clears the selection.
 function mapTap(pinId, f) {
   const m = UI.modal; if (!m || m.kind !== "map") return;
-  if (pinId) { m.sel = m.sel === pinId ? null : pinId; m.pick = null; renderMap(); return; }
-  if (m.edit) { if (f.x < 0 || f.x > 1 || f.y < 0 || f.y > 1) return; m.pick = { x: f.x, y: f.y }; m.sel = null; renderMap(); return; }
-  if (m.sel || m.pick) { m.sel = null; m.pick = null; renderMap(); }
+  if (pinId) { m.sel = m.sel === pinId ? null : pinId; m.pick = null; m.relink = null; renderMap(); return; }
+  if (m.edit) { if (f.x < 0 || f.x > 1 || f.y < 0 || f.y > 1) return; m.pick = { x: f.x, y: f.y }; m.sel = null; m.relink = null; m.pickQ = ""; renderMap(); return; }
+  if (m.sel || m.pick || m.relink) { m.sel = null; m.pick = null; m.relink = null; renderMap(); }
 }
 // Pin a place at the picked spot. A place without a parent is taken to lie in this one.
 function mapPinPlace(placeId) {
@@ -10800,7 +11066,66 @@ function mapPinPlace(placeId) {
 function mapPinNew(name) {
   const p = mapPlace(), n = String(name || "").trim(); if (!p || !n) return;
   const j = journalOf(currentChar()), have = placeByName(j, n);
-  mapPinPlace(have && have.id !== p.id ? have.id : jAddPlace(p.id, n));
+  const pinnedHere = have && (p.pins || []).find(pn => pn.placeId === have.id);
+  if (pinnedHere) { UI.modal.pick = null; UI.modal.sel = pinnedHere.id; renderMap(); showToast(`${placeName(have)} already has a pin here`); return; }
+  mapPinPlace(have && have.id !== p.id && !isInside(j, p, have.id) ? have.id : jAddPlace(p.id, n));
+}
+// The pin picker (a new pin, or ↔ Change place): one search over the places you have — tap one — and
+// "＋ New place" in this one. Not offered: this place, a place it lies in, a place already pinned here.
+function mapPinCands(j, p, keepId) {
+  const pinned = new Set((p.pins || []).map(pn => pn.placeId).filter(id => id !== keepId));
+  return j.places.filter(x => x.id !== p.id && !pinned.has(x.id) && !isInside(j, p, x.id))
+    .sort((a, b) => (b.parentId === p.id) - (a.parentId === p.id) || placeName(a).localeCompare(placeName(b)));
+}
+function mapPickListHtml(q) {
+  const m = UI.modal, p = mapPlace(); if (!p) return "";
+  const j = journalOf(currentChar()), keep = m.relink ? ((p.pins || []).find(pn => pn.id === m.relink) || {}).placeId : null;
+  const name = String(q || "").trim(), n = normName(name);
+  const all = mapPinCands(j, p, keep), list = n ? all.filter(x => normName(placePath(j, x).map(placeName).join(" ")).includes(n)) : all;
+  const exact = n ? list.find(x => normName(x.name) === n) : null;
+  const rows = list.map(x => `<button class="mappick${x.id === keep ? " cur" : ""}${exact && exact.id === x.id ? " def" : ""}" onclick="mapPickChoose('${x.id}')">
+      <span>📍 ${esc(placeLabel(j, x))}</span>${x.id === keep ? `<span class="muted">now</span>` : x.map ? `<span class="muted">🗺</span>` : ""}</button>`).join("");
+  const add = name && !exact ? `<button class="mappick new def" onclick="mapPickNew()">＋ New place “${esc(name)}” in ${esc(placeName(p))}</button>` : "";
+  const none = !all.length ? `<div class="hint">No other places yet — type a name to add one here.</div>`
+    : n && !list.length ? `<div class="hint">None of your places matches.</div>` : "";
+  return rows + none + add;
+}
+function mapPickFilter(q) {
+  const m = UI.modal; if (!m || m.kind !== "map") return;
+  m.pickQ = q; const el = document.getElementById("mapPickList"); if (el) el.innerHTML = mapPickListHtml(q);
+}
+// Enter: the place of exactly that name if you have it, else a new one (tap a row for anything else).
+function mapPickEnter(v) {
+  const m = UI.modal, p = mapPlace(); if (!m || !p) return;
+  mapPickFilter(v);
+  const j = journalOf(currentChar()), n = normName(v), keep = m.relink ? ((p.pins || []).find(pn => pn.id === m.relink) || {}).placeId : null;
+  const exact = n && mapPinCands(j, p, keep).find(x => normName(x.name) === n);
+  if (exact) mapPickChoose(exact.id); else mapPickNew();
+}
+function mapPickChoose(placeId) {
+  const m = UI.modal; if (!m || m.kind !== "map") return;
+  m.pickQ = "";
+  if (m.relink) mapRelinkPin(m.relink, placeId); else mapPinPlace(placeId);
+}
+function mapPickNew() {
+  const m = UI.modal, p = mapPlace(); if (!m || !p) return;
+  const name = String(m.pickQ || "").trim(); if (!name) return;
+  m.pickQ = "";
+  if (m.relink) mapRelinkPin(m.relink, jAddPlace(p.id, name)); else mapPinNew(name);
+}
+function mapPickCancel() { const m = UI.modal; m.pick = null; m.relink = null; m.pickQ = ""; renderMap(); }
+function mapRelinkStart(pinId) { const m = UI.modal; m.relink = pinId; m.pick = null; m.pickQ = ""; renderMap(); }
+// ↔ Change place: the pin keeps its spot and shows another place (the old place stays in the journal).
+function mapRelinkPin(pinId, placeId) {
+  const m = UI.modal, p = mapPlace(), j = journalOf(currentChar()), q = placeById(j, placeId);
+  const pn = p && (p.pins || []).find(x => x.id === pinId);
+  if (!pn || !q || q.id === p.id || isInside(j, p, q.id) || (p.pins || []).some(x => x.id !== pinId && x.placeId === q.id)) return;
+  const was = placeById(j, pn.placeId);
+  pn.placeId = q.id;
+  if (!placeById(j, q.parentId)) q.parentId = p.id;
+  m.relink = null; m.sel = pn.id;
+  saveDB(); if (UI.tab === "journal") renderJournal(); renderMap();
+  if (was && was.id !== q.id) showToast(`The pin shows ${placeName(q)} now (${placeName(was)} stays in the journal)`);
 }
 function mapRemovePin(pinId) {
   const p = mapPlace(); if (!p) return;
@@ -10997,6 +11322,254 @@ async function renderBackups() {
     <div class="btnrow" style="margin-top:14px"><button class="btn" onclick="closeModal()">Close</button></div>`);
 }
 
+/* ---------------- SHARE BY LINK (#18) ---------------- */
+// A character in the link's fragment (#import=…), which browsers never send to a server. Payload = "1"
+// (format version) + "z" (JSON, deflate-raw via CompressionStream, base64url) or "j" (plain JSON in
+// base64url, for browsers without CompressionStream). encodeShare / decodeShare only depend on the
+// streams, so the DM party overview (#25) can reuse them.
+const SHARE_WARN = 8000;   // link length (characters) above which some messengers cut it
+function utf8Bytes(s) {
+  if (typeof TextEncoder === "function") return new TextEncoder().encode(s);
+  const bin = unescape(encodeURIComponent(s)), out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+function binString(bytes) { let s = ""; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return s; }
+function utf8Text(bytes) { return typeof TextDecoder === "function" ? new TextDecoder("utf-8", { fatal: true }).decode(bytes) : decodeURIComponent(escape(binString(bytes))); }
+const b64url = bytes => btoa(binString(bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+function unb64url(s) {
+  const bin = atob(s.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - s.length % 4) % 4)), out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+// Push bytes through a (De)CompressionStream and collect what comes out.
+async function pipeBytes(bytes, ts) {
+  const w = ts.writable.getWriter(); w.write(bytes).catch(() => {}); w.close().catch(() => {});
+  const r = ts.readable.getReader(), parts = []; let n = 0;
+  for (;;) { const { value, done } = await r.read(); if (done) break; parts.push(value); n += value.length; }
+  const out = new Uint8Array(n); let at = 0;
+  for (const p of parts) { out.set(p, at); at += p.length; }
+  return out;
+}
+async function encodeShare(obj, o = {}) {
+  const bytes = utf8Bytes(JSON.stringify(obj));
+  if (o.compress !== false && typeof CompressionStream === "function") {
+    try { return "1z" + b64url(await pipeBytes(bytes, new CompressionStream("deflate-raw"))); } catch (e) { /* no deflate-raw here: plain */ }
+  }
+  return "1j" + b64url(bytes);
+}
+async function decodeShare(payload) {
+  const s = String(payload || "").trim().replace(/[^A-Za-z0-9_-]+$/, ""), kind = s.slice(0, 2), body = s.slice(2);
+  const broken = "The link is broken: part of it is missing (some messengers cut long links). Ask for it again, or for an exported file.";
+  if (!/^1[zj]$/.test(kind) || !body || /[^A-Za-z0-9_-]/.test(body)) throw new Error(/^[02-9]/.test(kind) ? "This link comes from a newer version of the app — update it (reload) and try again." : "This isn't a character link from this app.");
+  let bytes;
+  try { bytes = unb64url(body); } catch (e) { throw new Error(broken); }
+  if (kind === "1z") {
+    if (typeof DecompressionStream !== "function") throw new Error("This browser can't open compressed links — update it, or ask for an exported file instead.");
+    try { bytes = await pipeBytes(bytes, new DecompressionStream("deflate-raw")); } catch (e) { throw new Error(broken); }
+  }
+  try { return JSON.parse(utf8Text(bytes)); } catch (e) { throw new Error(broken); }
+}
+// What goes into the link: the character as an export has it, minus what's big and stays on this device —
+// the portrait, the Log, map pictures (and pins) and long session timelines. The journal only on request.
+function sharePayload(ch, o = {}) {
+  const c = JSON.parse(JSON.stringify(ch));
+  c.portrait = null;
+  if (c.state) c.state.log = [];
+  if (!o.journal) delete c.journal;
+  else if (c.journal) {
+    c.journal.active = null;
+    for (const p of c.journal.places || []) { delete p.map; delete p.pins; }
+    for (const s of c.journal.sessions || []) if (s.events && JSON.stringify(s.events).length > 1500) delete s.events;
+  }
+  return c;
+}
+const hasJournalContent = ch => !!ch.journal && ["sessions", "people", "quests", "places"].some(k => (ch.journal[k] || []).length)
+  || !!ch.journal && (ch.journal.pages || []).some(p => (p.text || "").trim());
+const shareBase = () => String(location.href).split("#")[0];
+const fmtKB = n => n < 1000 ? `${n} characters` : `${(n / 1000).toFixed(1)} KB`;
+const classesLine = c => (c.classes || []).map(x => `${x.cls}${x.subclass ? " (" + x.subclass + ")" : ""} ${x.level}`).join(" / ");
+
+function openShare() { UI.modal = { kind: "share", journal: false, link: "", busy: true }; renderShare(); makeShareLink(); }
+async function makeShareLink() {
+  const m = UI.modal; if (!m || m.kind !== "share") return;
+  const link = shareBase() + "#import=" + await encodeShare(sharePayload(currentChar(), { journal: m.journal }));
+  if (UI.modal !== m) return;
+  m.link = link; m.busy = false; renderShare();
+}
+function shareJournal(on) { UI.modal.journal = !!on; UI.modal.busy = true; renderShare(); makeShareLink(); }
+function renderShare() {
+  const ch = currentChar(), m = UI.modal, n = m.link.length, local = location.protocol === "file:";
+  showModal(`
+    <div class="closebar"><div><h2>🔗 Share ${esc(ch.name)}</h2><span class="muted">A link that carries the whole character. Whoever opens it is asked whether to add it to their app.</span></div>
+      <button onclick="closeModal()">✕</button></div>
+    ${hasJournalContent(ch) ? `<label class="optrow"><input type="checkbox" ${m.journal ? "checked" : ""} onchange="shareJournal(this.checked)">
+      <span><span class="on">Include the journal</span><div class="od">People, places, quests, sessions and pages go along — the link gets longer.</div></span></label>` : ""}
+    <textarea class="sharelink" readonly rows="4" onfocus="this.select()">${esc(m.busy ? "" : m.link)}</textarea>
+    <div class="hint">${m.busy ? "Making the link…" : `Link: ${fmtKB(n)}.`} The portrait, map pictures and the Log stay on this device; nothing goes to a server.</div>
+    ${!m.busy && n > SHARE_WARN ? `<div class="warnbox">This link is long (${fmtKB(n)}). Some messengers cut long links — if it doesn't open, use ••• → Export character instead.</div>` : ""}
+    ${local ? `<div class="warnbox">The app runs from a file on this device, so the link only opens here. Open the app from its web address and share from there.</div>` : ""}
+    <div class="btnrow" style="margin-top:12px">
+      ${typeof navigator !== "undefined" && navigator.share ? `<button class="btn primary" ${m.busy ? "disabled" : ""} onclick="shareLinkNow()">Share…</button>` : ""}
+      <button class="btn${typeof navigator !== "undefined" && navigator.share ? "" : " primary"}" ${m.busy ? "disabled" : ""} onclick="copyShareLink()">Copy link</button>
+      <button class="btn" onclick="closeModal()">Close</button></div>`);
+}
+function shareLinkNow() {
+  const m = UI.modal, ch = currentChar(); if (!m || !m.link) return;
+  navigator.share({ title: `${ch.name} — character`, text: `${ch.name} (${classesLine(ch)})`, url: m.link })
+    .catch(e => { if (!e || e.name !== "AbortError") copyShareLink(); });
+}
+function copyShareLink() {
+  const m = UI.modal; if (!m || !m.link) return;
+  const area = document.querySelector(".sharelink"), manual = () => { if (area) { area.focus(); area.select(); } showToast("Select the link and copy it"); };
+  if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(m.link).then(() => showToast("Link copied"), manual); return; }
+  let ok = false; if (area) { area.select(); try { ok = document.execCommand("copy"); } catch (e) { /* not supported */ } }
+  if (ok) showToast("Link copied"); else manual();
+}
+// Opening a link with #import=…: decode, ask (add / replace / cancel), then import. The fragment is
+// cleared first, so a reload doesn't ask again. Runs at start and when the hash changes.
+async function checkShareLink() {
+  const h = String(location.hash || "");
+  if (!h.startsWith("#import=")) return;
+  let raw = h.slice(8); try { raw = decodeURIComponent(raw); } catch (e) { /* keep as is */ }
+  try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { location.hash = ""; }
+  let c;
+  try { c = await decodeShare(raw); } catch (e) { await uiAlert("Couldn't open the character link", e.message); return; }
+  if (!c || typeof c.name !== "string" || !Array.isArray(c.actions)) { await uiAlert("Couldn't open the character link", "There's no character in it."); return; }
+  const same = DB.characters.find(x => x.id === c.id), lvl = (c.classes || []).reduce((s, x) => s + (+x.level || 0), 0);
+  const buttons = [{ label: "Add as a new character", value: "add", bold: true }];
+  if (same) buttons.push({ label: `Replace ${same.name}`, value: "replace", danger: true });
+  buttons.push({ label: "Cancel", value: null, cancel: true });
+  const how = await ask({ title: "Add this character?", buttons, text: [`${c.name}${lvl ? ` · level ${lvl}` : ""}`, classesLine(c),
+    c.journal ? "With their journal." : "", same ? `You already have ${same.name} — the same character. Replace overwrites your copy (↶ undoes it).` : ""].filter(Boolean).join("\n") });
+  if (how) importShared(c, how);
+}
+function importShared(c, how) {
+  migrateCharacterAll(c);
+  const i = DB.characters.findIndex(x => x.id === c.id);
+  if (how === "replace" && i >= 0) {
+    DB.currentId = c.id; snapshot(`replace ${c.name} from a link`);
+    c.state.log = DB.characters[i].state.log || [];   // the Log stays this device's
+    DB.characters[i] = c;
+    logEvent(c, `Replaced from a shared link`);
+  } else {
+    if (i >= 0) c.id = uid();
+    DB.characters.push(c); DB.currentId = c.id;
+  }
+  saveDB(); render();
+  showToast(how === "replace" ? `${c.name} replaced` : `${c.name} added`);
+}
+
+/* ---------------- PRINT / SAVE AS PDF (#17) ---------------- */
+// A print-only copy of the sheet in #printSheet, laid out like the official 2024 sheet (page 1: who,
+// defences, abilities, attacks, features; page 2: spells, equipment, notes). Filled on beforeprint (so
+// the browser's own Print works too), emptied on afterprint; the screen layout is never touched.
+function printSheetHtml(ch) {
+  const ctx = contextOf(ch, null), pb = profBonus(totalLevel(ch)), sab = spellAbilityFor(ch, null);
+  const box = (label, value, cls = "") => `<div class="ps-box ps-stat ${cls}"><div class="ps-l">${label}</div><div class="ps-v">${value}</div></div>`;
+  const blank = `<span class="ps-blank"></span>`;
+  const dots = n => "○".repeat(n);
+  const adv = st => st.fail ? " (fail)" : st.roll > 0 ? " (ADV)" : st.roll < 0 ? " (DIS)" : "";
+  const sp = sheetSpecies(ch), lin = sheetLineage(ch);
+  const species = lin && sp ? `${lin.name}${/Elf|Gnome/.test(lin.name) ? "" : " " + sp}` : sp || "";
+  const subs = ch.classes.filter(c => c.subclass).map(c => c.subclass).join(" / ");
+  const hd = hitDicePools(ch).map(p => `${p.max}${p.die}`).join(" + ");
+  const ab = a => {
+    const sv = computeStat(ch, "save." + a), prof = saveProfs(ch).includes(a);
+    const skills = Object.keys(SKILLS).filter(n => SKILLS[n] === a).map(n => {
+      const lv = skillLevel(ch, n);
+      return `<div class="ps-row"><span class="ps-dot">${lv === 2 ? "★" : lv ? "●" : "○"}</span><b>${fmtMod(skillMod(ch, n))}</b> ${esc(n)}${adv(computeStat(ch, "skill." + n))}</div>`;
+    }).join("");
+    return `<div class="ps-box ps-ab"><div class="ps-abh">${ABILITY_NAMES[a]}</div>
+      <div class="ps-abn"><span class="ps-mod">${fmtMod(ctx.mods[a])}</span><span class="ps-score">${ch.abilities[a]}</span></div>
+      <div class="ps-row ps-save"><span class="ps-dot">${prof ? "●" : "○"}</span><b>${fmtMod(sv.total)}</b> Saving Throw${adv(sv)}</div>${skills}</div>`;
+  };
+  // features in short form, by where they come from (items go with the equipment)
+  const short = t => { const s = String(t || "").replace(/\s+/g, " ").trim(), m = s.match(/^.{0,140}?[.!?](\s|$)/); return m ? m[0].trim() : s.length > 140 ? s.slice(0, 137) + "…" : s; };
+  const nameOf = x => x.name.replace(/ \(\d+\)$/, "").replace(/ \((?:feat|fighting style)\)$/i, "");
+  const feats = { class: [], species: [], feat: [] };
+  for (const x of [...ch.actions.filter(a => a.kind === "feature"), ...ch.options]) {
+    const s = sourceOf(ch, x); if (s.type === "item" || s.itemId) continue;
+    (feats[s.type] || feats.class).push(x);
+  }
+  const featList = list => list.length ? list.map(x => `<div class="ps-feat"><b>${esc(nameOf(x))}.</b> ${esc(short(x.description))}</div>`).join("") : `<div class="ps-muted">—</div>`;
+  const t = armorTraining(ch), trained = k => !t || t.has(k);
+  const tools = (ch.equipment || []).filter(e => e.prof && !e.gone && !isArmorItem(e) && !libraryWeapon(itemKind(e))).map(e => e.name);
+  const atk = attackRows(ch), spells = spellRows(ch), slots = slotsFor(ch), pact = pactFor(ch);
+  const items = (ch.equipment || []).filter(e => !e.gone);
+  const backstory = ((ch.journal || {}).pages || []).find(p => /backstory/i.test(p.title || "") && (p.text || "").trim());
+  const casting = spells.length || slots.some(n => n) || pact;
+  const page1 = `<section class="ps-page">
+    <div class="ps-top">
+      <div class="ps-box ps-id"><div class="ps-name">${esc(ch.name)}</div>
+        <div class="ps-idgrid"><span><i>Background</i>${esc((ch.origin || {}).background || "")}</span><span><i>Class</i>${esc(ch.classes.map(c => c.cls).join(" / "))}</span>
+          <span><i>Species</i>${esc(species)}</span><span><i>Subclass</i>${esc(subs)}</span></div></div>
+      ${box("Level", totalLevel(ch) + `<div class="ps-sub">XP ${blank}</div>`)}
+      ${box("Armor Class", computeStat(ch, "ac").total + (shieldWorn(ch) ? `<div class="ps-sub">with Shield</div>` : ""))}
+      <div class="ps-box ps-hp"><div class="ps-l">Hit Points</div><div class="ps-hprow"><span><i>Current</i>${blank}</span><span><i>Temp</i>${blank}</span><span><i>Max</i><b>${hpMax(ch)}</b></span></div></div>
+      <div class="ps-box ps-hp"><div class="ps-l">Hit Dice</div><div class="ps-hprow"><span><i>Max</i><b>${esc(hd)}</b></span><span><i>Spent</i>${blank}</span></div></div>
+      <div class="ps-box ps-death"><div class="ps-l">Death Saves</div><div>Successes ${dots(3)}</div><div>Failures ${dots(3)}</div></div>
+    </div>
+    <div class="ps-cols">
+      <div class="ps-abcol">
+        ${box("Proficiency Bonus", fmtMod(pb))}
+        ${["str", "dex", "con"].map(ab).join("")}
+        <div class="ps-box ps-stat"><div class="ps-l">Heroic Inspiration</div><div class="ps-v">☐</div></div>
+      </div>
+      <div class="ps-abcol">${["int", "wis", "cha"].map(ab).join("")}</div>
+      <div class="ps-right">
+        <div class="ps-statline">${box("Initiative", fmtMod(computeStat(ch, "init").total))}${box("Speed", computeStat(ch, "speed").total + " ft")}${box("Size", esc(sizeOf(ch) || "—"))}${box("Passive Perception", passivePerception(ch))}</div>
+        <div class="ps-box"><div class="ps-h">Weapons &amp; Damage Cantrips</div>
+          <table class="ps-table"><tr><th>Name</th><th>Atk / DC</th><th>Damage &amp; type</th><th>Notes</th></tr>
+            ${atk.map(r => `<tr><td>${esc(r.a.name)}</td><td>${esc(r.hit)}</td><td>${esc(r.dmg)}</td><td>${esc(r.note)}</td></tr>`).join("") || `<tr><td colspan="4" class="ps-muted">—</td></tr>`}</table></div>
+        <div class="ps-box ps-feats"><div class="ps-h">Class Features</div><div class="ps-twocol">${featList(feats.class)}</div></div>
+        <div class="ps-pair">
+          <div class="ps-box ps-feats"><div class="ps-h">Species Traits</div>${featList(feats.species)}</div>
+          <div class="ps-box ps-feats"><div class="ps-h">Feats</div>${featList(feats.feat)}</div>
+        </div>
+      </div>
+    </div>
+    <div class="ps-box ps-train"><div class="ps-h">Equipment Training &amp; Proficiencies</div>
+      <div><i>Armor</i> ${[["light", "Light"], ["medium", "Medium"], ["heavy", "Heavy"], ["shield", "Shields"]].map(([k, l]) => `${trained(k) ? "◆" : "◇"} ${l}`).join("   ")}</div>
+      <div><i>Weapons</i> ${esc(weaponTrainingText(ch) || "—")}</div>
+      <div><i>Tools</i> ${esc(tools.join(", ") || "—")}</div>
+    </div>
+  </section>`;
+  const page2 = `<section class="ps-page">
+    <div class="ps-cols2">
+      <div class="ps-left2">
+        ${casting ? `<div class="ps-cast">
+          <div class="ps-box ps-castab"><div><i>Spellcasting ability</i> <b>${ABILITY_NAMES[sab] || ""}</b></div>
+            <div><i>Modifier</i> <b>${fmtMod(ctx.spellMod)}</b></div><div><i>Spell save DC</i> <b>${ctx.dc}</b></div><div><i>Spell attack bonus</i> <b>${fmtMod(ctx.spellMod + ctx.pb)}</b></div></div>
+          <div class="ps-box ps-slots"><div class="ps-h">Spell Slots</div>
+            ${slots.some(n => n) ? `<div class="ps-slotgrid">${slots.map((n, i) => n ? `<span>Level ${i + 1}: <b>${n}</b> ${"◇".repeat(n)}</span>` : "").join("")}</div>` : ""}
+            ${pact ? `<div>Pact Magic: <b>${pact.n}</b> × level ${pact.lvl} ${"◇".repeat(pact.n)} <span class="ps-muted">(Short Rest)</span></div>` : ""}
+            ${!slots.some(n => n) && !pact ? `<div class="ps-muted">None</div>` : ""}</div>
+        </div>
+        <div class="ps-box"><div class="ps-h">Cantrips &amp; Prepared Spells</div>
+          <table class="ps-table ps-spells"><tr><th>Lvl</th><th>Name</th><th>Casting time</th><th>Range</th><th>C R M</th><th>Notes</th></tr>
+            ${spells.map(({ a, m, note }) => `<tr><td>${a.spellLevel || "C"}</td><td>${esc(a.name)}</td><td>${esc(m.time)}</td><td>${esc(m.range)}</td>
+              <td class="ps-crm">${[["C", m.conc], ["R", m.ritual], ["M", m.material]].map(([l, on]) => on ? `<b>${l}</b>` : `<span>${l}</span>`).join(" ")}</td><td>${esc(note)}</td></tr>`).join("")}</table></div>` : ""}
+        <div class="ps-box ps-notes${casting ? "" : " tall"}"><div class="ps-h">Notes</div><div class="ps-pre">${esc(ch.notes || "")}</div></div>
+      </div>
+      <div class="ps-right2">
+        ${backstory ? `<div class="ps-box"><div class="ps-h">Backstory &amp; Personality</div><div class="ps-pre">${esc(String(backstory.text).slice(0, 1500))}${backstory.text.length > 1500 ? "…" : ""}</div></div>` : ""}
+        <div class="ps-box"><div class="ps-l">Alignment</div><div>${esc((ch.origin || {}).alignment || "") || blank}</div></div>
+        <div class="ps-box"><div class="ps-h">Languages</div><div>${esc((ch.languages || []).join(", ") || "—")}</div></div>
+        <div class="ps-box"><div class="ps-h">Equipment</div>
+          ${items.map(e => `<div class="ps-item">${esc(e.name)}${e.qty > 1 ? ` ×${e.qty}` : ""}${+e.bonus ? ` +${e.bonus}` : ""}${e.equipped && (isArmorItem(e) || libraryWeapon(itemKind(e))) ? ` <span class="ps-muted">· ${isArmorItem(e) ? "worn" : "equipped"}</span>` : ""}${e.attuned ? ` <span class="ps-muted">· attuned</span>` : ""}</div>`).join("") || `<div class="ps-muted">—</div>`}
+          <div class="ps-l" style="margin-top:6px">Magic Item Attunement</div>
+          ${[0, 1, 2].map(i => { const e = items.filter(x => x.attuned)[i]; return `<div class="ps-item">◇ ${e ? esc(e.name) : blank}</div>`; }).join("")}</div>
+        <div class="ps-box"><div class="ps-h">Coins</div><div class="ps-coins">${["cp", "sp", "ep", "gp", "pp"].map(k => `<span><i>${k.toUpperCase()}</i><b>${(ch.coins || {})[k] || 0}</b></span>`).join("")}</div></div>
+      </div>
+    </div>
+  </section>`;
+  return page1 + page2;
+}
+function fillPrintSheet() { const el = document.getElementById("printSheet"); if (el && DB && currentChar()) el.innerHTML = printSheetHtml(currentChar()); }
+function clearPrintSheet() { const el = document.getElementById("printSheet"); if (el) el.innerHTML = ""; }
+function printSheet() { fillPrintSheet(); try { window.print(); } catch (e) { showToast("Printing isn't possible here — use the browser's Share or Print menu."); } }
+
 async function menuAction(what) {
   $("#menuPanel").classList.add("hidden");
   const ch = currentChar();
@@ -11020,6 +11593,10 @@ async function menuAction(what) {
     download("dnd-party.json", JSON.stringify(Object.keys(maps).length ? { characters: DB.characters, maps } : { characters: DB.characters }, null, 2));
   } else if (what === "copy") {
     showCopyBox(Object.keys(mapsOf([ch])).length ? `${ch.name} (without map pictures)` : ch.name, JSON.stringify(ch, null, 2));
+  } else if (what === "share") {
+    openShare();
+  } else if (what === "print") {
+    printSheet();
   } else if (what === "paste") {
     importPasted();
   } else if (what === "import") {
@@ -11032,6 +11609,12 @@ async function menuAction(what) {
   }
 }
 
+// Every per-character migration in order: a character from a file, pasted text or a link (#18) may come
+// from any older version. All idempotent. A new migrateCharacterVn goes here too.
+function migrateCharacterAll(c) {
+  for (const f of [migrateCharacterV5, migrateCharacterV6, migrateCharacterV7, migrateCharacterV8, migrateCharacterV9,
+    migrateCharacterV10, migrateCharacterV11, migrateCharacterV12]) f(c);
+}
 function importJson(text) {
   let data;
   try { data = JSON.parse(text); } catch (e) { uiAlert("Not a valid JSON file", "Use a file (or text) exported from this app."); return; }
@@ -11042,14 +11625,7 @@ function importJson(text) {
     if (!c || !c.name || !Array.isArray(c.actions)) continue;
     if (c.mapImages) { takeMaps(c.mapImages); delete c.mapImages; }
     if (DB.characters.some(x => x.id === c.id)) c.id = uid();
-    migrateCharacterV5(c);
-    migrateCharacterV6(c);
-    migrateCharacterV7(c);
-    migrateCharacterV8(c);
-    migrateCharacterV9(c);
-    migrateCharacterV10(c);
-    migrateCharacterV11(c);
-    migrateCharacterV12(c);
+    migrateCharacterAll(c);
     DB.characters.push(c); DB.currentId = c.id; count++;
   }
   saveDB(); render();
@@ -11099,6 +11675,8 @@ function init() {
   addEventListener("resize", () => placeTabLens(true));
   addEventListener("keydown", e => { if (e.key === "Escape" && UI.modal) closeModal(); });
   watchEdits();
+  addEventListener("beforeprint", fillPrintSheet); addEventListener("afterprint", clearPrintSheet);   // #17
+  addEventListener("hashchange", checkShareLink);                                                       // #18
   document.addEventListener("touchstart", () => {}, { passive: true });   // lets iOS Safari show :active press states
   $("#charSelect").addEventListener("change", e => { DB.currentId = e.target.value; UI.editActionId = UI.editOptionId = null; saveDB(); render(); });
   $("#menuBtn").addEventListener("click", e => { e.stopPropagation(); $("#menuPanel").classList.toggle("hidden"); });
@@ -11111,6 +11689,7 @@ function init() {
   });
   render();
   placeTabLens(true);
+  checkShareLink();                                                     // a #import= link (#18)
   initBackups().then(() => { if (UI.tab === "sheet") renderSheet(); }).catch(() => {});
   loadMaps().then(() => { if (UI.tab === "journal") renderJournal(); return sweepMaps(); }).catch(() => {});   // map pictures   // persistent storage, automatic file
 }
