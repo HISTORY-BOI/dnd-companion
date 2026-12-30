@@ -13,8 +13,9 @@ recap writes itself while you play) and campaign vaults (an NPC page lists the s
 
 `ch.journal` (created on first use, travels with the character's JSON export):
 
-- `sessions[{ id, n, title, date, started, ended, recap, next, events[{t, msg}], stats{} }]`, `active`
-- `people[{ id, name, role, where, attitude: ally|neutral|foe|unknown, status, notes }]`
+- `sessions[{ id, n, title, date, started, ended, recap, next, events[{t, msg}], stats{}, noted?[ids] }]`, `active`
+  (`noted`: people / places / quests added or noted with quick add while it ran)
+- `people[{ id, name, role, where, attitude: ally|neutral|foe|unknown, status, notes, group? }]` (one group per person, #68)
 - `quests[{ id, title, giver, status: open|done|failed, reward, notes }]`
 - `places[{ id, name, notes }]`, `pages[{ id, title, text }]` (Backstory first, ＋ Page for more)
 
