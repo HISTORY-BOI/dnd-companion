@@ -251,15 +251,21 @@ Journal (adds to #45 / #47)
 
 Robustness & look
 
-- [ ] **63. Keep the field you're typing in when the page goes away** — on `pagehide`,
+- [x] **63. Keep the field you're typing in when the page goes away** *(2026-12-30)* — on `pagehide`,
   `beforeunload`, `blur` or a hidden `visibilitychange`, fire `change` on the focused input, so
   closing the Home Screen app mid-edit doesn't lose it. The fork's `flushEdits` is about 10 lines.
-  Quick win.
-- [ ] **64. In-app dialogs instead of alert / confirm / prompt** — a small promise-based `dialog()`
+  Quick win. *Shipped:* only when the text changed since focus (nothing saves twice), the cursor goes back
+  into the redrawn field, and a pending automatic backup file is written at once.
+- [x] **64. In-app dialogs instead of alert / confirm / prompt** *(2026-12-30)* — a small promise-based `dialog()`
   with a title, text, an optional input and a danger button, plus Esc / Enter. The app still has 25
   native calls. They look out of place in the Home Screen app, and embedded frames block them.
-- [ ] **65. Copy box when a file can't be saved** — where a download doesn't work, export shows the
-  JSON in a text box with a Copy button.
+  *Shipped:* all 25 replaced. Questions are iOS-style cards above the open sheet (the verb on the
+  button, Delete in red with Enter on Cancel); short notices are toasts, summaries and errors a card.
+  Cancel on "Character name?" now cancels instead of creating "New Hero".
+- [x] **65. Copy box when a file can't be saved** *(2026-12-30)* — where a download doesn't work, export shows the
+  JSON in a text box with a Copy button. *Shipped:* also on request (menu "📋 Copy character as text",
+  Backups "Copy as text") with "📋 Import pasted text" as the way back; the iPhone Home Screen app saves
+  files through the share sheet (Save to Files, AirDrop), and a cancelled share doesn't count as a backup.
 - [ ] **66. Theme switch** — Light / Dark / System in the menu (`data-theme` on `<html>`). Today the
   app only follows the system setting.
 - [ ] **67. Portraits out of localStorage** — the fork keeps portraits as separate files. Here,

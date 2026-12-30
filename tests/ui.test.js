@@ -1,19 +1,34 @@
 const { JSDOM } = require("jsdom");
 const fs = require("fs");
 const html = fs.readFileSync(require("path").join(__dirname, "..", "dnd-companion.html"), "utf8");
-const errors = [];
+const errors = [], nativeDialogs = [];
 const dom = new JSDOM(html, {
   runScripts: "dangerously",
   url: "http://localhost/app.html",
   beforeParse(window) {
     window.addEventListener("error", e => errors.push(e.message));
-    window.confirm = () => true; window.alert = () => {}; window.prompt = () => "Test Hero";
+    // the app asks in its own dialogs (#64): a native one showing up is a bug
+    window.confirm = window.alert = window.prompt = msg => { nativeDialogs.push(String(msg)); return true; };
   }
 });
 const w = dom.window, d = w.document;
 const G = expr => w.eval(expr);
 let fails = 0;
 const check = (name, cond, extra) => { if (!cond) { fails++; console.log("FAIL:", name, extra ?? ""); } else console.log("ok:", name); };
+const tick = () => new Promise(r => setTimeout(r, 0));
+// Answer the app's own dialog layer (#dialogRoot) like a user would — true = the OK / Delete button,
+// false = Cancel, a string = type it into the field first — then let the waiting code go on.
+// Notices still open from earlier steps (uiAlert) are dismissed on the way.
+const answer = async (reply = true) => {
+  for (let n = 0; n < 10; n++) {
+    await tick();
+    const box = d.querySelector("#dialogRoot .dlg-layer:not(.leaving)");
+    if (!box) return;
+    const field = box.querySelector(".dlg-input"), cancel = box.querySelector('[data-role="cancel"]');
+    if (field && typeof reply === "string") field.value = reply;
+    (reply === false && cancel ? cancel : box.querySelector('[data-role="ok"]') || cancel).click();
+  }
+};
 
 setTimeout(async () => {
   try {
@@ -152,13 +167,13 @@ setTimeout(async () => {
     check("Shortbow + Sneak Attack + Hunter's Mark: 3d6 sneak + 1d6 force", bowR.damage.some(g => g.type === "force") && bowR.stats.max === 6 + 4 + 18 + 6, JSON.stringify(bowR.stats));
     w.eval(`UI.tab="edit"; render()`);
     const nBefore = syl.actions.length + syl.options.length;
-    w.removeClass(1);
+    w.removeClass(1); await answer();
     check("remove Ranger: back to single class, Ranger items gone", w.currentChar().classes.length === 1 &&
       !w.currentChar().actions.some(a => a.name === "Hunter's Mark") && w.currentChar().actions.length + w.currentChar().options.length < nBefore);
     check("single-class UI restored", /Hit die <select/.test(editHtml()) && !/d10 Hit Die/.test(editHtml()));
 
     // Features card: passive features by default, "Show on sheet" overrides, expand state survives re-render
-    w.menuAction("new"); w.crBlank();
+    w.menuAction("new"); w.crBlank(); await answer();
     G(`currentChar().classes=[{cls:"Rogue",subclass:"",level:7}]; addClassFeatures("Rogue","",7,currentChar()); addSpecies("Elf"); UI.tab="sheet"; render()`);
     const featNames = () => [...d.querySelectorAll("#view-sheet .featrow summary b")].map(b => b.textContent);
     const nSpecies = G(`currentChar().actions.length + currentChar().options.length`);
@@ -204,7 +219,7 @@ setTimeout(async () => {
     check("non-Human doesn't regain it on long rest", G("currentChar().state.inspiration") === false);
     G(`addSpecies("Human"); doLongRest()`);
     check("Human Resourceful: inspiration on long rest", G("currentChar().state.inspiration") === true);
-    w.menuAction("delete");
+    w.menuAction("delete"); await answer();
 
     // ---- Roadmap 1/2/4/7/8: saves, death saves, concentration, tap-to-roll, undo ----
     const realRandom = w.Math.random;
@@ -310,14 +325,14 @@ setTimeout(async () => {
     G("doLongRest()");
 
     // ---- coherency fixes found on a real export (Finarfin) ----
-    w.menuAction("new"); w.crBlank();
+    w.menuAction("new"); w.crBlank(); await answer();
     G(`(() => { const ch = currentChar(); ch.classes = [{ cls: "Rogue", subclass: "Assassin", level: 5 }]; ch.speed = 35;
       ch.options.push(makeOption({ name: "Assassinate (first round)" })); addClassFeatures("Rogue", "Assassin", 5, ch); addSpecies("Elf"); })()`);
     check("add class features skips a feature already there under another suffix", G(`currentChar().options.filter(o => o.name.startsWith("Assassinate")).length`) === 1);
     check("adding a species never lowers a hand-set Speed (Wood Elf 35)", G("currentChar().speed") === 35);
     G(`addSpecies("Goliath")`);
     check("…but raises a lower one (Goliath 35 stays 35, Human would not lower it)", G("currentChar().speed") === 35);
-    w.menuAction("delete");
+    w.menuAction("delete"); await answer();
 
     // ---- combat bar (#27), action-economy grouping (#28), slot pips (#29), two columns (#30) ----
     G(`DB.currentId = DB.characters.find(c => c.name.startsWith("Sylas")).id; UI.tab = "sheet"; doLongRest(); doNewTurn(); render()`);
@@ -372,7 +387,7 @@ setTimeout(async () => {
     check("edit options grouped (Rogue, Feats)", groupKeys().includes("class:Rogue") && groupKeys().includes("feat"), groupKeys());
 
     // ---- free casts in the UI ----
-    w.menuAction("new"); w.crBlank();
+    w.menuAction("new"); w.crBlank(); await answer();
     G(`(() => { const ch = currentChar(); ch.actions.push(spellFromLibrary("Longstrider", ch)); UI.tab = "edit"; UI.editTab = "actions"; UI.editActionId = ch.actions[0].id; render(); })()`);
     const freeBox = () => [...d.querySelectorAll("#view-edit label")].find(l => l.textContent.trim().startsWith("Free cast without a slot"));
     check("spell editor offers 'Free cast without a slot'", !!freeBox());
@@ -387,10 +402,10 @@ setTimeout(async () => {
       JSON.stringify(G("currentChar().state.slotsUsed")) === JSON.stringify([0,0,0,0,0,0,0,0,0]));
     w.undoLast();
     check("undo gives the free cast back", G("freeCastLeft(currentChar(), currentChar().actions[0])") === 1);
-    w.menuAction("delete");
+    w.menuAction("delete"); await answer();
 
     // ---- explicit sources (v7, roadmap #33) ----
-    w.menuAction("new"); w.crBlank();
+    w.menuAction("new"); w.crBlank(); await answer();
     G(`(() => { const ch = currentChar(); ch.classes = [{ cls: "Rogue", subclass: "Assassin", level: 5 }];
       addClassFeatures("Rogue", "Assassin", 5, ch); addSpecies("Elf"); addBackground("Acolyte");
       ch.options.push(featOption("Sharpshooter")); ch.actions.push(weaponAction("Shortbow")); ch.actions.push(spellFromLibrary("Bless", ch)); })()`);
@@ -406,12 +421,12 @@ setTimeout(async () => {
     check("granted spell is sourced to its class", src("Hunter's Mark").type === "class" && src("Hunter's Mark").name === "Ranger");
     check("classItems reads source (Ranger items only)", G(`classItems(currentChar(), "Ranger").actions.every(a => a.source.name === "Ranger" || a.spellClass === "Ranger")`) &&
       G(`classItems(currentChar(), "Ranger").actions.length`) > 0 && !G(`classItems(currentChar(), "Ranger").actions.some(a => a.name.startsWith("Sneak"))`));
-    w.menuAction("delete");
+    w.menuAction("delete"); await answer();
     const oldRogue = JSON.parse(require("fs").readFileSync(require("path").join(__dirname, "fixtures", "characters-v6.json"), "utf8")).find(c => c.name.startsWith("Sylas"));
     oldRogue.id = "v6sylas"; oldRogue.name = "Imported Sylas";
     w.importJson(JSON.stringify(oldRogue));
     check("v6 import: sources inferred (Sneak Attack → Rogue)", src("Sneak Attack").name === "Rogue" && G(`currentChar().actions.every(a => a.source)`));
-    w.menuAction("delete");
+    w.menuAction("delete"); await answer();
 
     // languages (Edit → Character) and notes (sheet), v6
     G(`DB.currentId=DB.characters.find(c=>c.name.startsWith("Sylas")).id; UI.tab="edit"; UI.editTab="character"; render()`);
@@ -431,11 +446,11 @@ setTimeout(async () => {
     const old = G(`(() => { const c = JSON.parse(JSON.stringify(currentChar())); delete c.languages; delete c.notes; c.id = "old1"; return c; })()`);
     w.importJson(JSON.stringify(old));
     check("import of pre-v6 file backfills languages/notes", G(`currentChar().notes === "" && currentChar().languages.includes("Thieves' Cant")`));
-    w.menuAction("delete");
+    w.menuAction("delete"); await answer();
 
-    w.menuAction("new"); w.crBlank();
+    w.menuAction("new"); w.crBlank(); await answer();
     check("new character created", G("DB.characters.length") === 5);
-    w.menuAction("delete");
+    w.menuAction("delete"); await answer();
     check("character deleted again", G("DB.characters.length") === 4);
 
     { // Character creation dialog (roadmap #37 phases 3-4)
@@ -487,7 +502,7 @@ setTimeout(async () => {
     check("Create adds the character and selects it", G("DB.characters.length") === nBefore + 1 && G("currentChar().name") === "Ilsa" && !G("UI.modal"));
     check("built Cleric: Chain Shirt + Shield, Mace, 5 spells… saved", G(`(() => { const c = currentChar(); return wornArmor(c).name === "Chain Shirt" && shieldWorn(c) && c.actions.some(a => a.name === "Mace" && a.proficient) && c.actions.filter(a => a.kind === "spell").length >= 7; })()`)
       && JSON.parse(w.localStorage.getItem(G("STORE_KEY"))).characters.some(c => c.name === "Ilsa"));
-    w.menuAction("delete");
+    w.menuAction("delete"); await answer();
     // phase 4: starting above level 1
     w.menuAction("new"); w.crSet("level", "5"); go("class"); w.crPickClass("Rogue");
     check("level 5: subclass chips on the class step", [...modal().querySelectorAll(".crchips")][1].querySelectorAll(".chip").length === 4);
@@ -529,10 +544,10 @@ setTimeout(async () => {
     // DM rules: Apply despite an unmet rule (no Expertise picked), after a confirmation; bonus feat recorded
     w.openLevelUp(); w.luSet("dm", true); w.luFeat(6, "Tough");
     check("DM rules: Apply enabled despite ⚠", !lvm().querySelector("button.primary").disabled && /DM rules/.test(lvm().querySelector("button.primary").textContent));
-    w.applyLevelUp();
+    w.applyLevelUp(); await answer();
     check("DM rules: applied with Tough as a bonus feat, flagged in the record", G(`(() => { const c = currentChar(), l = c.origin.levels.slice(-1)[0];
       return c.classes[0].level === 6 && c.options.concat(c.actions).some(x => x.name === "Tough (feat)") && l.dm && l.deviations.length > 0; })()`));
-    w.menuAction("delete");
+    w.menuAction("delete"); await answer();
 
     // armor in the inventory: wear one at a time, quick-add, AC follows
     G(`DB.currentId = DB.characters.find(c => c.name.startsWith("Sylas")).id; UI.tab = "sheet"; render()`);
@@ -617,7 +632,7 @@ setTimeout(async () => {
     check("Special mode: a save, costs 1 charge, the hit-only extra damage is unticked", /Dexterity save vs\. DC 15/.test(d.querySelector("#modalRoot").textContent) && /1 charge of Fire Spear/.test(d.querySelector("#modalRoot").textContent) && G(`UI.modal.sel.opts.size`) === 0);
     w.doCommit();
     check("charge spent: ⚡ 2/3 on the Equipment row", /⚡ 2\/3/.test([...d.querySelectorAll("#view-sheet .equiprow")].find(r => /Fire Spear/.test(r.textContent)).textContent));
-    w.removeEquip(G(`currentChar().equipment.findIndex(e => e.name === "Fire Spear")`));
+    w.removeEquip(G(`currentChar().equipment.findIndex(e => e.name === "Fire Spear")`)); await answer();
     check("deleting the item removes its parts (confirmed)", !G(`currentChar().actions.some(a => /^Fire Spear/.test(a.name)) || currentChar().options.some(o => /^Fire Spear/.test(o.name))`));
 
     // Weapon Mastery picker in Edit → Character, pill in Actions
@@ -799,7 +814,7 @@ setTimeout(async () => {
     d.querySelector("#newEquip").value = "2 lanterns"; w.addEquip();
     check("adding it again brings the row back from Gone with the new count", !eqOf("Lantern").gone && eqOf("Lantern").qty === 2 && G(`currentChar().equipment.filter(e => e.name === "Lantern").length`) === 1);
     w.goneEquip(idxOf("Lantern"));
-    goneRow("Lantern").querySelector(".eqdel").click();
+    goneRow("Lantern").querySelector(".eqdel").click(); await answer();
     check("🗑 in Gone deletes it for good (after a confirmation)", !eqOf("Lantern"));
     G(`currentChar().equipment.push({ id: "tooltest", name: "Tinker's Tools", qty: 1, prof: true }); renderSheet()`);
     w.updEquipQty(idxOf("Tinker's Tools"), -1);
@@ -922,7 +937,7 @@ setTimeout(async () => {
     G(`MAPS.cache = {}`); w.importJson(expText);
     check("import of an exported character puts its pictures back", G("DB.characters.length") === nChars + 1 && G(`MAPS.cache[${JSON.stringify(mapId)}]`) === PNG && !G(`currentChar().mapImages`));
     G(`DB.characters.pop(); DB.currentId = DB.characters.find(c => c.name.startsWith("Sylas")).id; saveDB(); UI.tab = "journal"; UI.jtab = "places"; render()`);
-    w.jDelete("places", yp);
+    w.jDelete("places", yp); await answer();
     check("deleting a place: the quest keeps its name as text, its pin and 'we're here' go",
       J().quests[0].where === "Yawning Portal" && !J().quests[0].placeId && J().places.find(p => p.id === wd).pins.every(pn => pn.placeId !== yp) && !J().here);
     w.eval(`UI.jsearch = ""; UI.tab = "sheet"; render()`);
@@ -1011,11 +1026,100 @@ setTimeout(async () => {
     check("no window errors after the dialog", errors.length === 0, errors);
     }
 
+    { // ---- in-app dialogs (#64) ----
+    G(`DB.currentId = DB.characters.find(c => c.name.startsWith("Sylas")).id; UI.tab = "sheet"; render()`);
+    const layer = () => d.querySelector("#dialogRoot .dlg-layer");
+    w.openAction(G(`currentChar().actions.find(a => a.name === "Shortbow").id`));
+    const sheetBody = d.querySelector("#modalRoot .modal-body").innerHTML;
+    let got = "unset"; G(`uiConfirm("Delete it?", "Gone for good.", { ok: "Delete", danger: true })`).then(v => got = v);
+    check("dialog on its own layer above the open sheet, the sheet's body untouched", layer() && layer().querySelector('[role="alertdialog"]') && d.querySelector("#modalRoot .modal-body").innerHTML === sheetBody && G("UI.modal") !== null);
+    check("danger confirm: red Delete, focus (so Enter) on Cancel", layer().querySelector(".dlg-btn.danger").textContent === "Delete" && d.activeElement === layer().querySelector('[data-role="cancel"]'));
+    d.activeElement.dispatchEvent(new w.KeyboardEvent("keydown", { key: "Escape", bubbles: true })); await tick();
+    check("Esc cancels the dialog only — the sheet stays open", got === false && !layer() && G("UI.modal") !== null && !!d.querySelector("#modalRoot .modal-body"));
+    let typed = "unset"; G(`uiPrompt("Character name?", "New Hero")`).then(v => typed = v);
+    check("prompt: its field has the focus and the default text", d.activeElement === layer().querySelector(".dlg-input") && d.activeElement.value === "New Hero");
+    d.activeElement.value = "Wren"; d.activeElement.dispatchEvent(new w.KeyboardEvent("keydown", { key: "Enter", bubbles: true })); await tick();
+    check("Enter in the field answers with its text", typed === "Wren" && !layer());
+    G(`uiPrompt("Name?", "x")`).then(v => typed = v); await answer(false);
+    check("Cancel on a prompt = null", typed === null);
+    const order = []; G(`uiAlert("First")`).then(() => order.push(1)); G(`uiAlert("Second")`).then(() => order.push(2));
+    check("one dialog at a time", d.querySelectorAll("#dialogRoot .dlg-layer").length === 1 && /First/.test(layer().textContent));
+    await answer();
+    check("…the next one after it", order.join() === "1,2" && !layer());
+    w.closeModal();
+    // a converted flow: Delete character asks in the page, Cancel keeps it
+    w.menuAction("new"); w.crBlank(); await answer(false);
+    check("Cancel on the name prompt creates nothing, the creation dialog stays", G("UI.modal && UI.modal.kind") === "create" && !G(`DB.characters.some(c => c.name === "New Hero")`));
+    w.crBlank(); await answer("Doomed");
+    const nC = G("DB.characters.length");
+    check("blank character gets the typed name", G("currentChar().name") === "Doomed");
+    w.menuAction("delete");
+    check("Delete character asks first, naming it", /Delete "Doomed"\?/.test(layer().textContent) && G("DB.characters.length") === nC);
+    await answer(false);
+    check("Cancel keeps it", G("DB.characters.length") === nC && G("currentChar().name") === "Doomed");
+    w.menuAction("delete"); await answer(true);
+    check("Delete removes it", G("DB.characters.length") === nC - 1 && !G(`DB.characters.some(c => c.name === "Doomed")`));
+
+    // ---- copy box (#65): explicit "Copy as text", pasting it back, and the fallback when saving fails ----
+    G(`DB.currentId = DB.characters.find(c => c.name.startsWith("Sylas")).id; UI.tab = "sheet"; render()`);
+    w.menuAction("copy");
+    const area = () => layer() && layer().querySelector("textarea.dlg-area");
+    check("Copy character as text: the JSON in a read-only box, how to bring it back", area() && area().readOnly && JSON.parse(area().value).name === G("currentChar().name") && /Import pasted text/.test(layer().textContent));
+    let clip = null;
+    Object.defineProperty(w.navigator, "clipboard", { value: { writeText: t => { clip = t; return Promise.resolve(); } }, configurable: true });
+    Object.defineProperty(w, "isSecureContext", { value: true, configurable: true });
+    layer().querySelector('[data-role="ok"]').click(); await tick();
+    check("Copy puts it on the clipboard and closes the box", clip && JSON.parse(clip).id === G("currentChar().id") && !layer());
+    const nBeforePaste = G("DB.characters.length");
+    w.menuAction("paste"); await answer(clip);
+    check("Import pasted text adds the character (as a copy)", G("DB.characters.length") === nBeforePaste + 1 && G("currentChar().name").startsWith("Sylas"));
+    G(`DB.characters.pop(); DB.currentId = DB.characters.find(c => c.name.startsWith("Sylas")).id; saveDB(); render()`);
+    w.menuAction("backups"); await tick();
+    check("Backups dialog offers Copy as text", [...d.querySelectorAll("#modalRoot button")].some(b => b.textContent === "Copy as text"));
+    w.copyBackupText();
+    check("…the backup text: all characters, above the Backups sheet", JSON.parse(area().value).characters.length === G("DB.characters.length") && !!d.querySelector("#modalRoot .modal-body"));
+    await answer(false); w.closeModal();
+    w.URL.createObjectURL = () => { throw new Error("blocked"); };
+    G(`download("x.json", '{"a":1}')`);
+    check("a download that fails shows the text instead", /Saving a file didn't work here/.test(layer().textContent) && area().value === '{"a":1}');
+    await answer(false);
+    // iPhone Home Screen app: the share sheet takes the file; a cancelled share is no backup
+    let shared = null, shareOk = false;
+    Object.defineProperty(w.navigator, "standalone", { value: true, configurable: true });
+    w.navigator.canShare = () => true;
+    w.navigator.share = o => { shared = o.files[0].name; return shareOk ? Promise.resolve() : Promise.reject(Object.assign(new Error("no"), { name: "AbortError" })); };
+    G(`delete DB.settings.lastBackup`);
+    w.saveBackupNow(); await tick();
+    check("Home Screen app: Save backup → the share sheet; cancelled = still no backup, no text box", /^dnd-companion-backup-/.test(shared) && !G("DB.settings.lastBackup") && !layer());
+    shareOk = true; w.saveBackupNow(); await tick();
+    check("…shared = backup done", G("DB.settings.lastBackup") > 0);
+    delete w.navigator.standalone; delete w.navigator.canShare; delete w.navigator.share; delete w.navigator.clipboard;
+
+    // ---- the field being typed in is saved when the page goes away (#63) ----
+    G(`UI.tab = "edit"; UI.editTab = "character"; render()`);
+    const nameField = () => [...d.querySelectorAll("#view-edit input")].find(i => i.getAttribute("onchange") === "updChar('name',this.value)");
+    const oldName = G("currentChar().name");
+    nameField().focus(); nameField().value = oldName + " the Bold";
+    w.dispatchEvent(new w.Event("pagehide"));
+    check("page hidden mid-typing: the field is saved without a change event", G("currentChar().name") === oldName + " the Bold" && JSON.parse(w.localStorage.getItem(G("STORE_KEY"))).characters.some(c => c.name === oldName + " the Bold"));
+    check("…and the cursor is back in the redrawn field", d.activeElement === nameField());
+    G(`window.__saves = 0; window.__sd = saveDB; saveDB = () => { window.__saves++; window.__sd(); }`);
+    Object.defineProperty(d, "visibilityState", { value: "hidden", configurable: true });
+    d.dispatchEvent(new w.Event("visibilitychange"));
+    check("nothing new typed: leaving again saves nothing twice", G("window.__saves") === 0);
+    nameField().value = oldName; d.dispatchEvent(new w.Event("visibilitychange"));
+    check("visibility → hidden saves too", G("currentChar().name") === oldName && G("window.__saves") === 1);
+    delete d.visibilityState; G(`saveDB = window.__sd`); nameField().blur();
+    G(`UI.tab = "sheet"; render()`);
+
+    }
+
     // export path shouldn't throw (jsdom lacks URL.createObjectURL — stub it)
     w.URL.createObjectURL = () => "blob:x"; w.URL.revokeObjectURL = () => {};
     w.menuAction("export");
     check("export runs", true);
 
+    check("no native alert / confirm / prompt — only the in-app dialogs (#64)", nativeDialogs.length === 0, nativeDialogs);
     check("no window errors at end", errors.length === 0, errors);
   } catch (e) {
     fails++; console.log("EXCEPTION:", e.message, e.stack.split("\n")[1]);
