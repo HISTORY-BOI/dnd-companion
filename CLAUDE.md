@@ -216,6 +216,20 @@ Decisions already made with the user (don't relitigate):
   Entries are `<details>`: open = `jIsOpen(id)` (`UI.jopen`, the one the app opened, + `UI.jopened`, filled by
   `ontoggle="jToggle(…)"`) — without it an edit that re-renders folds the entry shut.
   The sheet's small Notes card (`ch.notes`) stays separate on purpose.
+  Texts (#59/#61): every multi-line journal text goes through `jTextHtml` — formatted for reading by the pure
+  `richText(text, links)` (escapes first; blank line = paragraph, "- "/"* "/"• " bullets, "#…#### " heading,
+  `**bold**`; names from `journalLinks` become `jGo` links, the `mentionChips` stay), tap = `jEdit` (`UI.jedit`);
+  a textarea when empty, being edited, or (recap / next) while its session runs. Typing: `jType` (memory now,
+  `saveDB` after 400 ms), change: `jSetText` + `jRenderSoon` (re-renders after the tap that left the field,
+  never while another journal field is focused). Enter in a list: pure `bulletEnter`, applied by `jReplace`
+  (execCommand insertText → undo and input events; value fallback); "• Bullet" = `bulletInsert`.
+  Quick add (#60, running session only): pure `quickAdd(ch, kind, "Name: notes", {group})` (`quickAddParse`;
+  same name → a notes line, no double) → `session.noted` ids ("Noted:" chips; `sessionsNoting` adds them to
+  "In:"; `sessionsAtPlace` too) + a timeline line. People (#57/#68): `personStatus` (unset = alive), optional
+  `people[].group` (`personGroup`, `groupKey` ignores case/spaces, `canonGroup` keeps the spelling in use);
+  filters `UI.jpfilter` / `UI.jpgroup` (`NOGROUP` = "No group") via `personPasses`, faceted chip counts
+  (`peopleFilterHtml`; on the People tab they also filter the search's people hits); 2+ groups → foldable
+  `peopleSections` (folded keys in `UI.jgclosed`); ＋ Person and quick add join the filtered group.
   Places (#47, docs/plan-places.md): `places[].parentId` (a tree: `placePath`, `placeTree`, `isInside`;
   loops refused), `people[]/quests[].placeId` with `where` as unlinked text (`jSetWhere`, `jMakePlace`,
   `linkWhere` in `journalOf` links a text that names a place), `journal.here` (`setHere`: logs, adds to

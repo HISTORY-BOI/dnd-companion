@@ -391,6 +391,57 @@ check("sheet-only option never on an action", !optionApplies(cloak, ibow));
   check("Brom is mentioned in session 1", sessionsMentioning(ch, "Brom").map(x => x.id).join() === "s1");
 }
 
+// --- journal at the table: lists, quick add, formatting, people filters and groups (#57 / #59 / #60 / #61 / #68) ---
+{
+  const ap = (v, r) => r ? v.slice(0, r.from) + r.text + v.slice(r.to) : null;
+  let v = "Met:\n- Brom";
+  check("Enter on a bullet: the next bullet", ap(v, bulletEnter(v, v.length, v.length)) === "Met:\n- Brom\n- ");
+  v = "Met:\n- Brom\n- ";
+  check("Enter on an empty bullet: the marker goes, the list ends", ap(v, bulletEnter(v, v.length, v.length)) === "Met:\n- Brom\n");
+  v = "  * Brom lied";
+  check("indent and marker kept (also * and •); Enter mid-line splits the bullet", ap(v, bulletEnter(v, 8, 8)) === "  * Brom\n  *  lied" && ap("• a", bulletEnter("• a", 3, 3)) === "• a\n• ");
+  check("plain Enter: no bullet, a selection, the cursor in the marker, '-5 HP'",
+    bulletEnter("Brom", 4, 4) === null && bulletEnter("- Brom", 2, 4) === null && bulletEnter("- Brom", 1, 1) === null && bulletEnter("-5 HP", 5, 5) === null);
+  check("• Bullet button: a new bullet below the line, an empty line becomes one",
+    ap("Brom lied", bulletInsert("Brom lied", 4)) === "Brom lied\n- " && ap("a\n\nb", bulletInsert("a\n\nb", 2)) === "a\n- \nb" && ap("", bulletInsert("", 0)) === "- ");
+  check("quick add parse: 'Name: who', ' – ', no text, '10:30' stays whole",
+    JSON.stringify(quickAddParse("Romit: innkeeper, owes us")) === '{"name":"Romit","notes":"innkeeper, owes us"}' &&
+    JSON.stringify(quickAddParse("Jean-Luc – a knight")) === '{"name":"Jean-Luc","notes":"a knight"}' &&
+    quickAddParse("  Waterdeep  ").name === "Waterdeep" && quickAddParse("Meet at 10:30").name === "Meet at 10:30");
+
+  const ch = blankCharacter("Q"), j = journalOf(ch);
+  check("quick add without a session: added, nothing noted", quickAdd(ch, "people", "Brom: smith").created && !j.sessions.length);
+  j.sessions.push({ id: "s1", n: 1, title: "", recap: "", next: "", events: [], stats: {} }); j.active = "s1";
+  const a = quickAdd(ch, "people", "Romit: innkeeper"), b = quickAdd(ch, "people", "romit: owes us 10 gp");
+  check("quick add: a person with the first notes line; the same name again adds a line, no double",
+    a.created && !b.created && j.people.filter(p => p.name === "Romit").length === 1 && a.x.notes === "innkeeper\nowes us 10 gp" && a.x.status === "alive", JSON.stringify(a.x));
+  const pl = quickAdd(ch, "places", "Yawning Portal: tavern"), qu = quickAdd(ch, "quests", "Find the ring"), gp = quickAdd(ch, "people", "Mara", { group: "harpers" });
+  check("quick add: place, quest, the session notes them, its timeline says so, a group joins",
+    pl.x.notes === "tavern" && qu.x.title === "Find the ring" && qu.x.status === "open" && j.sessions[0].noted.join() === [a.x.id, pl.x.id, qu.x.id, gp.x.id].join() &&
+    j.sessions[0].events.some(e => /👤 New: Romit — innkeeper/.test(e.msg)) && gp.x.group === "harpers" && !quickAdd(ch, "people", "   ") && /notes/.test(b.msg));
+  check("noted entries list the session ('In:'); places too", sessionsNoting(ch, a.x, a.x.name).map(s => s.id).join() === "s1" && sessionsAtPlace(ch, pl.x).map(s => s.id).join() === "s1"
+    && !sessionsNoting(ch, j.people.find(p => p.name === "Brom"), "Brom").length);
+
+  const links = journalLinks(j);
+  const h = richText("We met **Romit** at the Yawning  Portal.\n- <b>loot</b> & gold\n- Find the ring\n\n### Next\nRomit's debt. Romitos isn't him.", links);
+  check("formatting: paragraphs, bullets, heading, bold; escaped first",
+    /^<p>We met <b>/.test(h) && /<ul><li>&lt;b&gt;loot&lt;\/b&gt; &amp; gold<\/li><li>/.test(h) && /<h4>Next<\/h4>/.test(h) && !/<b>loot/.test(h), h);
+  check("formatting: names become links (bold too, any spacing); whole words as mentions() finds them",
+    (h.match(/jGo\('people','[^']+'\)">Romit</g) || []).length === 1 && /jGo\('places','[^']+'\)">Yawning  Portal</.test(h) && /jGo\('quests'/.test(h) && /<p>Romit&#39;s debt\. Romitos isn&#39;t him\.<\/p>/.test(h), h);
+  check("formatting: one line break stays, no text → nothing, no links → plain", richText("a\nb") === "<p>a<br>b</p>" && richText("") === "" && richText("**x**", []) === "<p><b>x</b></p>");
+  check("mentions still find names in formatted text", mentions(ch, "- **Romit** lied\n### Yawning Portal").length === 2);
+
+  const P = [{ name: "A", status: "dead", group: "Harpers" }, { name: "B", group: " harpers " }, { name: "C", status: "missing", group: "Zhentarim" }, { name: "D", status: "weird" }, { name: "E" }];
+  check("status counts: unset / unknown values count as alive", JSON.stringify(statusCounts(P)) === '{"all":5,"alive":3,"dead":1,"missing":1,"unknown":0}');
+  check("groups: case and spaces ignored, first spelling, by name", JSON.stringify(peopleGroups(P)) === '[{"key":"harpers","name":"Harpers","n":2},{"key":"zhentarim","name":"Zhentarim","n":1}]');
+  check("a typed group takes the spelling in use; new names stay; empty = none",
+    canonGroup(P, "HARPERS ") === "Harpers" && canonGroup(P, "Lords' Alliance") === "Lords' Alliance" && canonGroup(P, "  ") === "" && canonGroup([P[0]], "harpers", P[0]) === "harpers");
+  check("filters: status and group together, No group",
+    P.filter(p => personPasses(p, { status: "alive", group: "harpers" })).map(p => p.name).join() === "B" &&
+    P.filter(p => personPasses(p, { status: "all", group: NOGROUP })).map(p => p.name).join() === "D,E" && P.filter(p => personPasses(p, {})).length === 5);
+  check("sections: groups by name, No group last, people by name", peopleSections(P).map(s => s.name + ":" + s.list.map(p => p.name).join("")).join(" ") === "Harpers:AB Zhentarim:C No group:DE");
+}
+
 // --- temporary effects (roadmap #41) ---
 {
   const w = seedWizard(); migrateCharacterV9(w);
