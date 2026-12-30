@@ -1237,6 +1237,79 @@ setTimeout(async () => {
 
     }
 
+    // ---------- #31 edit in place: the sheet's 🔒 / 🔓 ----------
+    {
+      const before = G(`DB.characters.length`);
+      w.menuAction("new"); w.crBlank(); await answer("Inplace");
+      G(`UI.tab = "sheet"; render()`);
+      const ip = () => w.currentChar(), sv = () => d.querySelector("#view-sheet"), lock = () => d.querySelector("#sheetLock");
+      const type = async (sel, v) => { const el = d.querySelector(sel); el.value = v; el.dispatchEvent(new w.Event("change", { bubbles: true })); await tick(); };
+      check("#31 locked by default: a 🔒 Edit pill, numbers roll, no in-place fields", ip().name === "Inplace" && !lock().classList.contains("hidden")
+        && !!lock().querySelector(".lockpill") && !sv().classList.contains("editing") && !d.querySelector("#ip-name") && !!sv().querySelector("button.ab"));
+      lock().querySelector(".lockpill").click();
+      check("#31 unlocked: tinted sheet, Done bar, fields where the values stand", G(`UI.sheetEdit`) === true && sv().classList.contains("editing")
+        && !!lock().querySelector(".lockdone") && !!d.querySelector("#ip-name") && d.querySelectorAll("#view-sheet .ipab input").length === 6
+        && !!d.querySelector("#ip-speed") && !!d.querySelector("#ip-maxhp") && !!d.querySelector("#ip-size") && !!d.querySelector("#ip-lang")
+        && d.querySelector("#ip-ab-str").getAttribute("inputmode") === "numeric");
+      await type("#ip-ab-str", "16");
+      check("#31 ability score: saved, one undo step, the tile shows the new modifier", ip().abilities.str === 16 && G(`UI.undo.label`) === "STR 10 → 16"
+        && d.querySelector("#ip-ab-str").closest(".ab").querySelector(".mod").textContent === "+3" && !!d.querySelector("#ip-ab-str"));
+      w.undoLast(); G(`renderSheet()`);
+      check("#31 ↶ undoes it", ip().abilities.str === 10 && d.querySelector("#ip-ab-str").value === "10");
+      await type("#ip-ab-str", "45"); const clamped = ip().abilities.str;
+      await type("#ip-ab-str", "");
+      check("#31 scores clamp to 1–30; an empty box keeps the score", clamped === 30 && ip().abilities.str === 30 && d.querySelector("#ip-ab-str").value === "30");
+      // the cursor is in the next box (iPhone "Next"): no re-draw under it until it leaves
+      d.querySelector("#ip-ab-dex").focus();
+      const dexBox = d.querySelector("#ip-ab-dex");
+      await type("#ip-ab-con", "14");
+      check("#31 typing on: saved at once, the sheet waits while the cursor is in the next field", ip().abilities.con === 14 && d.querySelector("#ip-ab-dex") === dexBox && d.activeElement === dexBox);
+      dexBox.blur(); await tick(); await tick();
+      check("#31 …and re-draws once it leaves (CON 14 → +2 on CON saves)", d.querySelector("#ip-ab-dex") !== dexBox
+        && [...sv().querySelectorAll(".save")].some(b => /CON/.test(b.textContent) && /\+2/.test(b.textContent)));
+      const athl = () => [...sv().querySelectorAll(".skill")].find(b => /Athletics/.test(b.textContent));
+      const logA = ip().state.log.length;
+      athl().click(); const l1 = ip().skills.Athletics; athl().click(); const l2 = ip().skills.Athletics; athl().click();
+      check("#31 tap a skill: ○ → ● → ★ → ○, no roll", l1 === 1 && l2 === 2 && !ip().skills.Athletics && ip().state.log.length === logA);
+      const save = ab => [...sv().querySelectorAll(".save")].find(b => b.textContent.includes(ab));
+      const hadDex = G(`saveProfs(currentChar()).includes("dex")`);
+      save("STR").click(); save("DEX").click();
+      check("#31 tap a save: proficiency on / off", G(`saveProfs(currentChar()).includes("str")`) && hadDex && !G(`saveProfs(currentChar()).includes("dex")`) && G(`UI.undo.label`) === "Dexterity save: not proficient");
+      ip().state.hp = 10; await type("#ip-maxhp", "8");
+      check("#31 base max HP: a lower maximum lowers current HP", ip().maxHp === 8 && ip().state.hp === 8);
+      await type("#ip-speed", "35");
+      check("#31 base Speed", ip().speed === 35 && d.querySelector("#ip-speed").value === "35");
+      await type("#ip-name", "  "); const kept = ip().name;
+      await type("#ip-name", "Brightblade");
+      check("#31 name: empty keeps it, a new one shows in the character picker", kept === "Inplace" && ip().name === "Brightblade"
+        && [...d.querySelectorAll("#charSelect option")].some(o => o.textContent === "Brightblade"));
+      await type("#ip-size", "Small");
+      check("#31 Size", ip().size === "Small" && /Small/.test(sv().querySelector(".identity").textContent));
+      d.querySelector("#ip-lang").value = "Elvish"; d.querySelector("#ip-lang").dispatchEvent(new w.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      d.querySelector("#ip-lang").value = "elvish"; d.querySelector("#ip-lang").dispatchEvent(new w.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      check("#31 languages: Enter adds one, the same one twice doesn't", ip().languages.filter(l => /elvish/i.test(l)).length === 1);
+      [...sv().querySelectorAll(".iplangs .flag")].find(f => /Elvish/.test(f.textContent)).querySelector("button").click();
+      check("#31 languages: × removes it", !ip().languages.includes("Elvish"));
+      const logB = ip().state.log.length;
+      [...sv().querySelectorAll(".statrow .stat")].find(b => /Initiative/.test(b.textContent)).click();
+      check("#31 unlocked, a computed number opens its breakdown with where each part is changed (no roll)",
+        /Where to change it/.test(d.querySelector(".modal").textContent) && /DEX box/.test(d.querySelector(".modal").textContent)
+        && !/🎲 Roll/.test(d.querySelector(".modal").textContent) && ip().state.log.length === logB);
+      w.closeModal();
+      G(`UI.tab = "actions"; render()`);
+      check("#31 the lock shows on the Sheet only", lock().classList.contains("hidden"));
+      G(`UI.tab = "sheet"; render()`);
+      lock().querySelector(".lockdone").click();
+      check("#31 Done: locked again, plain numbers", !G(`UI.sheetEdit`) && !sv().classList.contains("editing") && !d.querySelector("#ip-name") && !!lock().querySelector(".lockpill"));
+      const logC = ip().state.log.length; athl().click();
+      check("#31 locked: tapping a skill rolls again", ip().state.log.length === logC + 1 && ip().state.log.some(l => /Athletics/.test(l.msg)));
+      w.showBreakdown("init");
+      check("#31 locked breakdown: as before (Roll button, no 'where' list)", /🎲 Roll/.test(d.querySelector(".modal").textContent) && !/Where to change it/.test(d.querySelector(".modal").textContent));
+      w.closeModal();
+      w.menuAction("delete"); await answer();
+      check("#31 test character removed", G(`DB.characters.length`) === before);
+    }
+
     // export path shouldn't throw (jsdom lacks URL.createObjectURL — stub it)
     w.URL.createObjectURL = () => "blob:x"; w.URL.revokeObjectURL = () => {};
     w.menuAction("export");

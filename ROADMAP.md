@@ -105,8 +105,15 @@ Structural differences to the other tools rather than single features. Agreed or
 - [x] **29. Slot pips in the spell-level headings** *(2026-12-22)* of the Actions list ("Level 1 ●●○○").
 - [x] **30. Two-column layout on wide screens** *(2026-12-22)* — abilities / saves / skills left, the rest right
   (Tidy 5e, D&D Beyond desktop). CSS only.
-- [ ] **31. Edit-in-place lock** — unlock the sheet to edit ability scores, AC, max HP, coins where
+- [x] **31. Edit-in-place lock** *(2026-12-30)* — unlock the sheet to edit ability scores, AC, max HP, coins where
   they are; the Edit tab stays for building (Tidy 5e).
+  *Shipped:* a floating "🔒 Edit" pill above the tab bar (bottom right on a computer). Unlocked, the sheet
+  is tinted and an "Editing the sheet · Done" bar replaces the pill: name, portrait (📷), Size, ability
+  scores, base Speed and base max HP become fields where they stand; a tap on a skill cycles ○ → ● → ★,
+  on a save switches its proficiency; languages get × and an add box. Taps edit instead of rolling; AC,
+  Initiative and Passive Perception open their breakdown with "Where to change it" (the worn armor, the
+  score box, an option in Edit → Options, an item's ⚙, the Conditions card). Each change is one undo
+  step; coins and HP stay as they were. The lock lasts for the session.
 - [x] **32. Generic effects model** *(2026-12-22, schema v7 — see docs/plan-effects.md)* — replace `acBonus` / `saveBonus` / `skills[]` with one list of
   `{target, op, value}` (add / advantage / disadvantage / set / min), read by one function
   (Foundry Active Effects, DiceCloud). Conditions, Exhaustion, Aura of Protection and

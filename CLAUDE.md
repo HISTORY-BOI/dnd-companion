@@ -362,6 +362,14 @@ Decisions already made with the user (don't relitigate):
 - Sheet layout: `combatBarHtml()` (sticky HP/AC/economy/status strip) and the namecard + stat row
   span the top; the rest sits in `.sheetcols > .col` ×2 (abilities/saves/skills | play state),
   two columns only from 1000 px via `main.wide` (set in `render()` for the Sheet tab).
+- Edit in place (#31): `UI.sheetEdit` (session only) unlocks the sheet; `renderSheetLock()` draws the
+  floating 🔒 pill / "Editing · Done" bar into `#sheetLock` (outside `<main>`, hidden off the Sheet tab in
+  `render()`). Unlocked, `renderSheet` swaps values for `ip-…` fields whose `ip…` handlers take a
+  `snapshot()` and call the Edit → Character handlers (`updAbility`, `updChar`, `updSkill`,
+  `toggleSaveProf`, `addLanguage` …), which re-draw via `renderCharViews()` (the view that's showing).
+  Typed fields save at once but re-draw only when the cursor leaves the `ip-` fields (`ipTyped` /
+  `ipRenderSoon`, so iPhone "Next" keeps the keyboard). `statWhere(ch, target)` (pure) says where each
+  part of a computed number is changed; `showBreakdown` lists it while unlocked.
 - Escape all user strings with `esc()` when building HTML.
 - Modals go through `showModal(html, opts?)` (`{wide: true}` = the wide sheet of the map viewer) / `closeModal()` — never write `#modalRoot` directly.
   The sheet shell persists and only `.modal-body` is swapped, so re-renders don't restart its
