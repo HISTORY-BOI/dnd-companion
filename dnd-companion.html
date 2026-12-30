@@ -829,6 +829,66 @@ code { background: var(--bg2); border-radius: 5px; padding: 0 5px; font-size: 13
   :root { --line: var(--ink-soft); --ink-soft: var(--ink); }
   .card, .stat, .ab, .group, .instructions, nav.tabs, fieldset, .btn { outline: 1px solid var(--line-strong); }
 }
+/* Share by link (#18) */
+.sharelink { width: 100%; margin: 10px 0 4px; font: 12px/1.35 ui-monospace, Menlo, monospace; word-break: break-all; resize: vertical; }
+/* Print / Save as PDF (#17): only #printSheet prints, black on white, like the official sheet */
+#printSheet { display: none; }
+@media print {
+  @page { margin: 9mm; }
+  html, body { background: #fff !important; }
+  body > *:not(#printSheet) { display: none !important; }
+  #printSheet { display: block; color: #000; font: 8.6pt/1.28 -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  #printSheet * { color: #000; background: none; box-shadow: none; text-shadow: none; }
+  .ps-page { break-after: page; }
+  .ps-page:last-child { break-after: auto; }
+  .ps-box { border: 0.7pt solid #000; border-radius: 5pt; padding: 4pt 6pt; margin: 0 0 5pt; break-inside: avoid; }
+  .ps-l, .ps-h, .ps-abh { font-size: 7pt; font-weight: 700; text-transform: uppercase; letter-spacing: .5pt; }
+  .ps-h { text-align: center; border-bottom: 0.5pt solid #000; padding-bottom: 2pt; margin-bottom: 3pt; }
+  .ps-stat { text-align: center; }
+  .ps-v { font-size: 15pt; font-weight: 700; line-height: 1.15; }
+  .ps-sub { font-size: 7pt; font-weight: 400; }
+  .ps-blank { display: inline-block; min-width: 34pt; border-bottom: 0.5pt solid #000; height: 10pt; vertical-align: bottom; }
+  #printSheet i { font-style: normal; font-size: 6.5pt; text-transform: uppercase; letter-spacing: .4pt; margin-right: 3pt; }
+  .ps-muted { color: #555 !important; }
+  .ps-top { display: grid; grid-template-columns: 3.4fr 0.8fr 1fr 2.1fr 1.5fr 1.2fr; gap: 5pt; align-items: stretch; }
+  .ps-top .ps-box { margin: 0; }
+  .ps-name { font-size: 15pt; font-weight: 700; border-bottom: 0.5pt solid #000; margin-bottom: 3pt; }
+  .ps-idgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 1pt 8pt; }
+  .ps-idgrid span, .ps-hprow span { display: flex; flex-direction: column; }
+  .ps-hprow { display: flex; gap: 8pt; justify-content: space-around; margin-top: 3pt; }
+  .ps-hprow b { font-size: 12pt; }
+  .ps-death div { font-size: 7.5pt; white-space: nowrap; }
+  .ps-cols { display: grid; grid-template-columns: 1fr 1fr 2.7fr; gap: 5pt; margin-top: 6pt; }
+  .ps-ab .ps-abh { text-align: center; }
+  .ps-abn { display: flex; justify-content: center; align-items: baseline; gap: 6pt; margin: 1pt 0 3pt; }
+  .ps-mod { font-size: 16pt; font-weight: 700; }
+  .ps-score { border: 0.6pt solid #000; border-radius: 4pt; padding: 0 4pt; font-weight: 600; }
+  .ps-row { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ps-row b { display: inline-block; min-width: 15pt; }
+  .ps-save { border-bottom: 0.5pt solid #000; padding-bottom: 1pt; margin-bottom: 1pt; }
+  .ps-dot { display: inline-block; width: 9pt; }
+  .ps-statline { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5pt; }
+  .ps-table { width: 100%; border-collapse: collapse; }
+  .ps-table th { font-size: 6.5pt; text-transform: uppercase; text-align: left; border-bottom: 0.5pt solid #000; }
+  .ps-table td { border-bottom: 0.4pt solid #999; padding: 1pt 2pt; vertical-align: top; }
+  .ps-table tr { break-inside: avoid; }
+  .ps-crm span { color: #bbb !important; }
+  .ps-feats { break-inside: auto; }
+  .ps-feat { margin-bottom: 2pt; break-inside: avoid; }
+  .ps-twocol { column-count: 2; column-gap: 9pt; }
+  .ps-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 5pt; }
+  .ps-train div { margin: 1pt 0; }
+  .ps-cols2 { display: grid; grid-template-columns: 2fr 1fr; gap: 6pt; }
+  .ps-cast { display: grid; grid-template-columns: 1fr 1.6fr; gap: 5pt; }
+  .ps-castab div { margin: 1pt 0; }
+  .ps-slotgrid { display: grid; grid-template-columns: repeat(3, auto); gap: 1pt 8pt; }
+  .ps-pre { white-space: pre-wrap; min-height: 30pt; }
+  .ps-notes .ps-pre { min-height: 90pt; }
+  .ps-notes.tall .ps-pre { min-height: 420pt; }
+  .ps-item { border-bottom: 0.4pt solid #999; padding: 0.5pt 0; }
+  .ps-coins { display: grid; grid-template-columns: repeat(5, 1fr); text-align: center; }
+  .ps-coins span { display: flex; flex-direction: column; }
+}
 </style>
 </head>
 <body>
@@ -846,6 +906,8 @@ code { background: var(--bg2); border-radius: 5px; padding: 0 5px; font-size: 13
     <button data-menu="duplicate">⧉ Duplicate character</button>
     <button data-menu="export">⬇ Export character</button>
     <button data-menu="copy">📋 Copy character as text</button>
+    <button data-menu="share">🔗 Share character as a link</button>
+    <button data-menu="print">🖨 Print / Save as PDF</button>
     <button data-menu="exportAll">⬇ Export all</button>
     <button data-menu="import">⬆ Import file</button>
     <button data-menu="paste">📋 Import pasted text</button>
@@ -870,6 +932,7 @@ code { background: var(--bg2); border-radius: 5px; padding: 0 5px; font-size: 13
 
 <div id="modalRoot"></div>
 <div id="dialogRoot"></div>
+<div id="printSheet" aria-hidden="true"></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <input type="file" id="importFile" accept=".json,application/json" class="hidden">
 
@@ -6837,18 +6900,23 @@ function itemStatsLine(ch, e) {
 }
 // The official sheet's "Weapons & Damage Cantrips": attack bonus or DC and damage, with the
 // always-on options (a +1, a flaming weapon) included. Tap a row to use it.
-function attacksCardHtml(ch) {
-  const list = sheetActions(ch).filter(a => (a.kind === "weapon" || (a.kind === "spell" && !a.spellLevel)) && (a.damage || []).length);
-  if (!list.length) return "";
-  const row = a => {
+// Its rows (the card and the print sheet): { a, hit, dmg, note, active }.
+function attackRows(ch) {
+  return sheetActions(ch).filter(a => (a.kind === "weapon" || (a.kind === "spell" && !a.spellLevel)) && (a.damage || []).length).map(a => {
     const { hit, dmg } = attackNumbers(ch, a), ist = itemState(ch, itemOf(ch, a));
     const w = a.kind === "weapon" ? weaponBaseOf(ch, a) : null;
     const note = [w && hasMastery(ch, a) ? w.mastery : "", w ? (w.props.match(/\((\d+\/\d+)\)/) || [])[1] && `${w.props.match(/\((\d+\/\d+)\)/)[1]} ft` : "", ist.active ? "" : ist.why].filter(Boolean).join(" · ");
-    return `<button class="atkrow${ist.active ? "" : " inactive"}" onclick="openAction('${a.id}')"><span class="atk-n">${esc(a.name)}</span><b class="atk-b">${esc(hit)}</b><span class="atk-d">${esc(dmg)}</span><span class="atk-x muted">${esc(note)}</span></button>`;
-  };
+    return { a, hit, dmg, note, active: ist.active };
+  });
+}
+function attacksCardHtml(ch) {
+  const rows = attackRows(ch);
+  if (!rows.length) return "";
+  const row = ({ a, hit, dmg, note, active }) =>
+    `<button class="atkrow${active ? "" : " inactive"}" onclick="openAction('${a.id}')"><span class="atk-n">${esc(a.name)}</span><b class="atk-b">${esc(hit)}</b><span class="atk-d">${esc(dmg)}</span><span class="atk-x muted">${esc(note)}</span></button>`;
   return `<div class="card"><h3>Weapons &amp; Damage Cantrips</h3>
     <div class="atkhead muted"><span class="atk-n">Name</span><span class="atk-b">Atk / DC</span><span class="atk-d">Damage &amp; type</span><span class="atk-x">Notes</span></div>
-    ${list.map(row).join("")}</div>`;
+    ${rows.map(row).join("")}</div>`;
 }
 // Spell details for the sheet's spell table: the action's own, else the library spell's (old actions).
 function spellMeta(a) {
@@ -6862,16 +6930,20 @@ function crmHtml(m) {
     .map(([l, on, t]) => `<span class="${on ? "on" : ""}" title="${esc(on ? t : "")}">${l}</span>`).join("")}</span>`;
 }
 // The official sheet's "Cantrips & Prepared Spells": level, name, casting time, range, C / R / M, notes.
-function spellsCardHtml(ch) {
-  const list = sheetActions(ch).filter(a => a.kind === "spell").sort((x, y) => (x.spellLevel || 0) - (y.spellLevel || 0));
-  if (!list.length) return "";
+// Its rows (the card and the print sheet): { a, m: spellMeta, note }, cantrips first.
+function spellRows(ch) {
   const always = alwaysPreparedTest(ch);
-  const row = a => {
+  return sheetActions(ch).filter(a => a.kind === "spell").sort((x, y) => (x.spellLevel || 0) - (y.spellLevel || 0)).map(a => {
     const m = spellMeta(a);
-    const note = [a.freeCast ? `free ${freeCastLeft(ch, a)}/${freeCastMax(ch, a)}` : "", always(a) ? "always prepared" : "", m.material].filter(Boolean).join(" · ");
-    return `<button class="splrow" onclick="openAction('${a.id}')"><span class="sp-l">${a.spellLevel ? a.spellLevel : "C"}</span><span class="sp-n">${esc(a.name)}</span>
+    return { a, m, note: [a.freeCast ? `free ${freeCastLeft(ch, a)}/${freeCastMax(ch, a)}` : "", always(a) ? "always prepared" : "", m.material].filter(Boolean).join(" · ") };
+  });
+}
+function spellsCardHtml(ch) {
+  const list = spellRows(ch);
+  if (!list.length) return "";
+  const row = ({ a, m, note }) =>
+    `<button class="splrow" onclick="openAction('${a.id}')"><span class="sp-l">${a.spellLevel ? a.spellLevel : "C"}</span><span class="sp-n">${esc(a.name)}</span>
       <span class="sp-t">${esc(m.time)}</span><span class="sp-r">${esc(m.range)}</span>${crmHtml(m)}<span class="sp-x muted">${esc(note)}</span></button>`;
-  };
   return `<div class="card"><h3>Cantrips &amp; Prepared Spells</h3>
     <div class="splhead muted"><span class="sp-l">Lvl</span><span class="sp-n">Name</span><span class="sp-t">Casting time</span><span class="sp-r">Range</span><span class="crm"><span>C</span><span>R</span><span>M</span></span><span class="sp-x">Notes</span></div>
     ${list.map(row).join("")}</div>`;
@@ -10552,6 +10624,254 @@ async function renderBackups() {
     <div class="btnrow" style="margin-top:14px"><button class="btn" onclick="closeModal()">Close</button></div>`);
 }
 
+/* ---------------- SHARE BY LINK (#18) ---------------- */
+// A character in the link's fragment (#import=…), which browsers never send to a server. Payload = "1"
+// (format version) + "z" (JSON, deflate-raw via CompressionStream, base64url) or "j" (plain JSON in
+// base64url, for browsers without CompressionStream). encodeShare / decodeShare only depend on the
+// streams, so the DM party overview (#25) can reuse them.
+const SHARE_WARN = 8000;   // link length (characters) above which some messengers cut it
+function utf8Bytes(s) {
+  if (typeof TextEncoder === "function") return new TextEncoder().encode(s);
+  const bin = unescape(encodeURIComponent(s)), out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+function binString(bytes) { let s = ""; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return s; }
+function utf8Text(bytes) { return typeof TextDecoder === "function" ? new TextDecoder("utf-8", { fatal: true }).decode(bytes) : decodeURIComponent(escape(binString(bytes))); }
+const b64url = bytes => btoa(binString(bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+function unb64url(s) {
+  const bin = atob(s.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - s.length % 4) % 4)), out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+// Push bytes through a (De)CompressionStream and collect what comes out.
+async function pipeBytes(bytes, ts) {
+  const w = ts.writable.getWriter(); w.write(bytes).catch(() => {}); w.close().catch(() => {});
+  const r = ts.readable.getReader(), parts = []; let n = 0;
+  for (;;) { const { value, done } = await r.read(); if (done) break; parts.push(value); n += value.length; }
+  const out = new Uint8Array(n); let at = 0;
+  for (const p of parts) { out.set(p, at); at += p.length; }
+  return out;
+}
+async function encodeShare(obj, o = {}) {
+  const bytes = utf8Bytes(JSON.stringify(obj));
+  if (o.compress !== false && typeof CompressionStream === "function") {
+    try { return "1z" + b64url(await pipeBytes(bytes, new CompressionStream("deflate-raw"))); } catch (e) { /* no deflate-raw here: plain */ }
+  }
+  return "1j" + b64url(bytes);
+}
+async function decodeShare(payload) {
+  const s = String(payload || "").trim().replace(/[^A-Za-z0-9_-]+$/, ""), kind = s.slice(0, 2), body = s.slice(2);
+  const broken = "The link is broken: part of it is missing (some messengers cut long links). Ask for it again, or for an exported file.";
+  if (!/^1[zj]$/.test(kind) || !body || /[^A-Za-z0-9_-]/.test(body)) throw new Error(/^[02-9]/.test(kind) ? "This link comes from a newer version of the app — update it (reload) and try again." : "This isn't a character link from this app.");
+  let bytes;
+  try { bytes = unb64url(body); } catch (e) { throw new Error(broken); }
+  if (kind === "1z") {
+    if (typeof DecompressionStream !== "function") throw new Error("This browser can't open compressed links — update it, or ask for an exported file instead.");
+    try { bytes = await pipeBytes(bytes, new DecompressionStream("deflate-raw")); } catch (e) { throw new Error(broken); }
+  }
+  try { return JSON.parse(utf8Text(bytes)); } catch (e) { throw new Error(broken); }
+}
+// What goes into the link: the character as an export has it, minus what's big and stays on this device —
+// the portrait, the Log, map pictures (and pins) and long session timelines. The journal only on request.
+function sharePayload(ch, o = {}) {
+  const c = JSON.parse(JSON.stringify(ch));
+  c.portrait = null;
+  if (c.state) c.state.log = [];
+  if (!o.journal) delete c.journal;
+  else if (c.journal) {
+    c.journal.active = null;
+    for (const p of c.journal.places || []) { delete p.map; delete p.pins; }
+    for (const s of c.journal.sessions || []) if (s.events && JSON.stringify(s.events).length > 1500) delete s.events;
+  }
+  return c;
+}
+const hasJournalContent = ch => !!ch.journal && ["sessions", "people", "quests", "places"].some(k => (ch.journal[k] || []).length)
+  || !!ch.journal && (ch.journal.pages || []).some(p => (p.text || "").trim());
+const shareBase = () => String(location.href).split("#")[0];
+const fmtKB = n => n < 1000 ? `${n} characters` : `${(n / 1000).toFixed(1)} KB`;
+const classesLine = c => (c.classes || []).map(x => `${x.cls}${x.subclass ? " (" + x.subclass + ")" : ""} ${x.level}`).join(" / ");
+
+function openShare() { UI.modal = { kind: "share", journal: false, link: "", busy: true }; renderShare(); makeShareLink(); }
+async function makeShareLink() {
+  const m = UI.modal; if (!m || m.kind !== "share") return;
+  const link = shareBase() + "#import=" + await encodeShare(sharePayload(currentChar(), { journal: m.journal }));
+  if (UI.modal !== m) return;
+  m.link = link; m.busy = false; renderShare();
+}
+function shareJournal(on) { UI.modal.journal = !!on; UI.modal.busy = true; renderShare(); makeShareLink(); }
+function renderShare() {
+  const ch = currentChar(), m = UI.modal, n = m.link.length, local = location.protocol === "file:";
+  showModal(`
+    <div class="closebar"><div><h2>🔗 Share ${esc(ch.name)}</h2><span class="muted">A link that carries the whole character. Whoever opens it is asked whether to add it to their app.</span></div>
+      <button onclick="closeModal()">✕</button></div>
+    ${hasJournalContent(ch) ? `<label class="optrow"><input type="checkbox" ${m.journal ? "checked" : ""} onchange="shareJournal(this.checked)">
+      <span><span class="on">Include the journal</span><div class="od">People, places, quests, sessions and pages go along — the link gets longer.</div></span></label>` : ""}
+    <textarea class="sharelink" readonly rows="4" onfocus="this.select()">${esc(m.busy ? "" : m.link)}</textarea>
+    <div class="hint">${m.busy ? "Making the link…" : `Link: ${fmtKB(n)}.`} The portrait, map pictures and the Log stay on this device; nothing goes to a server.</div>
+    ${!m.busy && n > SHARE_WARN ? `<div class="warnbox">This link is long (${fmtKB(n)}). Some messengers cut long links — if it doesn't open, use ••• → Export character instead.</div>` : ""}
+    ${local ? `<div class="warnbox">The app runs from a file on this device, so the link only opens here. Open the app from its web address and share from there.</div>` : ""}
+    <div class="btnrow" style="margin-top:12px">
+      ${typeof navigator !== "undefined" && navigator.share ? `<button class="btn primary" ${m.busy ? "disabled" : ""} onclick="shareLinkNow()">Share…</button>` : ""}
+      <button class="btn${typeof navigator !== "undefined" && navigator.share ? "" : " primary"}" ${m.busy ? "disabled" : ""} onclick="copyShareLink()">Copy link</button>
+      <button class="btn" onclick="closeModal()">Close</button></div>`);
+}
+function shareLinkNow() {
+  const m = UI.modal, ch = currentChar(); if (!m || !m.link) return;
+  navigator.share({ title: `${ch.name} — character`, text: `${ch.name} (${classesLine(ch)})`, url: m.link })
+    .catch(e => { if (!e || e.name !== "AbortError") copyShareLink(); });
+}
+function copyShareLink() {
+  const m = UI.modal; if (!m || !m.link) return;
+  const area = document.querySelector(".sharelink"), manual = () => { if (area) { area.focus(); area.select(); } showToast("Select the link and copy it"); };
+  if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(m.link).then(() => showToast("Link copied"), manual); return; }
+  let ok = false; if (area) { area.select(); try { ok = document.execCommand("copy"); } catch (e) { /* not supported */ } }
+  if (ok) showToast("Link copied"); else manual();
+}
+// Opening a link with #import=…: decode, ask (add / replace / cancel), then import. The fragment is
+// cleared first, so a reload doesn't ask again. Runs at start and when the hash changes.
+async function checkShareLink() {
+  const h = String(location.hash || "");
+  if (!h.startsWith("#import=")) return;
+  let raw = h.slice(8); try { raw = decodeURIComponent(raw); } catch (e) { /* keep as is */ }
+  try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { location.hash = ""; }
+  let c;
+  try { c = await decodeShare(raw); } catch (e) { await uiAlert("Couldn't open the character link", e.message); return; }
+  if (!c || typeof c.name !== "string" || !Array.isArray(c.actions)) { await uiAlert("Couldn't open the character link", "There's no character in it."); return; }
+  const same = DB.characters.find(x => x.id === c.id), lvl = (c.classes || []).reduce((s, x) => s + (+x.level || 0), 0);
+  const buttons = [{ label: "Add as a new character", value: "add", bold: true }];
+  if (same) buttons.push({ label: `Replace ${same.name}`, value: "replace", danger: true });
+  buttons.push({ label: "Cancel", value: null, cancel: true });
+  const how = await ask({ title: "Add this character?", buttons, text: [`${c.name}${lvl ? ` · level ${lvl}` : ""}`, classesLine(c),
+    c.journal ? "With their journal." : "", same ? `You already have ${same.name} — the same character. Replace overwrites your copy (↶ undoes it).` : ""].filter(Boolean).join("\n") });
+  if (how) importShared(c, how);
+}
+function importShared(c, how) {
+  migrateCharacterAll(c);
+  const i = DB.characters.findIndex(x => x.id === c.id);
+  if (how === "replace" && i >= 0) {
+    DB.currentId = c.id; snapshot(`replace ${c.name} from a link`);
+    c.state.log = DB.characters[i].state.log || [];   // the Log stays this device's
+    DB.characters[i] = c;
+    logEvent(c, `Replaced from a shared link`);
+  } else {
+    if (i >= 0) c.id = uid();
+    DB.characters.push(c); DB.currentId = c.id;
+  }
+  saveDB(); render();
+  showToast(how === "replace" ? `${c.name} replaced` : `${c.name} added`);
+}
+
+/* ---------------- PRINT / SAVE AS PDF (#17) ---------------- */
+// A print-only copy of the sheet in #printSheet, laid out like the official 2024 sheet (page 1: who,
+// defences, abilities, attacks, features; page 2: spells, equipment, notes). Filled on beforeprint (so
+// the browser's own Print works too), emptied on afterprint; the screen layout is never touched.
+function printSheetHtml(ch) {
+  const ctx = contextOf(ch, null), pb = profBonus(totalLevel(ch)), sab = spellAbilityFor(ch, null);
+  const box = (label, value, cls = "") => `<div class="ps-box ps-stat ${cls}"><div class="ps-l">${label}</div><div class="ps-v">${value}</div></div>`;
+  const blank = `<span class="ps-blank"></span>`;
+  const dots = n => "○".repeat(n);
+  const adv = st => st.fail ? " (fail)" : st.roll > 0 ? " (ADV)" : st.roll < 0 ? " (DIS)" : "";
+  const sp = sheetSpecies(ch), lin = sheetLineage(ch);
+  const species = lin && sp ? `${lin.name}${/Elf|Gnome/.test(lin.name) ? "" : " " + sp}` : sp || "";
+  const subs = ch.classes.filter(c => c.subclass).map(c => c.subclass).join(" / ");
+  const hd = hitDicePools(ch).map(p => `${p.max}${p.die}`).join(" + ");
+  const ab = a => {
+    const sv = computeStat(ch, "save." + a), prof = saveProfs(ch).includes(a);
+    const skills = Object.keys(SKILLS).filter(n => SKILLS[n] === a).map(n => {
+      const lv = skillLevel(ch, n);
+      return `<div class="ps-row"><span class="ps-dot">${lv === 2 ? "★" : lv ? "●" : "○"}</span><b>${fmtMod(skillMod(ch, n))}</b> ${esc(n)}${adv(computeStat(ch, "skill." + n))}</div>`;
+    }).join("");
+    return `<div class="ps-box ps-ab"><div class="ps-abh">${ABILITY_NAMES[a]}</div>
+      <div class="ps-abn"><span class="ps-mod">${fmtMod(ctx.mods[a])}</span><span class="ps-score">${ch.abilities[a]}</span></div>
+      <div class="ps-row ps-save"><span class="ps-dot">${prof ? "●" : "○"}</span><b>${fmtMod(sv.total)}</b> Saving Throw${adv(sv)}</div>${skills}</div>`;
+  };
+  // features in short form, by where they come from (items go with the equipment)
+  const short = t => { const s = String(t || "").replace(/\s+/g, " ").trim(), m = s.match(/^.{0,140}?[.!?](\s|$)/); return m ? m[0].trim() : s.length > 140 ? s.slice(0, 137) + "…" : s; };
+  const nameOf = x => x.name.replace(/ \(\d+\)$/, "").replace(/ \((?:feat|fighting style)\)$/i, "");
+  const feats = { class: [], species: [], feat: [] };
+  for (const x of [...ch.actions.filter(a => a.kind === "feature"), ...ch.options]) {
+    const s = sourceOf(ch, x); if (s.type === "item" || s.itemId) continue;
+    (feats[s.type] || feats.class).push(x);
+  }
+  const featList = list => list.length ? list.map(x => `<div class="ps-feat"><b>${esc(nameOf(x))}.</b> ${esc(short(x.description))}</div>`).join("") : `<div class="ps-muted">—</div>`;
+  const t = armorTraining(ch), trained = k => !t || t.has(k);
+  const tools = (ch.equipment || []).filter(e => e.prof && !e.gone && !isArmorItem(e) && !libraryWeapon(itemKind(e))).map(e => e.name);
+  const atk = attackRows(ch), spells = spellRows(ch), slots = slotsFor(ch), pact = pactFor(ch);
+  const items = (ch.equipment || []).filter(e => !e.gone);
+  const backstory = ((ch.journal || {}).pages || []).find(p => /backstory/i.test(p.title || "") && (p.text || "").trim());
+  const casting = spells.length || slots.some(n => n) || pact;
+  const page1 = `<section class="ps-page">
+    <div class="ps-top">
+      <div class="ps-box ps-id"><div class="ps-name">${esc(ch.name)}</div>
+        <div class="ps-idgrid"><span><i>Background</i>${esc((ch.origin || {}).background || "")}</span><span><i>Class</i>${esc(ch.classes.map(c => c.cls).join(" / "))}</span>
+          <span><i>Species</i>${esc(species)}</span><span><i>Subclass</i>${esc(subs)}</span></div></div>
+      ${box("Level", totalLevel(ch) + `<div class="ps-sub">XP ${blank}</div>`)}
+      ${box("Armor Class", computeStat(ch, "ac").total + (shieldWorn(ch) ? `<div class="ps-sub">with Shield</div>` : ""))}
+      <div class="ps-box ps-hp"><div class="ps-l">Hit Points</div><div class="ps-hprow"><span><i>Current</i>${blank}</span><span><i>Temp</i>${blank}</span><span><i>Max</i><b>${hpMax(ch)}</b></span></div></div>
+      <div class="ps-box ps-hp"><div class="ps-l">Hit Dice</div><div class="ps-hprow"><span><i>Max</i><b>${esc(hd)}</b></span><span><i>Spent</i>${blank}</span></div></div>
+      <div class="ps-box ps-death"><div class="ps-l">Death Saves</div><div>Successes ${dots(3)}</div><div>Failures ${dots(3)}</div></div>
+    </div>
+    <div class="ps-cols">
+      <div class="ps-abcol">
+        ${box("Proficiency Bonus", fmtMod(pb))}
+        ${["str", "dex", "con"].map(ab).join("")}
+        <div class="ps-box ps-stat"><div class="ps-l">Heroic Inspiration</div><div class="ps-v">☐</div></div>
+      </div>
+      <div class="ps-abcol">${["int", "wis", "cha"].map(ab).join("")}</div>
+      <div class="ps-right">
+        <div class="ps-statline">${box("Initiative", fmtMod(computeStat(ch, "init").total))}${box("Speed", computeStat(ch, "speed").total + " ft")}${box("Size", esc(sizeOf(ch) || "—"))}${box("Passive Perception", passivePerception(ch))}</div>
+        <div class="ps-box"><div class="ps-h">Weapons &amp; Damage Cantrips</div>
+          <table class="ps-table"><tr><th>Name</th><th>Atk / DC</th><th>Damage &amp; type</th><th>Notes</th></tr>
+            ${atk.map(r => `<tr><td>${esc(r.a.name)}</td><td>${esc(r.hit)}</td><td>${esc(r.dmg)}</td><td>${esc(r.note)}</td></tr>`).join("") || `<tr><td colspan="4" class="ps-muted">—</td></tr>`}</table></div>
+        <div class="ps-box ps-feats"><div class="ps-h">Class Features</div><div class="ps-twocol">${featList(feats.class)}</div></div>
+        <div class="ps-pair">
+          <div class="ps-box ps-feats"><div class="ps-h">Species Traits</div>${featList(feats.species)}</div>
+          <div class="ps-box ps-feats"><div class="ps-h">Feats</div>${featList(feats.feat)}</div>
+        </div>
+      </div>
+    </div>
+    <div class="ps-box ps-train"><div class="ps-h">Equipment Training &amp; Proficiencies</div>
+      <div><i>Armor</i> ${[["light", "Light"], ["medium", "Medium"], ["heavy", "Heavy"], ["shield", "Shields"]].map(([k, l]) => `${trained(k) ? "◆" : "◇"} ${l}`).join("   ")}</div>
+      <div><i>Weapons</i> ${esc(weaponTrainingText(ch) || "—")}</div>
+      <div><i>Tools</i> ${esc(tools.join(", ") || "—")}</div>
+    </div>
+  </section>`;
+  const page2 = `<section class="ps-page">
+    <div class="ps-cols2">
+      <div class="ps-left2">
+        ${casting ? `<div class="ps-cast">
+          <div class="ps-box ps-castab"><div><i>Spellcasting ability</i> <b>${ABILITY_NAMES[sab] || ""}</b></div>
+            <div><i>Modifier</i> <b>${fmtMod(ctx.spellMod)}</b></div><div><i>Spell save DC</i> <b>${ctx.dc}</b></div><div><i>Spell attack bonus</i> <b>${fmtMod(ctx.spellMod + ctx.pb)}</b></div></div>
+          <div class="ps-box ps-slots"><div class="ps-h">Spell Slots</div>
+            ${slots.some(n => n) ? `<div class="ps-slotgrid">${slots.map((n, i) => n ? `<span>Level ${i + 1}: <b>${n}</b> ${"◇".repeat(n)}</span>` : "").join("")}</div>` : ""}
+            ${pact ? `<div>Pact Magic: <b>${pact.n}</b> × level ${pact.lvl} ${"◇".repeat(pact.n)} <span class="ps-muted">(Short Rest)</span></div>` : ""}
+            ${!slots.some(n => n) && !pact ? `<div class="ps-muted">None</div>` : ""}</div>
+        </div>
+        <div class="ps-box"><div class="ps-h">Cantrips &amp; Prepared Spells</div>
+          <table class="ps-table ps-spells"><tr><th>Lvl</th><th>Name</th><th>Casting time</th><th>Range</th><th>C R M</th><th>Notes</th></tr>
+            ${spells.map(({ a, m, note }) => `<tr><td>${a.spellLevel || "C"}</td><td>${esc(a.name)}</td><td>${esc(m.time)}</td><td>${esc(m.range)}</td>
+              <td class="ps-crm">${[["C", m.conc], ["R", m.ritual], ["M", m.material]].map(([l, on]) => on ? `<b>${l}</b>` : `<span>${l}</span>`).join(" ")}</td><td>${esc(note)}</td></tr>`).join("")}</table></div>` : ""}
+        <div class="ps-box ps-notes${casting ? "" : " tall"}"><div class="ps-h">Notes</div><div class="ps-pre">${esc(ch.notes || "")}</div></div>
+      </div>
+      <div class="ps-right2">
+        ${backstory ? `<div class="ps-box"><div class="ps-h">Backstory &amp; Personality</div><div class="ps-pre">${esc(String(backstory.text).slice(0, 1500))}${backstory.text.length > 1500 ? "…" : ""}</div></div>` : ""}
+        <div class="ps-box"><div class="ps-l">Alignment</div><div>${esc((ch.origin || {}).alignment || "") || blank}</div></div>
+        <div class="ps-box"><div class="ps-h">Languages</div><div>${esc((ch.languages || []).join(", ") || "—")}</div></div>
+        <div class="ps-box"><div class="ps-h">Equipment</div>
+          ${items.map(e => `<div class="ps-item">${esc(e.name)}${e.qty > 1 ? ` ×${e.qty}` : ""}${+e.bonus ? ` +${e.bonus}` : ""}${e.equipped && (isArmorItem(e) || libraryWeapon(itemKind(e))) ? ` <span class="ps-muted">· ${isArmorItem(e) ? "worn" : "equipped"}</span>` : ""}${e.attuned ? ` <span class="ps-muted">· attuned</span>` : ""}</div>`).join("") || `<div class="ps-muted">—</div>`}
+          <div class="ps-l" style="margin-top:6px">Magic Item Attunement</div>
+          ${[0, 1, 2].map(i => { const e = items.filter(x => x.attuned)[i]; return `<div class="ps-item">◇ ${e ? esc(e.name) : blank}</div>`; }).join("")}</div>
+        <div class="ps-box"><div class="ps-h">Coins</div><div class="ps-coins">${["cp", "sp", "ep", "gp", "pp"].map(k => `<span><i>${k.toUpperCase()}</i><b>${(ch.coins || {})[k] || 0}</b></span>`).join("")}</div></div>
+      </div>
+    </div>
+  </section>`;
+  return page1 + page2;
+}
+function fillPrintSheet() { const el = document.getElementById("printSheet"); if (el && DB && currentChar()) el.innerHTML = printSheetHtml(currentChar()); }
+function clearPrintSheet() { const el = document.getElementById("printSheet"); if (el) el.innerHTML = ""; }
+function printSheet() { fillPrintSheet(); try { window.print(); } catch (e) { showToast("Printing isn't possible here — use the browser's Share or Print menu."); } }
+
 async function menuAction(what) {
   $("#menuPanel").classList.add("hidden");
   const ch = currentChar();
@@ -10575,6 +10895,10 @@ async function menuAction(what) {
     download("dnd-party.json", JSON.stringify(Object.keys(maps).length ? { characters: DB.characters, maps } : { characters: DB.characters }, null, 2));
   } else if (what === "copy") {
     showCopyBox(Object.keys(mapsOf([ch])).length ? `${ch.name} (without map pictures)` : ch.name, JSON.stringify(ch, null, 2));
+  } else if (what === "share") {
+    openShare();
+  } else if (what === "print") {
+    printSheet();
   } else if (what === "paste") {
     importPasted();
   } else if (what === "import") {
@@ -10587,6 +10911,12 @@ async function menuAction(what) {
   }
 }
 
+// Every per-character migration in order: a character from a file, pasted text or a link (#18) may come
+// from any older version. All idempotent. A new migrateCharacterVn goes here too.
+function migrateCharacterAll(c) {
+  for (const f of [migrateCharacterV5, migrateCharacterV6, migrateCharacterV7, migrateCharacterV8, migrateCharacterV9,
+    migrateCharacterV10, migrateCharacterV11, migrateCharacterV12]) f(c);
+}
 function importJson(text) {
   let data;
   try { data = JSON.parse(text); } catch (e) { uiAlert("Not a valid JSON file", "Use a file (or text) exported from this app."); return; }
@@ -10597,14 +10927,7 @@ function importJson(text) {
     if (!c || !c.name || !Array.isArray(c.actions)) continue;
     if (c.mapImages) { takeMaps(c.mapImages); delete c.mapImages; }
     if (DB.characters.some(x => x.id === c.id)) c.id = uid();
-    migrateCharacterV5(c);
-    migrateCharacterV6(c);
-    migrateCharacterV7(c);
-    migrateCharacterV8(c);
-    migrateCharacterV9(c);
-    migrateCharacterV10(c);
-    migrateCharacterV11(c);
-    migrateCharacterV12(c);
+    migrateCharacterAll(c);
     DB.characters.push(c); DB.currentId = c.id; count++;
   }
   saveDB(); render();
@@ -10654,6 +10977,8 @@ function init() {
   addEventListener("resize", () => placeTabLens(true));
   addEventListener("keydown", e => { if (e.key === "Escape" && UI.modal) closeModal(); });
   watchEdits();
+  addEventListener("beforeprint", fillPrintSheet); addEventListener("afterprint", clearPrintSheet);   // #17
+  addEventListener("hashchange", checkShareLink);                                                       // #18
   document.addEventListener("touchstart", () => {}, { passive: true });   // lets iOS Safari show :active press states
   $("#charSelect").addEventListener("change", e => { DB.currentId = e.target.value; UI.editActionId = UI.editOptionId = null; saveDB(); render(); });
   $("#menuBtn").addEventListener("click", e => { e.stopPropagation(); $("#menuPanel").classList.toggle("hidden"); });
@@ -10666,6 +10991,7 @@ function init() {
   });
   render();
   placeTabLens(true);
+  checkShareLink();                                                     // a #import= link (#18)
   initBackups().then(() => { if (UI.tab === "sheet") renderSheet(); }).catch(() => {});
   loadMaps().then(() => { if (UI.tab === "journal") renderJournal(); return sweepMaps(); }).catch(() => {});   // map pictures   // persistent storage, automatic file
 }
