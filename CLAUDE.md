@@ -253,6 +253,10 @@ Decisions already made with the user (don't relitigate):
   (`takeMaps`); snapshots leave them out. Viewer: `openMap` → `renderMap` (`showModal(html, {wide:true})`),
   `MAPVIEW` = { s, tx, ty, fitS } with the pure `mapFit`/`mapZoom`/`mapClamp`/`mapToFrac`; pointer
   handlers `mapDown`/`mapMove`/`mapUp` (pan, pinch, pin drag in edit mode, double-tap) → `mapTap`.
+  Pin picker (a new pin, or a pin's "↔ Change place" = `mapRelinkStart`/`mapRelinkPin`, the pin keeps its spot):
+  one search, `mapPickListHtml` over `mapPinCands` (not this place, not one it lies in, not one already pinned
+  here) + "＋ New place"; Enter = the place of exactly that name, else a new one. No autofocus on touch (the
+  keyboard would cover the list).
 - "What do I need": `d20Need(target, bonus, roll, attack)` (a total ≥ DC/AC succeeds; attacks: nat 1
   misses, nat 20 hits; saves/checks have no automatic results). The roll bar's "vs DC" (`UI.nextDC`,
   cleared after one roll like ADV/DIS) puts a need tag on every save/skill and ✓/✗ in the roll;
