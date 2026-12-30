@@ -261,8 +261,10 @@ Decisions already made with the user (don't relitigate):
   v9 = armor into the inventory via `migrateCharacterV9()` (a typed AC that differs → "AC adjustment" option),
   v10 = weapon actions linked to inventory rows via `migrateCharacterV10()`,
   v11 = attackExtra N + damage +N → the item's `bonus`, pure "+N" item options folded in, options that point
-  only at one item's attacks attached to it (`migrateCharacterV11()`);
-  JSON import runs all of them). There is no `initExtra` any more: bonuses are options with modifiers.
+  only at one item's attacks attached to it (`migrateCharacterV11()`),
+  v12 = repair of v7's guess: `inferSource` matched feats by prefix (Shield spell → "feat: Shield Master", Light →
+  "Lightly Armored"); it now compares `featBaseName`s exactly, and `migrateCharacterV12()` re-guesses a feat source
+  that only starts with the item's name; JSON import and backup restore run all of them). There is no `initExtra` any more: bonuses are options with modifiers.
 - Every library entry carries `page` (printed PHB page; class/subclass features too).
 - Library coverage: all 38 weapons (incl. Musket and Pistol), all 12 armors (Shield is a
   checkbox), all 75 feats,

@@ -1072,10 +1072,27 @@ check("level-1 AC: Fighter 16, Cleric 14, Barbarian 14, Monk 15, Wizard 11, Pala
   check("after a rest: Cleric long yes, short no; Wizard 5 short = Memorize Spell; Bard never",
     prepareAfterRest(m, "long").join() === "Cleric: any of them" && !prepareAfterRest(m, "short").length
     && /Memorize Spell/.test(prepareAfterRest(seedWizard(), "short").join()) && !prepareAfterRest(mc([{ cls: "Bard", subclass: "", level: 3 }]), "long").length);
+  // v7's source guess matched feats by prefix (Shield spell → "feat: Shield Master"); v12 repairs stored sheets
+  {
+    const w7 = seedWizard(); migrateCharacterV7(w7);
+    const sh = w7.actions.find(a => a.name === "Shield");
+    check("v7 guess: the Shield spell is a spell, not the Shield Master feat", sh && sh.source.type === "spell" && sh.source.name === "Shield");
+    check("v7 guess: feats are still found by their plain name", inferSource(w7, { name: "Alert", tags: [] }).name === "Alert"
+      && inferSource(w7, { name: "Sharpshooter (feat)", tags: [] }).type === "feat" && inferSource(w7, { name: "Archery (fighting style)", tags: [] }).name === "Archery");
+    sh.source = { type: "feat", name: "Shield Master" };                                   // what migrated sheets carry
+    w7.actions.push({ id: "mi", name: "Guidance", kind: "spell", tags: [], source: { type: "feat", name: "Magic Initiate" } });
+    w7.actions.push({ id: "lt", name: "Light", kind: "spell", spellLevel: 0, tags: [], source: { type: "feat", name: "Lightly Armored" } });
+    w7.options.push({ id: "smf", name: "Shield Master (feat)", tags: [], source: { type: "feat", name: "Shield Master" } });
+    migrateCharacterV12(w7); migrateCharacterV12(w7);
+    check("v12: Shield and Light back to spells; a real feat spell and the feat itself untouched; idempotent",
+      sh.source.type === "spell" && sh.source.name === "Shield" && w7.actions.find(a => a.id === "lt").source.type === "spell" && w7.actions.find(a => a.id === "mi").source.name === "Magic Initiate"
+      && w7.options.find(o => o.id === "smf").source.name === "Shield Master");
+    check("v12: Shield counts as a prepared spell again (not always prepared)", !alwaysPreparedTest(w7)(sh));
+  }
   // Wizard: the spellbook is the Wizard's spell actions; copying adds an unprepared one
   const wz = seedWizard(); migrateCharacterV7(wz);
   const ws = preparePlan(wz).sections[0];
-  check("Wizard: spellbook = its 4 level 1+ spells (Shield counts — not the 'Shield Master' feat the migration guessed)", ws.book === 4 && ws.prepared === 4 && ws.wantBook === 14
+  check("Wizard: spellbook = its 4 level 1+ spells (Shield counts: a spell, not the Shield Master feat)", ws.book === 4 && ws.prepared === 4 && ws.wantBook === 14
     && !ws.rows.some(r => r.level > 0 && !wz.actions.some(a => a.name === r.name)) && ws.copyable.some(s => s.name === "Sleep"));
   const sleep = copyToSpellbook(wz, "Sleep");
   check("copy Sleep into the spellbook: unprepared until ticked", sleep && sleep.unprepared && preparePlan(wz).sections[0].book === 5
