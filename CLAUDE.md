@@ -195,6 +195,12 @@ Decisions already made with the user (don't relitigate):
   C / R / M via `spellMeta` — the action's own `range`/`ritual`/`material`, else the library's —
   and `crmHtml`, also in the Actions list). `material` on 20 library spells = a required material
   (cost or consumed; read off the PHB "Components" lines with the column split).
+  The cards' rows come from `attackRows(ch)` / `spellRows(ch)`, which the print sheet reuses.
+- Print / Save as PDF (#17, header menu "🖨"): `printSheetHtml(ch)` fills the print-only `#printSheet`
+  (`fillPrintSheet` on `beforeprint`, `clearPrintSheet` on `afterprint`, so the browser's own Print works
+  too); `@media print` hides everything else. Page 1 / 2 follow the official sheet (who · AC · HP / Hit Dice
+  boxes · abilities with saves + skills · attacks · features in short form by `source` · training; spellcasting ·
+  slots · spells · equipment · coins · notes). Only computed values (`computeStat`, `attackRows`, `spellRows`).
 - Backups (#19, header menu "💾 Backups", `openBackups` → async `renderBackups`, which awaits IDB):
   `saveBackupNow` downloads `backupPayload()` and sets `DB.settings.lastBackup`; `backupDue(settings,
   lastSessionEnd, now)` (pure) drives `backupBannerHtml` above the combat bar (7 days, or a journal
@@ -207,6 +213,13 @@ Decisions already made with the user (don't relitigate):
   the file and it returns a promise (false = cancelled → `saveBackupNow` doesn't count it); a failing
   download → `showCopyBox(title, text, failed)`. Text round trip without map pictures: "📋 Copy character
   as text" / Backups "Copy as text" (`copyBackupText`) ↔ "📋 Import pasted text" (`importPasted` → `importJson`).
+- Share by link (#18, header menu "🔗"): `#import=` + `encodeShare(sharePayload(ch, {journal}))` — payload
+  "1z" (deflate-raw via CompressionStream, base64url) or "1j" (plain, old browsers); `decodeShare` throws plain
+  messages (cut-off link, newer format). `sharePayload` drops portrait, Log, map pictures / pins and long session
+  timelines; the journal only with the dialog's checkbox (off). `checkShareLink()` (start + `hashchange`)
+  clears the fragment, asks Add / Replace (same id; snapshot, keeps this device's Log) / Cancel, then
+  `importShared` → `migrateCharacterAll` (the one list of per-character migrations, also used by `importJson`).
+  encode / decode are meant for the DM overview (#25) too.
 - Journal (#45, docs/plan-journal.md): its own page (`renderJournal`, `UI.jtab`, bottom bar). `ch.journal`
   (`journalOf` creates it) holds sessions / people / quests / places / pages. While a session runs
   (`startSession`/`endSession`, `activeSession`), `logEvent` also writes into it (`journalEvent`) and
@@ -240,6 +253,10 @@ Decisions already made with the user (don't relitigate):
   (`takeMaps`); snapshots leave them out. Viewer: `openMap` → `renderMap` (`showModal(html, {wide:true})`),
   `MAPVIEW` = { s, tx, ty, fitS } with the pure `mapFit`/`mapZoom`/`mapClamp`/`mapToFrac`; pointer
   handlers `mapDown`/`mapMove`/`mapUp` (pan, pinch, pin drag in edit mode, double-tap) → `mapTap`.
+  Pin picker (a new pin, or a pin's "↔ Change place" = `mapRelinkStart`/`mapRelinkPin`, the pin keeps its spot):
+  one search, `mapPickListHtml` over `mapPinCands` (not this place, not one it lies in, not one already pinned
+  here) + "＋ New place"; Enter = the place of exactly that name, else a new one. No autofocus on touch (the
+  keyboard would cover the list).
 - "What do I need": `d20Need(target, bonus, roll, attack)` (a total ≥ DC/AC succeeds; attacks: nat 1
   misses, nat 20 hits; saves/checks have no automatic results). The roll bar's "vs DC" (`UI.nextDC`,
   cleared after one roll like ADV/DIS) puts a need tag on every save/skill and ✓/✗ in the roll;

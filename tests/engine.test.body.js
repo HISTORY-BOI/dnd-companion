@@ -1194,5 +1194,28 @@ check("level-1 AC: Fighter 16, Cleric 14, Barbarian 14, Monk 15, Wizard 11, Pala
   delete PORTRAITS.cache.p1;
 }
 
-console.log(fails ? `\n${fails} FAILURES` : "\nALL TESTS PASSED");
-process.exit(fails ? 1 : 0);
+// --- share by link (#18): async (CompressionStream), so it runs before the summary ---
+const shareChecks = (async () => {
+  const syl = seedCharacters()[0];
+  syl.name = "Fëanor «the Bold» 🗡";
+  const p = sharePayload(syl);
+  check("share payload: no portrait, no Log, no journal by default", p.portrait === null && p.state.log.length === 0 && !("journal" in p) && syl.portrait);
+  const z = await encodeShare(p), j = await encodeShare(p, { compress: false });
+  check("encode: compressed '1z' where CompressionStream exists, plain '1j' on request; both base64url", z.startsWith("1z") && j.startsWith("1j") && /^[A-Za-z0-9_-]+$/.test(z + j) && z.length < j.length);
+  check("decode: both round-trip exactly (non-ASCII names too)", JSON.stringify(await decodeShare(z)) === JSON.stringify(p) && JSON.stringify(await decodeShare(j)) === JSON.stringify(p));
+  check("decode: trailing punctuation from a messenger is ignored", JSON.stringify(await decodeShare(z + ").")) === JSON.stringify(p));
+  const why = async s => { try { await decodeShare(s); return "no error"; } catch (e) { return e.message; } };
+  check("decode: a cut-off link says it's broken", /broken/.test(await why(z.slice(0, z.length >> 1))) && /broken/.test(await why(j.slice(0, j.length >> 1))));
+  check("decode: not a link / a newer format say so", /isn't a character link/.test(await why("hello")) && /newer version/.test(await why("2zAAAA")));
+  check("seed links stay well under the long-link warning", (await Promise.all(seedCharacters().map(c => encodeShare(sharePayload(c))))).every(s => s.length < SHARE_WARN / 2));
+  syl.journal = { sessions: [{ id: "s1", n: 1, events: Array.from({ length: 80 }, (_, i) => ({ t: i, msg: "a long timeline entry " + i })) }],
+    active: "s1", people: [{ id: "p1", name: "Brom" }], quests: [], pages: [], places: [{ id: "pl", name: "Waterdeep", map: { id: "m1", w: 10, h: 10 }, pins: [{ id: "x", x: 0.5, y: 0.5, placeId: "pl" }] }] };
+  const pj = sharePayload(syl, { journal: true });
+  check("with the journal: people kept; map, pins, running session and a long timeline left out", pj.journal.people[0].name === "Brom" && !pj.journal.places[0].map
+    && !pj.journal.places[0].pins && pj.journal.active === null && !pj.journal.sessions[0].events && syl.journal.places[0].map);
+})();
+
+shareChecks.catch(e => { fails++; console.log("EXCEPTION:", e && e.message); }).then(() => {
+  console.log(fails ? `\n${fails} FAILURES` : "\nALL TESTS PASSED");
+  process.exit(fails ? 1 : 0);
+});
