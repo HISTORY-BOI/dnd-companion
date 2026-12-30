@@ -55,7 +55,13 @@ refer back to them; add new ideas at the end of their section with the next free
 
 - [ ] **17. Print / PDF view** — print CSS laid out like the official 2024 sheet.
 - [ ] **18. Share by link / QR** — compressed JSON in the URL fragment, no server.
-- [ ] **19. Automatic backups** — keep the last N snapshots in localStorage, "restore yesterday".
+- [x] **19. Automatic backups** — keep the last N snapshots in localStorage, "restore yesterday".
+  *Shipped:* header menu "💾 Backups". A dated backup file (all characters, journals, settings) with
+  a reminder on the sheet after 7 days or once a session has ended since; restore adds the missing
+  characters or replaces them all. Chrome/Edge on a computer can keep one file up to date by itself
+  (File System Access). Inside the browser: one snapshot a day, the last 10, in IndexedDB (this
+  undoes mistakes; it doesn't survive clearing site data), and the browser is asked to keep storage
+  persistent.
 - [ ] **46. Sync across devices (and the party) via Cloudflare Workers** — the same characters on phone
   and laptop, later shared with the party. *(Researched 2026-12-23.)*
   - **Backend:** a tiny Cloudflare Worker (~50–100 lines, free `*.workers.dev` address) in front of

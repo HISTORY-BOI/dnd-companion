@@ -674,6 +674,8 @@ textarea.jpage { min-height: 50vh; margin-top: 6px; }
 .splrow .sp-l { font-weight: 700; color: var(--ink-soft); text-align: center; } .splrow .sp-n { font-weight: 600; }
 .splrow .sp-t, .splrow .sp-r { font-size: 13px; } .splrow .sp-x, .splhead .sp-x { font-size: 12px; }
 @media (max-width: 560px) { .splhead .sp-x, .splrow .sp-x, .splhead .sp-t, .splrow .sp-t { display: none; } .splhead, .splrow { grid-template-columns: 26px minmax(0, 1.6fr) minmax(0, 1fr) 54px; } }
+.backupbar { background: rgba(255,149,0,.13); border-radius: 12px; padding: 8px 12px; margin: 0 0 10px; font-size: 14px; }
+label.btn input[type=file] { display: none; }
 .needline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; margin: 10px 0 4px; }
 .needline input { width: 60px; }
 .rollout b.hit { color: var(--good); } .rollout b.miss { color: var(--accent); }
@@ -751,6 +753,7 @@ code { background: var(--bg2); border-radius: 5px; padding: 0 5px; font-size: 13
     <button data-menu="new">＋ New character</button>
     <button data-menu="audit">✓ Check against the rules</button>
     <button data-menu="arrange">⇅ Arrange the sheet</button>
+    <button data-menu="backups">💾 Backups</button>
     <button data-menu="duplicate">⧉ Duplicate character</button>
     <button data-menu="export">⬇ Export character</button>
     <button data-menu="exportAll">⬇ Export all</button>
@@ -3667,7 +3670,7 @@ function passivePerception(ch) {
   return 10 + st.total + 5 * st.roll;
 }
 
-function saveDB() { localStorage.setItem(STORE_KEY, JSON.stringify(DB)); }
+function saveDB() { localStorage.setItem(STORE_KEY, JSON.stringify(DB)); if (typeof scheduleBackup === "function") scheduleBackup(); }
 
 function loadDB() {
   try {
@@ -5405,6 +5408,7 @@ function renderSheet() {
   const logHtml = ch.state.log.map(l => `<div>${esc(l.msg)}</div>`).join("") || `<span class="muted">Nothing yet — use an action!</span>`;
 
   $("#view-sheet").innerHTML = `
+    ${backupBannerHtml()}
     ${combatBarHtml(ch)}
     <div class="card namecard">
       ${ch.portrait ? `<img class="portrait" src="${ch.portrait}" alt="Portrait of ${esc(ch.name)}">` : `<div class="portrait placeholder">⚔️</div>`}
@@ -9047,6 +9051,178 @@ function questsCardHtml(ch) {
   return `<div class="card"><h3>Open quests</h3>${open.map(q => `<button class="jquest" onclick="jGo('quests','${q.id}')">☐ ${esc(q.title || "Untitled")}${q.giver ? ` <span class="muted">— ${esc(q.giver)}</span>` : ""}</button>`).join("")}</div>`;
 }
 
+// --- Backups (#19, and against a cleared browser) ----------------------------------------------
+// Everything lives in localStorage — clearing the browser's data wipes it, and anything else the
+// browser keeps (IndexedDB) with it. Real protection is a file outside the browser:
+//  · "Save backup" downloads a dated file (iPhone: into Files / iCloud Drive); a reminder shows when
+//    the last one is over a week old or a session ended since.
+//  · Chrome/Edge on a computer: pick a backup file once, the app rewrites it after every change.
+//  · Daily snapshots inside the browser undo yesterday's mistake (gone if the browser is cleared).
+//  · navigator.storage.persist() asks the browser not to evict the data on its own.
+const BACKUP = { timer: 0, handle: null, status: "", lastWrite: 0 };
+const SNAPSHOT_KEEP = 10;
+function backupPayload() {
+  return { app: "dnd-companion", version: DB.version, savedAt: new Date().toISOString(), characters: DB.characters, settings: DB.settings };
+}
+function backupFileName() { const d = new Date(); return `dnd-companion-backup-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}.json`; }
+// Is a backup reminder due? Pure: settings (lastBackup, backupSnooze), the newest session end, now.
+function backupDue(settings, lastSessionEnd, now) {
+  const last = settings.lastBackup || 0;
+  if ((settings.backupSnooze || 0) > now) return false;
+  if (settings.autoBackupFile && settings.autoBackupOk) return false;      // the automatic file covers it
+  if (lastSessionEnd && lastSessionEnd > last) return true;                 // played since the last backup
+  return now - last > 7 * 24 * 3600 * 1000;
+}
+function lastSessionEnd() {
+  return DB.characters.reduce((m, c) => Math.max(m, ...((c.journal || {}).sessions || []).map(s => s.ended || 0)), 0);
+}
+function saveBackupNow() {
+  download(backupFileName(), JSON.stringify(backupPayload(), null, 1));
+  DB.settings.lastBackup = Date.now(); delete DB.settings.backupSnooze;
+  saveDB(); render();
+  showToast("Backup saved — keep the file somewhere safe (Files, iCloud Drive, a USB stick)");
+}
+function snoozeBackup() { DB.settings.backupSnooze = Date.now() + 3 * 24 * 3600 * 1000; saveDB(); render(); }
+function backupBannerHtml() {
+  if (!DB.characters.length || !backupDue(DB.settings, lastSessionEnd(), Date.now())) return "";
+  const last = DB.settings.lastBackup;
+  const ago = last ? Math.max(1, Math.round((Date.now() - last) / 86400000)) : 0;
+  return `<div class="backupbar">💾 ${last ? `Last backup ${ago} day${ago === 1 ? "" : "s"} ago` : "No backup yet"}${lastSessionEnd() > (last || 0) ? " — you played since" : ""}.
+    <span class="btnrow" style="display:inline-flex;margin-left:6px"><button class="btn small primary" onclick="saveBackupNow()">Save backup</button><button class="btn small" onclick="snoozeBackup()">Later</button></span></div>`;
+}
+// Restore: replace everything, or only add the characters this browser doesn't have.
+function restoreBackup(text, mode) {
+  let data;
+  try { data = JSON.parse(text); } catch (e) { return { error: "That isn't a backup file (not JSON)." }; }
+  const list = Array.isArray(data) ? data : data.characters;
+  if (!Array.isArray(list) || !list.length) return { error: "No characters in that file." };
+  for (const c of list) [migrateCharacterV5, migrateCharacterV6, migrateCharacterV7, migrateCharacterV8, migrateCharacterV9, migrateCharacterV10, migrateCharacterV11].forEach(f => f(c));
+  if (mode === "replace") {
+    DB.characters = list; DB.currentId = list[0].id;
+    if (data.settings) DB.settings = Object.assign({}, DB.settings, data.settings, { lastBackup: DB.settings.lastBackup });
+  } else {
+    const have = new Set(DB.characters.map(c => c.id));
+    const add = list.filter(c => !have.has(c.id));
+    DB.characters.push(...add);
+    if (add.length) DB.currentId = add[0].id;
+    saveDB(); render();
+    return { added: add.length, skipped: list.length - add.length };
+  }
+  saveDB(); render();
+  return { replaced: list.length };
+}
+function restoreFromFile(file, mode) {
+  if (!file) return;
+  const r = new FileReader();
+  r.onload = () => {
+    if (mode === "replace" && !confirm("Replace ALL characters in this browser with the ones from the backup?")) return;
+    const res = restoreBackup(r.result, mode);
+    alert(res.error || (res.replaced ? `Restored ${res.replaced} character(s).` : `Added ${res.added} character(s)${res.skipped ? `, ${res.skipped} already here` : ""}.`));
+    closeModal();
+  };
+  r.readAsText(file);
+}
+
+// --- tiny IndexedDB helpers (snapshots, the backup file's handle). Missing IndexedDB = no-ops. ---
+function idb() {
+  return new Promise((ok, no) => {
+    if (typeof indexedDB === "undefined") return no(new Error("no IndexedDB"));
+    const req = indexedDB.open("dnd-companion", 1);
+    req.onupgradeneeded = () => req.result.createObjectStore("kv");
+    req.onsuccess = () => ok(req.result); req.onerror = () => no(req.error);
+  });
+}
+async function idbGet(key) { const db = await idb(); return new Promise(ok => { const r = db.transaction("kv").objectStore("kv").get(key); r.onsuccess = () => ok(r.result); r.onerror = () => ok(undefined); }); }
+async function idbSet(key, val) { const db = await idb(); return new Promise(ok => { const t = db.transaction("kv", "readwrite"); t.objectStore("kv").put(val, key); t.oncomplete = () => ok(true); t.onerror = () => ok(false); }); }
+// Keep one snapshot per day, the newest SNAPSHOT_KEEP days. Pure.
+function rotateSnapshots(list, snap) {
+  const day = snap.savedAt.slice(0, 10);
+  return [snap, ...(list || []).filter(s => s.savedAt.slice(0, 10) !== day)].slice(0, SNAPSHOT_KEEP);
+}
+async function takeSnapshot() {
+  try { await idbSet("snapshots", rotateSnapshots(await idbGet("snapshots"), backupPayload())); } catch (e) { /* no IndexedDB */ }
+}
+async function restoreSnapshot(i) {
+  const list = await idbGet("snapshots").catch(() => null);
+  const s = (list || [])[i];
+  if (!s || !confirm(`Go back to the snapshot of ${new Date(s.savedAt).toLocaleString()}? Changes since then are lost.`)) return;
+  restoreBackup(JSON.stringify(s), "replace"); closeModal();
+}
+
+// --- automatic backup file (File System Access API: Chrome / Edge on a computer) ---
+const canAutoFile = () => typeof window !== "undefined" && "showSaveFilePicker" in window;
+async function chooseBackupFile() {
+  try {
+    BACKUP.handle = await window.showSaveFilePicker({ suggestedName: "dnd-companion-backup.json", types: [{ description: "Backup", accept: { "application/json": [".json"] } }] });
+    await idbSet("backupHandle", BACKUP.handle);
+    DB.settings.autoBackupFile = BACKUP.handle.name; DB.settings.autoBackupOk = true;
+    await writeBackupFile(); saveDB(); renderBackups();
+  } catch (e) { /* cancelled */ }
+}
+async function resumeBackupFile() {
+  try {
+    BACKUP.handle = BACKUP.handle || await idbGet("backupHandle");
+    if (BACKUP.handle && (await BACKUP.handle.requestPermission({ mode: "readwrite" })) === "granted") { DB.settings.autoBackupOk = true; await writeBackupFile(); saveDB(); render(); }
+  } catch (e) { /* no file */ }
+}
+function stopBackupFile() { delete DB.settings.autoBackupFile; delete DB.settings.autoBackupOk; BACKUP.handle = null; idbSet("backupHandle", null).catch(() => {}); saveDB(); renderBackups(); }
+async function writeBackupFile() {
+  if (!BACKUP.handle) return;
+  try {
+    if ((await BACKUP.handle.queryPermission({ mode: "readwrite" })) !== "granted") { DB.settings.autoBackupOk = false; return; }
+    const w = await BACKUP.handle.createWritable();
+    await w.write(JSON.stringify(backupPayload(), null, 1)); await w.close();
+    BACKUP.lastWrite = Date.now(); DB.settings.lastBackup = BACKUP.lastWrite; DB.settings.autoBackupOk = true;
+    localStorage.setItem(STORE_KEY, JSON.stringify(DB));
+  } catch (e) { DB.settings.autoBackupOk = false; }
+}
+// Called by saveDB: rewrite the automatic file 5 s after the last change; one snapshot a day.
+function scheduleBackup() {
+  if (!DB || !DB.settings) return;
+  if (DB.settings.autoBackupFile && BACKUP.handle) { clearTimeout(BACKUP.timer); BACKUP.timer = setTimeout(writeBackupFile, 5000); }
+  const today = new Date().toISOString().slice(0, 10);
+  if (BACKUP.snapDay !== today) { BACKUP.snapDay = today; takeSnapshot(); }
+}
+async function initBackups() {
+  try { if (navigator.storage && navigator.storage.persist && !(await navigator.storage.persisted())) BACKUP.persisted = await navigator.storage.persist(); else BACKUP.persisted = navigator.storage ? await navigator.storage.persisted() : false; } catch (e) { BACKUP.persisted = false; }
+  if (DB.settings.autoBackupFile && canAutoFile()) {
+    try { BACKUP.handle = await idbGet("backupHandle"); DB.settings.autoBackupOk = !!BACKUP.handle && (await BACKUP.handle.queryPermission({ mode: "readwrite" })) === "granted"; } catch (e) { DB.settings.autoBackupOk = false; }
+  }
+}
+
+function openBackups() { UI.modal = { kind: "backups" }; renderBackups(); }
+async function renderBackups() {
+  if (!UI.modal || UI.modal.kind !== "backups") return;
+  const snaps = await idbGet("snapshots").catch(() => null) || [];
+  const last = DB.settings.lastBackup;
+  const iphone = /iPhone|iPad/.test(navigator.userAgent || "");
+  showModal(`
+    <div class="closebar"><div><h2>💾 Backups</h2><span class="muted">Everything is stored in this browser — clearing its data deletes it. Keep a copy outside.</span></div>
+      <button onclick="closeModal()">✕</button></div>
+    <h3>Backup file</h3>
+    <div class="hint">${last ? `Last backup: ${new Date(last).toLocaleString()}` : "No backup yet."} A file with all characters, journals and settings — put it in Files, iCloud Drive or Dropbox.</div>
+    <div class="btnrow" style="margin:8px 0"><button class="btn primary" onclick="saveBackupNow()">⬇ Save backup now</button></div>
+    <h3 style="margin-top:12px">Automatic backup file</h3>
+    ${canAutoFile() ? (DB.settings.autoBackupFile
+      ? `<div class="hint">Writing to <b>${esc(DB.settings.autoBackupFile)}</b> a few seconds after every change${BACKUP.lastWrite ? ` · last at ${new Date(BACKUP.lastWrite).toLocaleTimeString()}` : ""}.</div>
+         ${DB.settings.autoBackupOk ? "" : `<div class="warnbox">The browser needs your OK again for this file. <button class="btn small" onclick="resumeBackupFile()">Resume automatic backup</button></div>`}
+         <div class="btnrow"><button class="btn small" onclick="chooseBackupFile()">Choose another file</button><button class="btn small danger" onclick="stopBackupFile()">Stop</button></div>`
+      : `<div class="hint">Pick a file once (e.g. in a cloud-synced folder) and the app rewrites it after every change.</div>
+         <div class="btnrow"><button class="btn" onclick="chooseBackupFile()">Choose a backup file…</button></div>`)
+      : `<div class="hint">Not possible in this browser${iphone ? " (iPhone and iPad don't let web apps write files on their own)" : ""} — Chrome or Edge on a computer can. Here, save a backup after each session; the app reminds you.</div>`}
+    ${iphone ? `<div class="hint">📱 <b>iPhone tip:</b> add the app to the Home Screen (Share → Add to Home Screen). Safari deletes the data of websites you haven't opened for 7 days; Home Screen apps are spared.</div>` : ""}
+    <div class="hint">Storage: ${BACKUP.persisted ? "✓ the browser keeps this data (persistent)" : "the browser may clear this data when space runs low"}.</div>
+    <h3 style="margin-top:12px">Snapshots in this browser</h3>
+    <div class="hint">One per day, the last ${SNAPSHOT_KEEP} days — to undo a mistake (a deleted character). They're gone too if the browser data is cleared.</div>
+    ${snaps.length ? snaps.map((s, i) => `<div class="itempart"><span class="grow">${esc(new Date(s.savedAt).toLocaleString())} · ${s.characters.length} character${s.characters.length === 1 ? "" : "s"}</span><button class="btn small" onclick="restoreSnapshot(${i})">Go back to this</button></div>`).join("") : `<div class="hint">None yet.</div>`}
+    <h3 style="margin-top:12px">Restore from a backup file</h3>
+    <div class="btnrow">
+      <label class="btn small">Add missing characters<input type="file" accept=".json,application/json" class="hidden" onchange="restoreFromFile(this.files[0], 'add')"></label>
+      <label class="btn small danger">Replace everything<input type="file" accept=".json,application/json" class="hidden" onchange="restoreFromFile(this.files[0], 'replace')"></label>
+    </div>
+    <div class="btnrow" style="margin-top:14px"><button class="btn" onclick="closeModal()">Close</button></div>`);
+}
+
 function menuAction(what) {
   $("#menuPanel").classList.add("hidden");
   const ch = currentChar();
@@ -9056,6 +9232,8 @@ function menuAction(what) {
     openAudit();
   } else if (what === "arrange") {
     toggleArrange(true);
+  } else if (what === "backups") {
+    openBackups();
   } else if (what === "duplicate") {
     const c = JSON.parse(JSON.stringify(ch)); c.id = uid(); c.name += " (copy)";
     DB.characters.push(c); DB.currentId = c.id; saveDB(); render();
@@ -9119,6 +9297,7 @@ function init() {
   });
   render();
   placeTabLens(true);
+  initBackups().then(() => { if (UI.tab === "sheet") renderSheet(); }).catch(() => {});   // persistent storage, automatic file
 }
 if (typeof document !== "undefined" && document.readyState !== "loading") init();
 else if (typeof document !== "undefined") document.addEventListener("DOMContentLoaded", init);

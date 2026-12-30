@@ -186,6 +186,14 @@ Decisions already made with the user (don't relitigate):
   C / R / M via `spellMeta` — the action's own `range`/`ritual`/`material`, else the library's —
   and `crmHtml`, also in the Actions list). `material` on 20 library spells = a required material
   (cost or consumed; read off the PHB "Components" lines with the column split).
+- Backups (#19, header menu "💾 Backups", `openBackups` → async `renderBackups`, which awaits IDB):
+  `saveBackupNow` downloads `backupPayload()` and sets `DB.settings.lastBackup`; `backupDue(settings,
+  lastSessionEnd, now)` (pure) drives `backupBannerHtml` above the combat bar (7 days, or a journal
+  session ended since; "Later" = `backupSnooze` 3 days; off while the automatic file works);
+  `restoreBackup(text, "add"|"replace")` runs the migrations. `saveDB` calls `scheduleBackup`: one
+  snapshot a day into IndexedDB (`rotateSnapshots`, pure, keeps `SNAPSHOT_KEEP`), and with a chosen
+  file (Chrome/Edge, `showSaveFilePicker`, handle kept in IDB) a rewrite 5 s after the last change.
+  Snapshots live in the same browser storage, so only the file protects against cleared data.
 - Journal (#45, docs/plan-journal.md): its own page (`renderJournal`, `UI.jtab`, bottom bar). `ch.journal`
   (`journalOf` creates it) holds sessions / people / quests / places / pages. While a session runs
   (`startSession`/`endSession`, `activeSession`), `logEvent` also writes into it (`journalEvent`) and

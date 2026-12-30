@@ -919,6 +919,20 @@ check("multiclass Rogue 1: skill, 2 Expertise, Thieves' Cant + 1 language", vm.c
   check("Detect Magic: Concentration and Ritual, no required material", dm.conc && dm.ritual && !dm.material);
 }
 
+// Backups: when to remind, snapshot rotation
+{
+  const D = 24 * 3600 * 1000, now = Date.parse("2026-12-30T12:00:00Z");
+  check("reminder: never backed up → due; 2 days ago → not; 8 days ago → due",
+    backupDue({}, 0, now) && !backupDue({ lastBackup: now - 2 * D }, 0, now) && backupDue({ lastBackup: now - 8 * D }, 0, now));
+  check("reminder: a session ended since the last backup → due; snoozed or automatic file → not",
+    backupDue({ lastBackup: now - D }, now - 3600e3, now) && !backupDue({ lastBackup: now - D, backupSnooze: now + D }, now - 3600e3, now)
+    && !backupDue({ lastBackup: now - 9 * D, autoBackupFile: "x.json", autoBackupOk: true }, 0, now));
+  let list = [];
+  for (let k = 0; k < 14; k++) list = rotateSnapshots(list, { savedAt: new Date(now + k * D).toISOString(), characters: [] });
+  list = rotateSnapshots(list, { savedAt: new Date(now + 13 * D + 3600e3).toISOString(), characters: [1] });
+  check("snapshots: one per day, the newest 10, the same day replaced", list.length === 10 && list[0].characters.length === 1 && new Set(list.map(s => s.savedAt.slice(0, 10))).size === 10);
+}
+
 // Official-sheet sections: size, identity, weapon training
 {
   const e = buildCharacter(elf());

@@ -15,7 +15,7 @@ const G = expr => w.eval(expr);
 let fails = 0;
 const check = (name, cond, extra) => { if (!cond) { fails++; console.log("FAIL:", name, extra ?? ""); } else console.log("ok:", name); };
 
-setTimeout(() => {
+setTimeout(async () => {
   try {
     check("no window errors on load", errors.length === 0, errors);
     check("char select has 4 seeds", d.querySelectorAll("#charSelect option").length === 4);
@@ -831,6 +831,31 @@ setTimeout(() => {
     G(`UI.tab = "edit"; UI.editTab = "character"; render()`); w.updChar("size", "Small"); G(`UI.tab = "sheet"; render()`);
     check("Edit → Character: Size → shown on the name card", /Small/.test(d.querySelector("#view-sheet .namecard").textContent));
     G(`delete currentChar().size; saveDB(); render()`);
+
+    // backups: file, reminder, restore
+    w.URL.createObjectURL = () => "blob:x"; w.URL.revokeObjectURL = () => {};
+    G(`DB.currentId = DB.characters.find(c => c.name.startsWith("Sylas")).id; delete DB.settings.lastBackup; delete DB.settings.backupSnooze; UI.tab = "sheet"; render()`);
+    check("no backup yet → a reminder on the sheet", /No backup yet/.test((d.querySelector("#view-sheet .backupbar") || {}).textContent || ""));
+    w.menuAction("backups"); await new Promise(r => setTimeout(r, 20));
+    check("Backups dialog from the menu (file, automatic file note, snapshots, restore)", /Save backup now/.test(d.querySelector("#modalRoot").textContent) && /Restore from a backup file/.test(d.querySelector("#modalRoot").textContent) && /Chrome or Edge on a computer/.test(d.querySelector("#modalRoot").textContent));
+    let downloaded = null; w.eval(`window.__dl = []; window.__d = download; download = (f, t) => { window.__dl.push([f, t]); }`);
+    w.saveBackupNow();
+    downloaded = G("window.__dl[0]");
+    check("Save backup now: a dated file with all characters; reminder gone", /^dnd-companion-backup-\d{4}-\d\d-\d\d\.json$/.test(downloaded[0]) && JSON.parse(downloaded[1]).characters.length === G("DB.characters.length") && !d.querySelector("#view-sheet .backupbar"));
+    w.closeModal();
+    G(`(() => { const c = currentChar(); journalOf(c).sessions.unshift({ id: "sx", n: 99, title: "", date: todayIso(), started: Date.now() - 1000, ended: Date.now() + 5, recap: "", next: "", events: [], stats: {} }); saveDB(); render(); })()`);
+    check("a session ended since the backup → reminder again", /you played since/.test((d.querySelector("#view-sheet .backupbar") || {}).textContent || ""));
+    w.snoozeBackup();
+    check("Later: snoozed", !d.querySelector("#view-sheet .backupbar"));
+    const backupText = downloaded[1], n0 = G("DB.characters.length");
+    G(`DB.characters = DB.characters.slice(0, 1); DB.currentId = DB.characters[0].id; saveDB(); render()`);
+    const added = G(`restoreBackup(${JSON.stringify(backupText)}, "add")`);
+    check("restore, add missing: the deleted characters come back, the kept one isn't doubled", added.added === n0 - 1 && G("DB.characters.length") === n0);
+    G(`DB.characters.push(blankCharacter("Extra")); saveDB()`);
+    const rep = G(`restoreBackup(${JSON.stringify(backupText)}, "replace")`);
+    check("restore, replace: exactly the backup's characters", rep.replaced === n0 && G("DB.characters.length") === n0 && !G(`DB.characters.some(c => c.name === "Extra")`));
+    check("restore: a broken file is refused", !!G(`restoreBackup("not json", "add").error`));
+    w.eval(`download = window.__d`);
 
     // phase 5: dice, prepared line, audit
     w.menuAction("new"); go("abilities"); w.crPickMethod("roll"); w.crRoll();
