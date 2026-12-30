@@ -907,6 +907,18 @@ check("multiclass Rogue 1: skill, 2 Expertise, Thieves' Cant + 1 language", vm.c
   check("audit: masteries not chosen → warning", auditCharacter(mk("Rogue", 3)).some(x => x.area === "Weapon Mastery" && x.level === "warn"));
 }
 
+// Spell details: required materials, C / R / M
+{
+  check("20 library spells with a required material (Revivify: diamond 300+ GP, consumed)", SPELL_LIBRARY.filter(s => s.material).length === 20
+    && /diamond worth 300\+ GP, consumed/.test(SPELL_LIBRARY.find(s => s.name === "Revivify").material));
+  const w = seedWizard();
+  const old = spellFromLibrary("Bless", w); delete old.material; delete old.range; delete old.ritual;
+  const m = spellMeta(old);
+  check("old Bless action: material, range and C from the library", /Holy Symbol worth 5\+ GP/.test(m.material) && m.range === "30 ft" && m.conc && !m.ritual);
+  const dm = spellMeta(spellFromLibrary("Detect Magic", w));
+  check("Detect Magic: Concentration and Ritual, no required material", dm.conc && dm.ritual && !dm.material);
+}
+
 // Official-sheet sections: size, identity, weapon training
 {
   const e = buildCharacter(elf());

@@ -664,6 +664,16 @@ textarea.jpage { min-height: 50vh; margin-top: 6px; }
 .atkrow.inactive { opacity: .5; }
 .atkrow .atk-n { font-weight: 600; } .atkrow .atk-x, .atkhead .atk-x { font-size: 12px; }
 @media (max-width: 480px) { .atkhead .atk-x, .atkrow .atk-x { display: none; } .atkhead, .atkrow { grid-template-columns: minmax(0, 1.4fr) 64px minmax(0, 1.6fr); } }
+.crm { display: inline-flex; gap: 2px; vertical-align: 1px; }
+.crm > span { width: 16px; height: 16px; display: inline-grid; place-items: center; border-radius: 4px; font-size: 10px; font-weight: 700; color: var(--pip-empty); box-shadow: inset 0 0 0 1px var(--line); }
+.crm > span.on { background: var(--ink); color: var(--bg); box-shadow: none; }
+.splhead .crm > span { box-shadow: none; color: var(--ink-soft); }
+.splhead, .splrow { display: grid; grid-template-columns: 30px minmax(0, 1.6fr) minmax(0, .9fr) minmax(0, .9fr) 54px minmax(0, 1.2fr); gap: 8px; align-items: center; }
+.splhead { font-size: 11px; text-transform: uppercase; letter-spacing: .03em; padding-bottom: 4px; box-shadow: 0 .5px 0 var(--line); }
+.splrow { width: 100%; text-align: left; background: none; border: none; font: inherit; font-size: 14px; color: var(--ink); padding: 7px 0; cursor: pointer; box-shadow: 0 .5px 0 var(--line); }
+.splrow .sp-l { font-weight: 700; color: var(--ink-soft); text-align: center; } .splrow .sp-n { font-weight: 600; }
+.splrow .sp-t, .splrow .sp-r { font-size: 13px; } .splrow .sp-x, .splhead .sp-x { font-size: 12px; }
+@media (max-width: 560px) { .splhead .sp-x, .splrow .sp-x, .splhead .sp-t, .splrow .sp-t { display: none; } .splhead, .splrow { grid-template-columns: 26px minmax(0, 1.6fr) minmax(0, 1fr) 54px; } }
 .needline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; margin: 10px 0 4px; }
 .needline input { width: 60px; }
 .rollout b.hit { color: var(--good); } .rollout b.miss { color: var(--accent); }
@@ -1609,6 +1619,8 @@ const CLASS_LIBRARY = {
 // level 0-3 — what this party can actually cast. `classes` is for the filter in
 // the spell picker; `description` is the short version, `procedure` the "what do
 // I roll" line shown in the resolution steps.
+// `material`: a required material component — one with a cost or consumed, which a component pouch or
+// spellcasting focus can't replace (PHB 2024, read off the "Components" lines; the M on the sheet).
 const SPELL_LIBRARY = [
   /* ================= CANTRIPS ================= */
   { name: "Acid Splash", page: 239, level: 0, school: "Evocation", classes: ["wizard"], time: "action", range: "60 ft", duration: "Instantaneous",
@@ -1711,7 +1723,7 @@ const SPELL_LIBRARY = [
     attack: "save", saveAbility: "wis", saveHalf: false, damage: [{ expr: "1d8", type: "necrotic" }], damageScale: "cantrip",
     description: "WIS save or 1d8 Necrotic — 1d12 instead if the target is already wounded.",
     procedure: "WIS save vs. your spell DC. Roll 1d8 per die shown, or swap to d12s if the target is missing any Hit Points." },
-  { name: "True Strike", page: 336, level: 0, school: "Divination", classes: ["wizard"], time: "action", range: "Self", duration: "Instantaneous",
+  { name: "True Strike", page: 336, material: "a weapon you're proficient with, worth 1+ CP", level: 0, school: "Divination", classes: ["wizard"], time: "action", range: "Self", duration: "Instantaneous",
     attack: "attack",
     description: "One weapon attack that uses your spellcasting ability, dealing Radiant or the weapon's damage. Extra 1d6 Radiant at level 5.",
     procedure: "Attack with the weapon you cast this with, but use your spellcasting modifier for the attack and damage rolls. Extra Radiant damage: 1d6 at level 5, 2d6 at 11, 3d6 at 17." },
@@ -1733,7 +1745,7 @@ const SPELL_LIBRARY = [
     attack: "save", saveAbility: "cha", saveHalf: false, count: 3, countLabel: "creatures", upcast: { mode: "count" },
     description: "Up to three creatures: CHA save or subtract 1d4 from their attack rolls and saves.",
     procedure: "Each target makes a CHA save vs. DC {DC}. Those that fail subtract 1d4 from every attack roll and save while the spell lasts." },
-  { name: "Bless", page: 247, level: 1, school: "Enchantment", classes: ["cleric", "paladin"], time: "action", range: "30 ft", duration: "Concentration, 1 min", conc: true,
+  { name: "Bless", page: 247, material: "a Holy Symbol worth 5+ GP", level: 1, school: "Enchantment", classes: ["cleric", "paladin"], time: "action", range: "30 ft", duration: "Concentration, 1 min", conc: true,
     attack: "none", count: 3, countLabel: "creatures", upcast: { mode: "count" },
     description: "Up to three creatures add 1d4 to attack rolls and saving throws.",
     procedure: "No roll to cast. Each blessed creature adds 1d4 to every attack roll and saving throw until the spell ends.",
@@ -1742,7 +1754,7 @@ const SPELL_LIBRARY = [
     attack: "save", saveAbility: "wis", saveHalf: false, count: 1, countLabel: "creatures", upcast: { mode: "count" },
     description: "One Humanoid: WIS save or Charmed and Friendly for 1 hour.",
     procedure: "WIS save vs. DC {DC} — with Advantage if you or your allies are fighting it. It ends if you damage the target, and then it knows." },
-  { name: "Chromatic Orb", page: 249, level: 1, school: "Evocation", classes: ["wizard"], time: "action", range: "90 ft", duration: "Instantaneous",
+  { name: "Chromatic Orb", page: 249, material: "a diamond worth 50+ GP", level: 1, school: "Evocation", classes: ["wizard"], time: "action", range: "90 ft", duration: "Instantaneous",
     attack: "attack", damage: [{ expr: "3d8", type: "fire" }], upcast: { mode: "dice", expr: "1d8", type: "fire" },
     description: "Ranged spell attack, 3d8 of a type you choose (Acid, Cold, Fire, Lightning, Poison, Thunder). Doubles on the d8s make it leap.",
     procedure: "Choose the damage type (change it on the damage row). Ranged spell attack; on a hit, apply the damage. If two or more d8s match, the orb leaps to another target within 30 ft — new attack roll, new damage. It can leap only with a level 2+ slot, at most once per slot level." },
@@ -1818,7 +1830,7 @@ const SPELL_LIBRARY = [
     attack: "none", count: 5, countLabel: "falling creatures",
     description: "Reaction when someone falls: up to five creatures descend at 60 ft per round and take no fall damage.",
     procedure: "Reaction taken when you or a creature you can see within 60 ft falls." },
-  { name: "Find Familiar", page: 272, level: 1, school: "Conjuration", classes: ["wizard"], time: "none", range: "10 ft", duration: "Instantaneous", ritual: true,
+  { name: "Find Familiar", page: 272, material: "burning incense worth 10+ GP, consumed", level: 1, school: "Conjuration", classes: ["wizard"], time: "none", range: "10 ft", duration: "Instantaneous", ritual: true,
     attack: "none",
     description: "A CR 0 Beast-shaped spirit serves you: telepathy within 100 ft, shared senses, and it can deliver touch spells. 1 hour or Ritual.",
     procedure: "The familiar rolls its own Initiative and can't attack. Bonus Action to see through its eyes. It can deliver your touch spells with its Reaction." },
@@ -1847,7 +1859,7 @@ const SPELL_LIBRARY = [
     attack: "none",
     description: "Mark a creature as your quarry: +1d6 Force whenever you hit it with an attack roll, and Advantage on WIS (Perception or Survival) checks to find it.",
     procedure: "Then toggle \"Hunter's Mark: marked target\" on attacks against it. If it drops to 0 HP, a Bonus Action moves the mark to a new creature. A higher slot only extends the Concentration: level 3–4 up to 8 hours, 5+ up to 24 hours." },
-  { name: "Illusory Script", page: 288, level: 1, school: "Illusion", classes: ["wizard"], time: "none", range: "Touch", duration: "10 days", ritual: true,
+  { name: "Illusory Script", page: 288, material: "ink worth 10+ GP, consumed", level: 1, school: "Illusion", classes: ["wizard"], time: "none", range: "Touch", duration: "10 days", ritual: true,
     attack: "none",
     description: "Writing only chosen readers can understand; others see gibberish. 1 minute or Ritual.",
     procedure: "No roll. Truesight sees through it." },
@@ -1868,7 +1880,7 @@ const SPELL_LIBRARY = [
     attack: "none", damage: [{ expr: "1d4+1", type: "force" }], count: 3, countLabel: "darts", upcast: { mode: "count" },
     description: "Three darts hit automatically, each 1d4+1 Force. Split them as you like. +1 dart per slot level above 1.",
     procedure: "No attack roll — the darts always hit. Roll damage per dart (or roll once and multiply, if your table plays it that way)." },
-  { name: "Protection from Evil and Good", page: 309, level: 1, school: "Abjuration", classes: ["cleric", "paladin", "wizard"], time: "action", range: "Touch", duration: "Concentration, 10 min", conc: true,
+  { name: "Protection from Evil and Good", page: 309, material: "a flask of Holy Water worth 25+ GP, consumed", level: 1, school: "Abjuration", classes: ["cleric", "paladin", "wizard"], time: "action", range: "Touch", duration: "Concentration, 10 min", conc: true,
     attack: "none",
     description: "Aberrations, Celestials, Elementals, Fey, Fiends and Undead have Disadvantage attacking the target, which also can't be Charmed, Frightened or possessed by them.",
     procedure: "No roll. It protects only against those creature types." },
@@ -1950,7 +1962,7 @@ const SPELL_LIBRARY = [
     attack: "attack", damage: [{ expr: "1d10", type: "piercing" }, { expr: "2d6", type: "cold" }], upcast: { mode: "dice", expr: "1d6", type: "cold" },
     description: "Ranged spell attack for 1d10 Piercing, then it explodes: DEX save or 2d6 Cold to the target and everyone within 5 ft.",
     procedure: "Make a ranged spell attack — the 1d10 Piercing only lands on a hit. The shard explodes either way: the target and each creature within 5 ft make a DEX save vs. DC {DC} or take the Cold damage." },
-  { name: "Identify", page: 287, level: 1, school: "Divination", classes: ["wizard"], time: "none", range: "Touch", duration: "Instantaneous", ritual: true,
+  { name: "Identify", page: 287, material: "a pearl worth 100+ GP", level: 1, school: "Divination", classes: ["wizard"], time: "none", range: "Touch", duration: "Instantaneous", ritual: true,
     attack: "none",
     description: "Learn a magic item's properties, Attunement and charges, or which spells affect a creature. 1 minute or Ritual.",
     procedure: "No roll. Needs a pearl worth 100+ GP, which isn't consumed." },
@@ -1973,7 +1985,7 @@ const SPELL_LIBRARY = [
     attack: "none",
     description: "Aquatic Adaptation, Change Appearance, or Natural Weapons (1d6 + spellcasting modifier, counts as magical).",
     procedure: "No roll to cast. Magic action on later turns to switch between the three options." },
-  { name: "Arcane Lock", page: 242, level: 2, school: "Abjuration", classes: ["wizard"], time: "action", range: "Touch", duration: "Until dispelled",
+  { name: "Arcane Lock", page: 242, material: "gold dust worth 25+ GP, consumed", level: 2, school: "Abjuration", classes: ["wizard"], time: "action", range: "Touch", duration: "Until dispelled",
     attack: "none",
     description: "Magically lock a door, window, gate, container or hatch. Costs 25+ GP of gold dust.",
     procedure: "No roll. You and creatures you name can still open it; a password you set unlocks it for 1 minute." },
@@ -1981,7 +1993,7 @@ const SPELL_LIBRARY = [
     attack: "none",
     description: "Bonus Action: spend one or two Hit Point Dice and heal their total + your spellcasting modifier.",
     procedure: "Roll one or two unexpended Hit Point Dice (they are spent) and regain the total + {MOD}. One extra die per slot level above 2." },
-  { name: "Augury", page: 244, level: 2, school: "Divination", classes: ["cleric", "wizard"], time: "none", range: "Self", duration: "Instantaneous", ritual: true,
+  { name: "Augury", page: 244, material: "divinatory tokens worth 25+ GP", level: 2, school: "Divination", classes: ["cleric", "wizard"], time: "none", range: "Self", duration: "Instantaneous", ritual: true,
     attack: "none",
     description: "An omen — Weal, Woe, both, or Indifference — about a plan for the next 30 minutes. 1 minute or Ritual.",
     procedure: "No roll; the DM picks the omen. Needs divinatory tokens worth 25+ GP." },
@@ -2001,7 +2013,7 @@ const SPELL_LIBRARY = [
     attack: "none", damage: [{ expr: "4d4", type: "slashing" }], upcast: { mode: "dice", expr: "2d4", type: "slashing" },
     description: "A 5-ft Cube of spinning daggers: 4d4 Slashing, no save, once per turn per creature.",
     procedure: "No attack roll and no save — anything in the Cube, entering it, or ending its turn there takes the damage (once per turn). Magic action on later turns to teleport the Cube up to 30 ft." },
-  { name: "Continual Flame", page: 256, level: 2, school: "Evocation", classes: ["cleric", "wizard"], time: "action", range: "Touch", duration: "Until dispelled",
+  { name: "Continual Flame", page: 256, material: "ruby dust worth 50+ GP, consumed", level: 2, school: "Evocation", classes: ["cleric", "wizard"], time: "action", range: "Touch", duration: "Until dispelled",
     attack: "none",
     description: "A heatless, fuel-less flame: Bright Light 20 ft, Dim Light 20 ft beyond. Consumes 50+ GP of ruby dust.",
     procedure: "No roll. It can be covered but not smothered or quenched." },
@@ -2041,7 +2053,7 @@ const SPELL_LIBRARY = [
     attack: "save", saveAbility: "dex", saveHalf: true, damage: [{ expr: "2d6", type: "fire" }], upcast: { mode: "dice", expr: "1d6", type: "fire" },
     description: "A rolling 5-ft sphere of fire: DEX save for 2d6 Fire, half on a success, to anyone ending their turn within 5 ft.",
     procedure: "Bonus Action to roll it up to 30 ft. Rolling it into a creature's space forces the save immediately and stops the sphere for the turn." },
-  { name: "Gentle Repose", page: 278, level: 2, school: "Necromancy", classes: ["cleric", "paladin", "wizard"], time: "action", range: "Touch", duration: "10 days", ritual: true,
+  { name: "Gentle Repose", page: 278, material: "2 Copper Pieces, consumed", level: 2, school: "Necromancy", classes: ["cleric", "paladin", "wizard"], time: "action", range: "Touch", duration: "10 days", ritual: true,
     attack: "none",
     description: "A corpse is protected from decay and can't become Undead.",
     procedure: "No roll. Days under this spell don't count against the time limit of Raise Dead and similar spells." },
@@ -2073,7 +2085,7 @@ const SPELL_LIBRARY = [
     attack: "none",
     description: "Sense the direction to a familiar object within 1,000 ft.",
     procedure: "No roll. You must have seen the specific object within 30 ft at least once, or you can seek the nearest object of a kind. Any thickness of lead blocks it." },
-  { name: "Magic Mouth", page: 295, level: 2, school: "Illusion", classes: ["wizard"], time: "none", range: "30 ft", duration: "Until dispelled", ritual: true,
+  { name: "Magic Mouth", page: 295, material: "jade dust worth 10+ GP, consumed", level: 2, school: "Illusion", classes: ["wizard"], time: "none", range: "30 ft", duration: "Until dispelled", ritual: true,
     attack: "none",
     description: "Implant a 25-word message in an object, spoken when a trigger you set occurs. 1 minute or Ritual.",
     procedure: "No roll. Consumes 10+ GP of jade dust." },
@@ -2154,7 +2166,7 @@ const SPELL_LIBRARY = [
     attack: "save", saveAbility: "wis", saveHalf: false,
     description: "WIS save or the target is Charmed and pursues a reasonable course of action you describe in 25 words or fewer.",
     procedure: "WIS save vs. DC {DC}. It ends if you or your allies damage the target, or when the suggested activity is done." },
-  { name: "Warding Bond", page: 340, level: 2, school: "Abjuration", classes: ["cleric", "paladin"], time: "action", range: "Touch", duration: "1 hour",
+  { name: "Warding Bond", page: 340, material: "a pair of platinum rings worth 50+ GP each, worn by you and the target", level: 2, school: "Abjuration", classes: ["cleric", "paladin"], time: "action", range: "Touch", duration: "1 hour",
     attack: "none",
     description: "A bonded ally gains +1 AC and saves and Resistance to all damage — but you take the same damage it takes.",
     procedure: "No roll. Needs two platinum rings worth 50+ GP each, worn by both of you. It ends if you drop to 0 HP or separate by more than 60 ft." },
@@ -2192,7 +2204,7 @@ const SPELL_LIBRARY = [
     attack: "none",
     description: "Roll 1d6 at the end of each of your turns; on 4-6 you slip into the Ethereal Plane until your next turn.",
     procedure: "No Concentration. While Ethereal you can't be touched by anything on this plane — and can't affect it. You return to a space within 10 ft of where you left." },
-  { name: "Clairvoyance", page: 250, level: 3, school: "Divination", classes: ["cleric", "wizard"], time: "none", range: "1 mile", duration: "Concentration, 10 min", conc: true,
+  { name: "Clairvoyance", page: 250, material: "a focus worth 100+ GP (a jeweled horn or a glass eye)", level: 3, school: "Divination", classes: ["cleric", "wizard"], time: "none", range: "1 mile", duration: "Concentration, 10 min", conc: true,
     attack: "none",
     description: "An invisible sensor lets you see or hear a familiar or obvious location. Casting time 10 minutes.",
     procedure: "No roll. Bonus Action to switch between seeing and hearing. Needs a focus worth 100+ GP." },
@@ -2240,7 +2252,7 @@ const SPELL_LIBRARY = [
     attack: "none",
     description: "A willing creature becomes a misty cloud: Fly Speed 10 ft, hovering, squeezes through gaps, Resistance to nonmagical B/P/S.",
     procedure: "No roll. It can't attack, cast spells, speak or manipulate objects while in this form." },
-  { name: "Glyph of Warding", page: 279, level: 3, school: "Abjuration", classes: ["cleric", "wizard"], time: "none", range: "Touch", duration: "Until dispelled or triggered",
+  { name: "Glyph of Warding", page: 279, material: "powdered diamond worth 200+ GP, consumed", level: 3, school: "Abjuration", classes: ["cleric", "wizard"], time: "none", range: "Touch", duration: "Until dispelled or triggered",
     attack: "save", saveAbility: "dex", saveHalf: true, damage: [{ expr: "5d8", type: "acid" }],
     description: "A trap glyph: Explosive Runes (5d8 of a chosen type in a 20-ft Sphere) or a stored spell. Casting time 1 hour, 200+ GP of diamond dust.",
     procedure: "Explosive Runes: everyone in the 20-ft Sphere makes a DEX save vs. DC {DC} — choose Acid, Cold, Fire, Lightning or Thunder. +1d8 per slot level above 3. Spell Glyph instead stores a spell of the slot's level or lower." },
@@ -2256,7 +2268,7 @@ const SPELL_LIBRARY = [
     attack: "save", saveAbility: "dex", saveHalf: true, damage: [{ expr: "8d6", type: "lightning" }], upcast: { mode: "dice", expr: "1d6", type: "lightning" },
     description: "100-ft × 5-ft Line: DEX save, 8d6 Lightning, half on a success. +1d6 per slot level above 3.",
     procedure: "Everyone in the Line makes a DEX save vs. DC {DC}. Fail = full damage, success = half." },
-  { name: "Magic Circle", page: 293, level: 3, school: "Abjuration", classes: ["cleric", "paladin", "wizard"], time: "none", range: "10 ft", duration: "1 hour",
+  { name: "Magic Circle", page: 293, material: "salt and powdered silver worth 100+ GP, consumed", level: 3, school: "Abjuration", classes: ["cleric", "paladin", "wizard"], time: "none", range: "10 ft", duration: "1 hour",
     attack: "none",
     description: "A 10-ft-radius, 20-ft-tall Cylinder that Celestials, Elementals, Fey, Fiends or Undead can't cross. Casting time 1 minute, 100+ GP of silver.",
     procedure: "No roll. It can be inverted to trap such creatures inside instead. Upcast: +1 hour per slot level above 3." },
@@ -2272,7 +2284,7 @@ const SPELL_LIBRARY = [
     attack: "none",
     description: "Merge into stone with your equipment, undetectable by nonmagical senses.",
     procedure: "No roll. Action or Ritual. You can't see out, and Perception checks to hear have Disadvantage." },
-  { name: "Nondetection", page: 302, level: 3, school: "Abjuration", classes: ["wizard"], time: "action", range: "Touch", duration: "8 hours",
+  { name: "Nondetection", page: 302, material: "diamond dust worth 25+ GP, consumed", level: 3, school: "Abjuration", classes: ["wizard"], time: "action", range: "Touch", duration: "8 hours",
     attack: "none",
     description: "Hide a creature, place or object (up to 10 ft) from Divination spells and scrying sensors.",
     procedure: "No roll. Consumes 25+ GP of diamond dust." },
@@ -2288,7 +2300,7 @@ const SPELL_LIBRARY = [
     attack: "none",
     description: "End all curses on one creature or object.",
     procedure: "No roll. A cursed magic item keeps its curse, but Attunement breaks so it can be discarded." },
-  { name: "Revivify", page: 312, level: 3, school: "Necromancy", classes: ["cleric", "paladin"], time: "action", range: "Touch", duration: "Instantaneous",
+  { name: "Revivify", page: 312, material: "a diamond worth 300+ GP, consumed", level: 3, school: "Necromancy", classes: ["cleric", "paladin"], time: "action", range: "Touch", duration: "Instantaneous",
     attack: "none",
     description: "A creature dead for less than a minute returns with 1 Hit Point. Consumes a 300+ GP diamond.",
     procedure: "No roll. It can't revive death from old age or restore missing body parts." },
@@ -2316,11 +2328,11 @@ const SPELL_LIBRARY = [
     attack: "save", saveAbility: "con", saveHalf: false,
     description: "A 20-ft-radius Sphere, Heavily Obscured: CON save or Poisoned and unable to take an action or Bonus Action that turn.",
     procedure: "A creature that starts its turn in the Sphere makes a CON save vs. DC {DC}. Strong wind disperses the cloud." },
-  { name: "Summon Fey", page: 326, level: 3, school: "Conjuration", classes: ["wizard"], time: "action", range: "90 ft", duration: "Concentration, 1 hour", conc: true,
+  { name: "Summon Fey", page: 326, material: "a gilded flower worth 300+ GP", level: 3, school: "Conjuration", classes: ["wizard"], time: "action", range: "90 ft", duration: "Concentration, 1 hour", conc: true,
     attack: "none",
     description: "A Fey Spirit ally (Fuming, Mirthful or Tricksy) that acts on your turn. Needs a 300+ GP gilded flower.",
     procedure: "No roll. It uses the Fey Spirit stat block and obeys your commands; it acts right after your turn." },
-  { name: "Summon Undead", page: 328, level: 3, school: "Necromancy", classes: ["wizard"], time: "action", range: "90 ft", duration: "Concentration, 1 hour", conc: true,
+  { name: "Summon Undead", page: 328, material: "a gilded skull worth 300+ GP", level: 3, school: "Necromancy", classes: ["wizard"], time: "action", range: "90 ft", duration: "Concentration, 1 hour", conc: true,
     attack: "none",
     description: "An Undead Spirit ally (Ghostly, Putrid or Skeletal). Needs a 300+ GP gilded skull.",
     procedure: "No roll. It uses the Undead Spirit stat block and obeys your commands." },
@@ -4134,6 +4146,7 @@ function spellFromLibrary(name, ch) {
     concentration: !!sp.conc, tags,
     description: `${sp.level ? "Level " + sp.level : "Cantrip"} ${sp.school} · ${sp.range}${sp.duration ? " · " + sp.duration : ""}${sp.ritual ? " · Ritual" : ""} — ${sp.description}`,
     procedure: sp.procedure, spellClass: own ? own.cls : "", source: { type: "spell", name: sp.name },
+    range: sp.range || "", ritual: !!sp.ritual, material: sp.material || undefined,
     effect: sp.effect ? JSON.parse(JSON.stringify(sp.effect)) : undefined
   });
 }
@@ -5522,6 +5535,7 @@ function renderSheet() {
     </div>
 
     ${slotHtml || freeHtml ? `<div class="card"><h3>${slotHtml ? "Spell Slots" : "Free Casts"}</h3>${slotHtml}${freeHtml}${preparedLineHtml(ch)}</div>` : ""}
+    ${spellsCardHtml(ch)}
 
     ${useResources() ? `<div class="card"><h3>Resources</h3>${resHtml}</div>` : ""}
 
@@ -6421,6 +6435,32 @@ function attacksCardHtml(ch) {
     <div class="atkhead muted"><span class="atk-n">Name</span><span class="atk-b">Atk / DC</span><span class="atk-d">Damage &amp; type</span><span class="atk-x">Notes</span></div>
     ${list.map(row).join("")}</div>`;
 }
+// Spell details for the sheet's spell table: the action's own, else the library spell's (old actions).
+function spellMeta(a) {
+  const sp = SPELL_LIBRARY.find(x => x.name === a.name) || {};
+  return { range: a.range || sp.range || "", ritual: a.ritual !== undefined ? a.ritual : !!sp.ritual || (a.tags || []).includes("ritual"),
+    conc: !!a.concentration, material: a.material !== undefined ? a.material : sp.material || "",
+    time: { action: "Action", bonus: "Bonus Action", reaction: "Reaction", none: "—" }[a.time || "action"] || cap(a.time || "") };
+}
+function crmHtml(m) {
+  return `<span class="crm">${[["C", m.conc, "Concentration"], ["R", m.ritual, "Ritual"], ["M", m.material, m.material ? "Required material: " + m.material : "Required material"]]
+    .map(([l, on, t]) => `<span class="${on ? "on" : ""}" title="${esc(on ? t : "")}">${l}</span>`).join("")}</span>`;
+}
+// The official sheet's "Cantrips & Prepared Spells": level, name, casting time, range, C / R / M, notes.
+function spellsCardHtml(ch) {
+  const list = ch.actions.filter(a => a.kind === "spell").slice().sort((x, y) => (x.spellLevel || 0) - (y.spellLevel || 0));
+  if (!list.length) return "";
+  const always = a => ["class", "species", "feat"].includes((a.source || {}).type) || a.freeCast || speciesSpellNames(ch).includes(a.name);
+  const row = a => {
+    const m = spellMeta(a);
+    const note = [a.freeCast ? `free ${freeCastLeft(ch, a)}/${freeCastMax(ch, a)}` : "", always(a) ? "always prepared" : "", m.material].filter(Boolean).join(" · ");
+    return `<button class="splrow" onclick="openAction('${a.id}')"><span class="sp-l">${a.spellLevel ? a.spellLevel : "C"}</span><span class="sp-n">${esc(a.name)}</span>
+      <span class="sp-t">${esc(m.time)}</span><span class="sp-r">${esc(m.range)}</span>${crmHtml(m)}<span class="sp-x muted">${esc(note)}</span></button>`;
+  };
+  return `<div class="card"><h3>Cantrips &amp; Prepared Spells</h3>
+    <div class="splhead muted"><span class="sp-l">Lvl</span><span class="sp-n">Name</span><span class="sp-t">Casting time</span><span class="sp-r">Range</span><span class="crm"><span>C</span><span>R</span><span>M</span></span><span class="sp-x">Notes</span></div>
+    ${list.map(row).join("")}</div>`;
+}
 // #20: favorite actions as a strip on the sheet (★ in the Use dialog), in the actions' own order.
 function favoritesHtml(ch) {
   const favs = ch.actions.filter(a => a.favorite);
@@ -6470,7 +6510,7 @@ function renderActions() {
     const ist = itemState(ch, itemOf(ch, a)), why = ist.active ? actionBlocked(ch, a) : "";
     return `<div class="actionitem${ist.active && !why ? "" : " inactive"}" onclick="openAction('${a.id}')">
       <div class="info">
-        <div class="nm">${esc(a.name)} <span class="pill ${esc(a.time)}">${cap(a.time || "")}</span>${lvlPill}${a.concentration ? ` <span class="pill">Conc.</span>` : ""}${ist.active ? "" : ` <span class="pill">${esc(ist.why)}</span>`}${why ? ` <span class="pill">${esc(why)}</span>` : ""}${a.favorite ? ` <span class="favstar" title="Favorite">★</span>` : ""}${hasMastery(ch, a) ? ` <span class="pill mastery" title="${esc(MASTERY_DESCRIPTIONS[weaponBaseOf(ch, a).mastery])}">${esc(weaponBaseOf(ch, a).mastery)}</span>` : ""}</div>
+        <div class="nm">${esc(a.name)} <span class="pill ${esc(a.time)}">${cap(a.time || "")}</span>${lvlPill}${a.kind === "spell" ? " " + crmHtml(spellMeta(a)) : a.concentration ? ` <span class="pill">Conc.</span>` : ""}${ist.active ? "" : ` <span class="pill">${esc(ist.why)}</span>`}${why ? ` <span class="pill">${esc(why)}</span>` : ""}${a.favorite ? ` <span class="favstar" title="Favorite">★</span>` : ""}${hasMastery(ch, a) ? ` <span class="pill mastery" title="${esc(MASTERY_DESCRIPTIONS[weaponBaseOf(ch, a).mastery])}">${esc(weaponBaseOf(ch, a).mastery)}</span>` : ""}</div>
         <div class="desc">${esc(a.description || "")}</div>
       </div>
       <div class="dmg">${d.main}<span class="sub">${esc(d.sub)}</span></div>

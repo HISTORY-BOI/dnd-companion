@@ -182,7 +182,10 @@ Decisions already made with the user (don't relitigate):
   dialog), `identityLine` (lineage/species · size · background) on the name card; cards
   "Weapons & Damage Cantrips" (`attacksCardHtml`: attack bonus or DC and damage with default-on options)
   and "Equipment Training & Proficiencies" (`trainingCardHtml`: `armorTraining`, `weaponTrainingText`,
-  PROF items as tools).
+  PROF items as tools); "Cantrips & Prepared Spells" (`spellsCardHtml`: level, casting time, range,
+  C / R / M via `spellMeta` — the action's own `range`/`ritual`/`material`, else the library's —
+  and `crmHtml`, also in the Actions list). `material` on 20 library spells = a required material
+  (cost or consumed; read off the PHB "Components" lines with the column split).
 - Journal (#45, docs/plan-journal.md): its own page (`renderJournal`, `UI.jtab`, bottom bar). `ch.journal`
   (`journalOf` creates it) holds sessions / people / quests / places / pages. While a session runs
   (`startSession`/`endSession`, `activeSession`), `logEvent` also writes into it (`journalEvent`) and

@@ -803,6 +803,15 @@ setTimeout(() => {
     let d100ok = true; for (let k = 0; k < 50; k++) { w.rollQuickDie(100, null); const v = +G(`DICEPOOL.rolls[0]`); d100ok = d100ok && v >= 1 && v <= 100; w.finishDicePool(); }
     check("d100 rolls 1–100", d100ok);
 
+    // spell table on the sheet
+    G(`(() => { const c = DB.characters.find(c => c.name.startsWith("Mira")); DB.currentId = c.id; if (!c.actions.some(a => a.name === "Bless")) c.actions.push(spellFromLibrary("Bless", c)); UI.tab = "sheet"; render(); })()`);
+    const sc = [...d.querySelectorAll("#view-sheet .card")].find(c => (c.querySelector("h3") || {}).textContent === "Cantrips & Prepared Spells");
+    const blessRow = sc && [...sc.querySelectorAll(".splrow")].find(r => /Bless/.test(r.textContent));
+    check("Cantrips & Prepared Spells: Bless row with level 1, 30 ft, C and M on", !!blessRow && blessRow.querySelector(".sp-l").textContent === "1" && /30 ft/.test(blessRow.textContent)
+      && [...blessRow.querySelectorAll(".crm > span.on")].map(x => x.textContent).join("") === "CM" && /Holy Symbol/.test(blessRow.textContent));
+    blessRow.click();
+    check("tapping a spell row opens it", /Bless/.test(d.querySelector("#modalRoot h2").textContent)); w.closeModal();
+
     // creation: the species' rough height
     w.menuAction("new"); w.crGo(G(`CR_STEPS.findIndex(s => s.key === "species")`)); w.crPickSpecies("Tiefling");
     check("creation: Tiefling 'Medium (about 4–7 feet tall) or Small (about 3–4 feet tall)', size buttons with feet",

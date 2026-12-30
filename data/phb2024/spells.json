@@ -467,6 +467,7 @@
   {
     "name": "True Strike",
     "page": 336,
+    "material": "a weapon you're proficient with, worth 1+ CP",
     "level": 0,
     "school": "Divination",
     "classes": [
@@ -568,6 +569,7 @@
   {
     "name": "Bless",
     "page": 247,
+    "material": "a Holy Symbol worth 5+ GP",
     "level": 1,
     "school": "Enchantment",
     "classes": [
@@ -627,6 +629,7 @@
   {
     "name": "Chromatic Orb",
     "page": 249,
+    "material": "a diamond worth 50+ GP",
     "level": 1,
     "school": "Evocation",
     "classes": [
@@ -1005,6 +1008,7 @@
   {
     "name": "Find Familiar",
     "page": 272,
+    "material": "burning incense worth 10+ GP, consumed",
     "level": 1,
     "school": "Conjuration",
     "classes": [
@@ -1159,6 +1163,7 @@
   {
     "name": "Illusory Script",
     "page": 288,
+    "material": "ink worth 10+ GP, consumed",
     "level": 1,
     "school": "Illusion",
     "classes": [
@@ -1281,6 +1286,7 @@
   {
     "name": "Protection from Evil and Good",
     "page": 309,
+    "material": "a flask of Holy Water worth 25+ GP, consumed",
     "level": 1,
     "school": "Abjuration",
     "classes": [
@@ -1722,6 +1728,7 @@
   {
     "name": "Identify",
     "page": 287,
+    "material": "a pearl worth 100+ GP",
     "level": 1,
     "school": "Divination",
     "classes": [
@@ -1813,6 +1820,7 @@
   {
     "name": "Arcane Lock",
     "page": 242,
+    "material": "gold dust worth 25+ GP, consumed",
     "level": 2,
     "school": "Abjuration",
     "classes": [
@@ -1843,6 +1851,7 @@
   {
     "name": "Augury",
     "page": 244,
+    "material": "divinatory tokens worth 25+ GP",
     "level": 2,
     "school": "Divination",
     "classes": [
@@ -1944,6 +1953,7 @@
   {
     "name": "Continual Flame",
     "page": 256,
+    "material": "ruby dust worth 50+ GP, consumed",
     "level": 2,
     "school": "Evocation",
     "classes": [
@@ -2138,6 +2148,7 @@
   {
     "name": "Gentle Repose",
     "page": 278,
+    "material": "2 Copper Pieces, consumed",
     "level": 2,
     "school": "Necromancy",
     "classes": [
@@ -2286,6 +2297,7 @@
   {
     "name": "Magic Mouth",
     "page": 295,
+    "material": "jade dust worth 10+ GP, consumed",
     "level": 2,
     "school": "Illusion",
     "classes": [
@@ -2696,6 +2708,7 @@
   {
     "name": "Warding Bond",
     "page": 340,
+    "material": "a pair of platinum rings worth 50+ GP each, worn by you and the target",
     "level": 2,
     "school": "Abjuration",
     "classes": [
@@ -2869,6 +2882,7 @@
   {
     "name": "Clairvoyance",
     "page": 250,
+    "material": "a focus worth 100+ GP (a jeweled horn or a glass eye)",
     "level": 3,
     "school": "Divination",
     "classes": [
@@ -3084,6 +3098,7 @@
   {
     "name": "Glyph of Warding",
     "page": 279,
+    "material": "powdered diamond worth 200+ GP, consumed",
     "level": 3,
     "school": "Abjuration",
     "classes": [
@@ -3170,6 +3185,7 @@
   {
     "name": "Magic Circle",
     "page": 293,
+    "material": "salt and powdered silver worth 100+ GP, consumed",
     "level": 3,
     "school": "Abjuration",
     "classes": [
@@ -3247,6 +3263,7 @@
   {
     "name": "Nondetection",
     "page": 302,
+    "material": "diamond dust worth 25+ GP, consumed",
     "level": 3,
     "school": "Abjuration",
     "classes": [
@@ -3312,6 +3329,7 @@
   {
     "name": "Revivify",
     "page": 312,
+    "material": "a diamond worth 300+ GP, consumed",
     "level": 3,
     "school": "Necromancy",
     "classes": [
@@ -3445,6 +3463,7 @@
   {
     "name": "Summon Fey",
     "page": 326,
+    "material": "a gilded flower worth 300+ GP",
     "level": 3,
     "school": "Conjuration",
     "classes": [
@@ -3461,6 +3480,7 @@
   {
     "name": "Summon Undead",
     "page": 328,
+    "material": "a gilded skull worth 300+ GP",
     "level": 3,
     "school": "Necromancy",
     "classes": [
