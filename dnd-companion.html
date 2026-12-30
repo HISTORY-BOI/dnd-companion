@@ -738,6 +738,12 @@ textarea.jpage { min-height: 50vh; margin-top: 6px; }
 .mappin.pick { background: #fff; border-color: var(--accent); pointer-events: none; }
 .mapstage.edit .mappin { cursor: move; }
 .mappanel { margin-top: 10px; }
+.mapfind { width: 100%; margin: 8px 0 6px; font-size: 16px; }
+.mappicklist { display: flex; flex-direction: column; gap: 4px; max-height: min(34vh, 300px); overflow-y: auto; margin-bottom: 8px; -webkit-overflow-scrolling: touch; }
+.mappick { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; text-align: left; background: var(--bg2); color: var(--ink); border: none; border-radius: 10px; padding: 10px 12px; font: inherit; cursor: pointer; }
+.mappick.def { box-shadow: inset 0 0 0 2px var(--accent); }
+.mappick.new { color: var(--accent); font-weight: 600; }
+.mappick.cur { opacity: .6; }
 .jhit { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; text-align: left; background: var(--card); border: none; border-radius: 12px; padding: 10px 14px; margin-bottom: 6px; font: inherit; color: var(--ink); cursor: pointer; box-shadow: var(--shadow); }
 .jhit span { font-size: 13px; }
 .jquest { display: block; width: 100%; text-align: left; background: none; border: none; font: inherit; color: var(--ink); padding: 6px 0; cursor: pointer; box-shadow: 0 .5px 0 var(--line); }
@@ -10203,18 +10209,17 @@ function renderMap() {
   const pins = (p.pins || []).filter(pn => placeById(j, pn.placeId));
   const up = path.slice(0, -1).reverse().find(x => x.map);           // the nearest place around it with a map
   const sel = pins.find(pn => pn.id === m.sel), sp = sel && placeById(j, sel.placeId);
+  const relinkPin = m.relink ? pins.find(pn => pn.id === m.relink) : null, relinkPlace = relinkPin && placeById(j, relinkPin.placeId);
+  const pickPanel = title => `<div class="mappanel"><b>${title}</b>
+      <input type="search" id="mapNewName" class="mapfind" enterkeyhint="done" autocomplete="off" value="${esc(m.pickQ || "")}"
+        placeholder="Find a place you have, or name a new one" oninput="mapPickFilter(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();mapPickEnter(this.value)}">
+      <div id="mapPickList" class="mappicklist">${mapPickListHtml(m.pickQ)}</div>
+      <button class="btn small" onclick="mapPickCancel()">Cancel</button></div>`;
   let panel;
   if (m.pick) {
-    const pinned = new Set(pins.map(pn => pn.placeId));
-    const cands = j.places.filter(x => x.id !== p.id && !pinned.has(x.id) && !isInside(j, p, x.id));
-    cands.sort((a, b) => (b.parentId === p.id) - (a.parentId === p.id) || placeName(a).localeCompare(placeName(b)));
-    panel = `<div class="mappanel"><b>New pin</b>
-      <div class="formrow" style="align-items:flex-end">
-        <label style="flex:1">A new place in ${esc(placeName(p))} <input type="text" id="mapNewName" placeholder="name" onkeydown="if(event.key==='Enter')mapPinNew(this.value)"></label>
-        <button class="btn small primary" onclick="mapPinNew(document.getElementById('mapNewName').value)">Add</button></div>
-      ${cands.length ? `<div class="formrow" style="align-items:flex-end"><label style="flex:1">or a place you have <select id="mapPinSel">${cands.map(x => `<option value="${x.id}">${esc(placePath(j, x).map(placeName).join(" › "))}</option>`).join("")}</select></label>
-        <button class="btn small" onclick="mapPinPlace(document.getElementById('mapPinSel').value)">Pin it</button></div>` : ""}
-      <button class="btn small" onclick="UI.modal.pick=null;renderMap()">Cancel</button></div>`;
+    panel = pickPanel("New pin — which place?");
+  } else if (relinkPlace) {
+    panel = pickPanel(`This pin shows ${esc(placeName(relinkPlace))} — show instead…`);
   } else if (sp) {
     const people = j.people.filter(x => x.placeId && isInside(j, placeById(j, x.placeId), sp.id));
     const isHere = here && here.id === sp.id;
@@ -10224,6 +10229,7 @@ function renderMap() {
       <div class="btnrow" style="margin-top:6px"><button class="btn small primary" onclick="closeModal();jGo('places','${sp.id}')">Open in the journal</button>
         ${sp.map ? `<button class="btn small" onclick="openMap('${sp.id}')">🗺 Its map</button>` : ""}
         ${isHere ? "" : `<button class="btn small" onclick="setHere('${sp.id}')">📍 We're here</button>`}
+        <button class="btn small" onclick="mapRelinkStart('${sel.id}')">↔ Change place</button>
         <button class="btn small danger" onclick="mapRemovePin('${sel.id}')">Remove pin</button></div></div>`;
   } else {
     panel = `<div class="hint mappanel">${m.edit ? "Tap the map to drop a pin · drag a pin to move it." : "Drag to move · pinch, scroll or double-tap to zoom · tap a pin."}</div>`;
@@ -10249,7 +10255,13 @@ function renderMap() {
     </div>
     ${panel}`, { wide: true });
   mapAttach(p);
-  if (m.pick) { const f = document.getElementById("mapNewName"); if (f) f.focus({ preventScroll: true }); }
+  if (m.pick || relinkPlace) {
+    // a mouse gets the cursor in the search; on a phone the keyboard would cover the list, so only scroll to it
+    const fine = window.matchMedia && window.matchMedia("(pointer: fine)").matches;
+    const f = document.getElementById("mapNewName"), pl = document.querySelector(".mappanel");
+    if (fine && f) f.focus({ preventScroll: true });
+    else if (pl && pl.scrollIntoView) pl.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
 }
 function mapStageSize() { const st = document.getElementById("mapStage"), r = st ? st.getBoundingClientRect() : null; return r && r.width ? { w: r.width, h: r.height, left: r.left, top: r.top } : { w: 0, h: 0, left: 0, top: 0 }; }
 function mapApply() {
@@ -10338,9 +10350,9 @@ function mapUp(e) {
 // A tap: on a pin selects it; on the map drops a pin (editing) or clears the selection.
 function mapTap(pinId, f) {
   const m = UI.modal; if (!m || m.kind !== "map") return;
-  if (pinId) { m.sel = m.sel === pinId ? null : pinId; m.pick = null; renderMap(); return; }
-  if (m.edit) { if (f.x < 0 || f.x > 1 || f.y < 0 || f.y > 1) return; m.pick = { x: f.x, y: f.y }; m.sel = null; renderMap(); return; }
-  if (m.sel || m.pick) { m.sel = null; m.pick = null; renderMap(); }
+  if (pinId) { m.sel = m.sel === pinId ? null : pinId; m.pick = null; m.relink = null; renderMap(); return; }
+  if (m.edit) { if (f.x < 0 || f.x > 1 || f.y < 0 || f.y > 1) return; m.pick = { x: f.x, y: f.y }; m.sel = null; m.relink = null; m.pickQ = ""; renderMap(); return; }
+  if (m.sel || m.pick || m.relink) { m.sel = null; m.pick = null; m.relink = null; renderMap(); }
 }
 // Pin a place at the picked spot. A place without a parent is taken to lie in this one.
 function mapPinPlace(placeId) {
@@ -10355,7 +10367,66 @@ function mapPinPlace(placeId) {
 function mapPinNew(name) {
   const p = mapPlace(), n = String(name || "").trim(); if (!p || !n) return;
   const j = journalOf(currentChar()), have = placeByName(j, n);
-  mapPinPlace(have && have.id !== p.id ? have.id : jAddPlace(p.id, n));
+  const pinnedHere = have && (p.pins || []).find(pn => pn.placeId === have.id);
+  if (pinnedHere) { UI.modal.pick = null; UI.modal.sel = pinnedHere.id; renderMap(); showToast(`${placeName(have)} already has a pin here`); return; }
+  mapPinPlace(have && have.id !== p.id && !isInside(j, p, have.id) ? have.id : jAddPlace(p.id, n));
+}
+// The pin picker (a new pin, or ↔ Change place): one search over the places you have — tap one — and
+// "＋ New place" in this one. Not offered: this place, a place it lies in, a place already pinned here.
+function mapPinCands(j, p, keepId) {
+  const pinned = new Set((p.pins || []).map(pn => pn.placeId).filter(id => id !== keepId));
+  return j.places.filter(x => x.id !== p.id && !pinned.has(x.id) && !isInside(j, p, x.id))
+    .sort((a, b) => (b.parentId === p.id) - (a.parentId === p.id) || placeName(a).localeCompare(placeName(b)));
+}
+function mapPickListHtml(q) {
+  const m = UI.modal, p = mapPlace(); if (!p) return "";
+  const j = journalOf(currentChar()), keep = m.relink ? ((p.pins || []).find(pn => pn.id === m.relink) || {}).placeId : null;
+  const name = String(q || "").trim(), n = normName(name);
+  const all = mapPinCands(j, p, keep), list = n ? all.filter(x => normName(placePath(j, x).map(placeName).join(" ")).includes(n)) : all;
+  const exact = n ? list.find(x => normName(x.name) === n) : null;
+  const rows = list.map(x => `<button class="mappick${x.id === keep ? " cur" : ""}${exact && exact.id === x.id ? " def" : ""}" onclick="mapPickChoose('${x.id}')">
+      <span>📍 ${esc(placeLabel(j, x))}</span>${x.id === keep ? `<span class="muted">now</span>` : x.map ? `<span class="muted">🗺</span>` : ""}</button>`).join("");
+  const add = name && !exact ? `<button class="mappick new def" onclick="mapPickNew()">＋ New place “${esc(name)}” in ${esc(placeName(p))}</button>` : "";
+  const none = !all.length ? `<div class="hint">No other places yet — type a name to add one here.</div>`
+    : n && !list.length ? `<div class="hint">None of your places matches.</div>` : "";
+  return rows + none + add;
+}
+function mapPickFilter(q) {
+  const m = UI.modal; if (!m || m.kind !== "map") return;
+  m.pickQ = q; const el = document.getElementById("mapPickList"); if (el) el.innerHTML = mapPickListHtml(q);
+}
+// Enter: the place of exactly that name if you have it, else a new one (tap a row for anything else).
+function mapPickEnter(v) {
+  const m = UI.modal, p = mapPlace(); if (!m || !p) return;
+  mapPickFilter(v);
+  const j = journalOf(currentChar()), n = normName(v), keep = m.relink ? ((p.pins || []).find(pn => pn.id === m.relink) || {}).placeId : null;
+  const exact = n && mapPinCands(j, p, keep).find(x => normName(x.name) === n);
+  if (exact) mapPickChoose(exact.id); else mapPickNew();
+}
+function mapPickChoose(placeId) {
+  const m = UI.modal; if (!m || m.kind !== "map") return;
+  m.pickQ = "";
+  if (m.relink) mapRelinkPin(m.relink, placeId); else mapPinPlace(placeId);
+}
+function mapPickNew() {
+  const m = UI.modal, p = mapPlace(); if (!m || !p) return;
+  const name = String(m.pickQ || "").trim(); if (!name) return;
+  m.pickQ = "";
+  if (m.relink) mapRelinkPin(m.relink, jAddPlace(p.id, name)); else mapPinNew(name);
+}
+function mapPickCancel() { const m = UI.modal; m.pick = null; m.relink = null; m.pickQ = ""; renderMap(); }
+function mapRelinkStart(pinId) { const m = UI.modal; m.relink = pinId; m.pick = null; m.pickQ = ""; renderMap(); }
+// ↔ Change place: the pin keeps its spot and shows another place (the old place stays in the journal).
+function mapRelinkPin(pinId, placeId) {
+  const m = UI.modal, p = mapPlace(), j = journalOf(currentChar()), q = placeById(j, placeId);
+  const pn = p && (p.pins || []).find(x => x.id === pinId);
+  if (!pn || !q || q.id === p.id || isInside(j, p, q.id) || (p.pins || []).some(x => x.id !== pinId && x.placeId === q.id)) return;
+  const was = placeById(j, pn.placeId);
+  pn.placeId = q.id;
+  if (!placeById(j, q.parentId)) q.parentId = p.id;
+  m.relink = null; m.sel = pn.id;
+  saveDB(); if (UI.tab === "journal") renderJournal(); renderMap();
+  if (was && was.id !== q.id) showToast(`The pin shows ${placeName(q)} now (${placeName(was)} stays in the journal)`);
 }
 function mapRemovePin(pinId) {
   const p = mapPlace(); if (!p) return;

@@ -918,6 +918,26 @@ setTimeout(async () => {
     w.mapPinNew("Castle Ward");
     const cw = G(`currentChar().journal.places.find(p => p.name === "Castle Ward")`);
     check("a new place from a pin lies in this place", !!cw && cw.parentId === wd && J().places.find(p => p.id === wd).pins.length === 2);
+    // pin a place you already have (find it by typing); ↔ Change place points a pin at another place
+    const dw = G(`jAddPlace(null, "Dock Ward")`), pinsOf = () => J().places.find(p => p.id === wd).pins;
+    fake(); ptr(stage(), "pointerdown", 800, 100); ptr(stage(), "pointerup", 800, 100);
+    const pickList = () => mr().querySelector("#mapPickList");
+    check("new pin: the picker lists your places (not this one, not ones pinned here)", !!mr().querySelector("#mapNewName") && /Dock Ward/.test(pickList().textContent) && !/Yawning Portal|Castle Ward/.test(pickList().textContent));
+    w.mapPickFilter("dock");
+    check("typing filters; a name you don't have offers ＋ New place", pickList().querySelectorAll(".mappick:not(.new)").length === 1 && /New place “dock”/.test(pickList().textContent));
+    w.mapPickEnter("dock ward");
+    check("Enter on an exact name pins that place, which now lies in this one", pinsOf().length === 3 && pinsOf().some(pn => pn.placeId === dw) && J().places.find(p => p.id === dw).parentId === wd);
+    fake(); ptr(stage(), "pointerdown", 700, 400); ptr(stage(), "pointerup", 700, 400);
+    w.mapPinNew("Yawning Portal");
+    check("a place already pinned here isn't pinned twice", pinsOf().length === 3 && !G(`UI.modal.pick`));
+    const cwPin = pinsOf().find(pn => pn.placeId === cw.id).id;
+    w.mapTap(cwPin, { x: 0, y: 0 });
+    check("a pin's panel offers ↔ Change place", /Change place/.test(mr().textContent));
+    w.mapRelinkStart(cwPin);
+    check("↔ Change place opens the picker for that pin", /This pin shows Castle Ward/.test(mr().textContent) && /Dock Ward/.test(pickList().textContent) === false);
+    w.mapPickFilter("Sea Ward"); w.mapPickNew();
+    const sw = G(`currentChar().journal.places.find(p => p.name === "Sea Ward")`);
+    check("…to a new place: the pin shows it, the old place stays in the journal", !!sw && sw.parentId === wd && pinsOf().find(pn => pn.id === cwPin).placeId === sw.id && J().places.some(p => p.id === cw.id));
     w.eval(`UI.modal.edit = false; UI.modal.sel = null; renderMap()`); fake();
     ptr(stage(), "pointerdown", 500, 250); ptr(stage(), "pointermove", 520, 260); ptr(stage(), "pointermove", 540, 270); ptr(stage(), "pointerup", 540, 270);
     check("dragging the map pans it", /translate\(40px, 20px\) scale\(1\)/.test(d.querySelector("#mapStage .mapinner").style.transform));
