@@ -72,10 +72,19 @@ Decisions already made with the user (don't relitigate):
   (0 without Shield training); untrained armor adds DIS on STR/DEX tests (`armorModifiers`,
   `armorTraining` — Cleric/Druid with no recorded order get the benefit of the doubt),
   `abilities`, `skills{name:0|1|2}` (1 = proficient, 2 = expertise; list in `SKILLS`),
-  `equipment[{id,name,qty,prof?,equipped?,base?,attunement?,attuned?}]` — an inventory row is a
+  `equipment[{id,name,qty,prof?,equipped?,base?,attunement?,attuned?,notes?,gone?}]` — an inventory row is a
   *hub* (v10, docs/plan-items.md): actions/options with `source:{type:"item",itemId}` belong to it and
   count only while it's active (`itemState`: equipped, and attuned if it needs it; max 3 attuned);
-  an inactive item's attacks stay in Actions greyed out (`partActive`). Weapons are created as
+  an inactive item's attacks stay in Actions greyed out (`partActive`). `gone` (#50, a `GONE_REASONS` key:
+  gone/used/sold/lost/given/broken) = the row sits in the folded Gone list (`goneListHtml`), not the
+  sorted one: inactive (`itemState.why` = the reason), not worn (`wornArmorRow`/`shieldWorn` skip it),
+  not counted as attuned; its flags stay, so ↩ Back (`returnItem`: one armor, one Shield, 3 attunements)
+  restores them. × = `goneEquip` (− on the last one = "used", except a `prof` tool, which stays at 0);
+  🗑 there = `deleteGone` (with parts); `removeEquip` still deletes (item panel "Delete item"). Gone rows
+  still give tool proficiency. The add field: `parseItemInput` ("3 torches", "torch x3") → `findItemRow`
+  (same `itemNameKey`, `itemMergeable` — plain rows and library weapons with only their attack; a gone
+  row comes back) adds to it. `itemStatsLine` (#52) = the muted line under the name (`attackNumbers`, which
+  the attacks card shares, on a copy where the row counts as equipped). Weapons are created as
   row + linked attack (`addWeaponItem`); `applies.mode:"item"` = every attack of that item; the
   item panel (`openItem`, ⚙ on a row / "＋ Magic item") builds parts. `base` = the library
   weapon/armor a renamed item is (`itemKind`). **One place per thing** (v11): a magic +N is the item's
@@ -194,12 +203,18 @@ Decisions already made with the user (don't relitigate):
   snapshot a day into IndexedDB (`rotateSnapshots`, pure, keeps `SNAPSHOT_KEEP`), and with a chosen
   file (Chrome/Edge, `showSaveFilePicker`, handle kept in IDB) a rewrite 5 s after the last change.
   Snapshots live in the same browser storage, so only the file protects against cleared data.
+  `download()` (#65): in the iPhone/iPad Home Screen app (`navigator.standalone`) the share sheet takes
+  the file and it returns a promise (false = cancelled → `saveBackupNow` doesn't count it); a failing
+  download → `showCopyBox(title, text, failed)`. Text round trip without map pictures: "📋 Copy character
+  as text" / Backups "Copy as text" (`copyBackupText`) ↔ "📋 Import pasted text" (`importPasted` → `importJson`).
 - Journal (#45, docs/plan-journal.md): its own page (`renderJournal`, `UI.jtab`, bottom bar). `ch.journal`
   (`journalOf` creates it) holds sessions / people / quests / places / pages. While a session runs
   (`startSession`/`endSession`, `activeSession`), `logEvent` also writes into it (`journalEvent`) and
   `track(ch, kind, data)` counts uses, damage, healing, drops, nat 20/1, rests, level-ups, items —
   hooks sit in commitSelection, adjustHp, d20Check, doAttackRoll, spendHitDie, rests, applyLevelUp
   and the item adders; `sessionSummary` turns them into words. `mentions()` links names in texts.
+  Entries are `<details>`: open = `jIsOpen(id)` (`UI.jopen`, the one the app opened, + `UI.jopened`, filled by
+  `ontoggle="jToggle(…)"`) — without it an edit that re-renders folds the entry shut.
   The sheet's small Notes card (`ch.notes`) stays separate on purpose.
   Places (#47, docs/plan-places.md): `places[].parentId` (a tree: `placePath`, `placeTree`, `isInside`;
   loops refused), `people[]/quests[].placeId` with `where` as unlinked text (`jSetWhere`, `jMakePlace`,
@@ -311,6 +326,9 @@ Decisions already made with the user (don't relitigate):
 - UI = global render functions + inline `onclick` strings; top-level `const/let` are
   in global lexical scope (NOT on `window`) — from tests, reach them via `window.eval`.
 - All mutations call `saveDB()` and re-render the affected view.
+  Text fields mostly save on `change`; `flushEdits` (#63, `watchEdits` in init) fires it on pagehide /
+  beforeunload / window blur / hidden when the focused field differs from its value at focus or last
+  change (`_saved`), puts the cursor back if the save re-drew it, and writes a pending backup file.
 - `resolveSelection(ch, action, sel)` is pure (no state writes) — costs/warnings are
   computed there, applied only in `commitSelection`.
 - Sheet layout: `combatBarHtml()` (sticky HP/AC/economy/status strip) and the namecard + stat row
@@ -321,6 +339,12 @@ Decisions already made with the user (don't relitigate):
   The sheet shell persists and only `.modal-body` is swapped, so re-renders don't restart its
   spring. Motion uses `spring()` (Apple damping/response); it jumps straight to the target
   without `requestAnimationFrame` (jsdom) or with Reduce Motion, so tests stay synchronous.
+- Asking goes through `uiConfirm(title, text, {ok, cancel, danger})` / `uiPrompt(title, value, {ok, type,
+  multiline, text})` / `uiAlert(title, text)` (all on `ask()`, #64): promises, on their own layer
+  `#dialogRoot` above the sheet (one at a time, Esc = Cancel, Enter = the bold button — Cancel when
+  `danger`). **No native alert / confirm / prompt** (ui.test.js fails on one). A function that asks
+  becomes `async` and `await`s, so its paths that don't ask stay synchronous; short notices are
+  `showToast` (long ones wrap and stay longer). Tests answer with `await answer(true | false | "text")`.
 - Keep the file openable from `file://` — nothing that requires a server or remote
   fetch; images embedded as data URIs.
 

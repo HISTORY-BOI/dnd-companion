@@ -1048,5 +1048,64 @@ check("level-1 AC: Fighter 16, Cleric 14, Barbarian 14, Monk 15, Wizard 11, Pala
     && /prepared as a Cleric spell/.test(setSpellPrepared(cp, "Paladin", "Cure Wounds", true)));
 }
 
+// --- inventory: quick add with a count (#49), the Gone list (#50), stats lines (#52) ---
+{
+  const pi = s => { const r = parseItemInput(s); return `${r.qty}|${r.name}`; };
+  check("quick add: '3 torches', 'torch x3', '2× potion of healing', 'Rope ×12', '3 xylophones'",
+    pi("3 torches") === "3|Torches" && pi("torch x3") === "3|Torch" && pi("2× potion of healing") === "2|Potion of healing" && pi("Rope ×12") === "12|Rope" && pi("3 xylophones") === "3|Xylophones",
+    [pi("3 torches"), pi("torch x3"), pi("2× potion of healing"), pi("Rope ×12"), pi("3 xylophones")]);
+  check("quick add: a number before a unit stays in the name; no number = 1; names keep their case",
+    pi("50 feet of rope") === "1|50 feet of rope" && pi("10 gp gem") === "1|10 gp gem" && pi("Thieves' Tools") === "1|Thieves' Tools" && pi("  ") === "1|");
+  check("same item: plural, case, apostrophe", itemNameKey("Torches") === itemNameKey("torch") && itemNameKey("thieves tools") === itemNameKey("Thieves' Tools")
+    && itemNameKey("Potions of Healing") === itemNameKey("potion of healing") && itemNameKey("Glasses") === itemNameKey("glass") && itemNameKey("Daggers") === itemNameKey("Dagger")
+    && itemNameKey("Rope") !== itemNameKey("Ropes of Climbing"));
+
+  const c = seedRogue(); migrateCharacterV9(c); migrateCharacterV10(c); migrateCharacterV11(c);
+  const leather = c.equipment.find(e => e.name === "Leather Armor"), bow = c.actions.find(a => a.name === "Shortbow"), bowRow = itemOf(c, bow);
+  const ac0 = computeAC(c);
+  check("merge target: a plain row of the same name; a weapon row with only its attack; not a magic item",
+    findItemRow(c, "arrow") && findItemRow(c, "arrow").name === "Arrows" && findItemRow(c, "shortbows") === bowRow
+    && (bowRow.bonus = 1, !findItemRow(c, "Shortbow")) && (delete bowRow.bonus, true));
+  leather.gone = "sold";
+  check("gone armor: not worn any more, AC falls back to 10 + DEX", !wornArmor(c) && computeAC(c) === 10 + mod(c.abilities.dex) && computeAC(c) < ac0);
+  check("returnItem: back from Gone, worn again", returnItem(c, leather) === "" && !leather.gone && wornArmor(c).name === "Leather Armor" && computeAC(c) === ac0);
+  bowRow.gone = "lost";
+  check("gone weapon: its attack is inactive with the reason; the Use dialog says where it is", !partActive(c, bow) && itemState(c, bowRow).why === "lost"
+    && resolveSelection(c, bow, { opts: new Set(), slotLevel: null, optSlots: {}, useFree: false }).warnings.some(x => /Shortbow is in Gone \(lost\)/.test(x)));
+  check("a gone row is found again by a quick add (it comes back)", findItemRow(c, "Shortbow") === bowRow);
+  delete bowRow.gone;
+  // attunement: a gone attuned item doesn't count; coming back over the limit drops the attunement
+  const rings = [1, 2, 3, 4].map(n => ({ id: uid(), name: `Ring ${n}`, qty: 1, equipped: true, attunement: true, attuned: true }));
+  c.equipment.push(...rings); rings[3].gone = "given";
+  check("gone item doesn't count against 3 attunements", attunedCount(c) === 3);
+  check("back over the limit: not attuned, said why", /not attuned/.test(returnItem(c, rings[3])) && !rings[3].attuned && attunedCount(c) === 3);
+  // one armor at a time when it comes back
+  const chain = { id: uid(), name: "Chain Shirt", qty: 1, equipped: true, gone: "lost" };
+  c.equipment.unshift(chain);
+  check("armor back while other armor is worn: it isn't worn", /not worn/.test(returnItem(c, chain)) && !chain.equipped && wornArmor(c).name === "Leather Armor");
+  // #52 stats lines
+  check("attackNumbers = the attacks card's numbers (Shortbow +7, 1d6+4)", (n => n.hit === "+7" && n.dmg === "1d6 + 4 piercing" && n.isAttack)(attackNumbers(c, bow)), attackNumbers(c, bow));
+  delete c.masteries;
+  check("weapon stats: to-hit, damage, properties; no mastery text before masteries are chosen",
+    itemStatsLine(c, bowRow) === "+7 to hit · 1d6 + 4 piercing · Ammunition (80/320), Two-Handed", itemStatsLine(c, bowRow));
+  c.masteries = ["Shortbow"];
+  const dRow = itemOf(c, c.actions.find(a => a.name === "Dagger"));
+  check("weapon stats: Mastery ✓ / not mastered", /Mastery: Vex ✓$/.test(itemStatsLine(c, bowRow)) && /Nick \(not mastered\)$/.test(itemStatsLine(c, dRow)), [itemStatsLine(c, bowRow), itemStatsLine(c, dRow)]);
+  bowRow.equipped = false;
+  check("weapon stats show the numbers in hand, even unequipped", /^\+7 to hit/.test(itemStatsLine(c, bowRow)));
+  bowRow.equipped = true; bowRow.bonus = 1;
+  check("weapon stats include the magic +1", /^\+8 to hit · 1d6 \+ 4 \+ 1 piercing/.test(itemStatsLine(c, bowRow)), itemStatsLine(c, bowRow));
+  delete bowRow.bonus;
+  check("armor stats: Leather 'AC 11 + DEX · Light armor'", itemStatsLine(c, leather) === "AC 11 + DEX · Light armor", itemStatsLine(c, leather));
+  const plate = { id: uid(), name: "Plate Armor", qty: 1 }; c.equipment.push(plate);
+  check("armor stats: Plate needs STR 15, Stealth DIS, no Heavy training for a Rogue",
+    itemStatsLine(c, plate) === `AC 18 · Heavy armor · needs STR 15 (you have ${c.abilities.str}) · Stealth DIS · no Heavy armor training`, itemStatsLine(c, plate));
+  const sh = { id: uid(), name: "Shield", qty: 1 }; c.equipment.push(sh);
+  check("shield stats: +0 AC without Shield training (Rogue)", itemStatsLine(c, sh) === "+0 AC — no Shield training");
+  check("plain items: no stats line", itemStatsLine(c, c.equipment.find(e => e.name === "Arrows")) === "");
+  check("audit: a gone worn armor isn't 'more than one armor worn'", (() => { const extra = { id: uid(), name: "Hide Armor", qty: 1, equipped: true, gone: "sold" };
+    c.equipment.push(extra); const ok = !auditCharacter(c).some(f => /More than one armor/.test(f.text)); c.equipment.pop(); return ok; })());
+}
+
 console.log(fails ? `\n${fails} FAILURES` : "\nALL TESTS PASSED");
 process.exit(fails ? 1 : 0);

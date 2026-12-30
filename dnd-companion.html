@@ -552,6 +552,38 @@ details.editgroup > summary .count { font-weight: 500; opacity: .7; }
   box-shadow: 0 8px 30px rgba(0,0,0,.18), 0 0 0 .5px var(--line);
   transform: translate(-50%, -150%); pointer-events: none; visibility: hidden;
 }
+.toast.wrap { white-space: normal; width: max-content; max-width: min(440px, calc(100% - 32px)); border-radius: 18px; text-align: center; }
+
+/* dialogs — alert / confirm / prompt in the page (ask()), on their own layer above the sheet */
+.dlg-layer { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 24px; }
+.dlg-scrim { position: absolute; inset: 0; background: var(--scrim); opacity: 0; touch-action: none; }   /* no scrolling the page behind */
+.dlg-layer.leaving { pointer-events: none; }
+.dlg:focus { outline: none; }
+.dlg {
+  position: relative; width: min(300px, 100%); max-height: 100%; display: flex; flex-direction: column;
+  background: var(--card); border-radius: 14px; overflow: hidden; opacity: 0;
+  box-shadow: 0 20px 60px rgba(0,0,0,.3), 0 0 0 .5px var(--line);
+}
+.dlg.wide { width: min(560px, 100%); }
+.dlg-body { padding: 20px 16px 16px; text-align: center; overflow-y: auto; overscroll-behavior: contain; }
+.dlg-title { font-size: 17px; font-weight: 600; letter-spacing: -.01em; }
+.dlg-text { font-size: 14px; margin-top: 4px; white-space: pre-line; overflow-wrap: anywhere; }
+.dlg-text.long { text-align: left; }
+.dlg-input { width: 100%; margin-top: 12px; }
+.dlg-area { display: block; width: 100%; height: 38vh; margin-top: 12px; resize: none; text-align: left;
+  font: 12px/1.35 ui-monospace, Menlo, monospace; }
+.dlg-btns { display: flex; border-top: .5px solid var(--line); flex: none; }
+.dlg-btn { flex: 1; min-height: 44px; padding: 10px 8px; font-size: 17px; color: var(--accent); background: none; }
+.dlg-btn + .dlg-btn { border-left: .5px solid var(--line); }
+.dlg-btns.stacked { flex-direction: column; border-top: 0; }
+.dlg-btns.stacked .dlg-btn { border-left: 0; border-top: .5px solid var(--line); }
+.dlg-btns.stacked .dlg-btn.cancel { order: 9; }
+.dlg-btn.bold { font-weight: 600; }
+.dlg-btn.danger { color: #ff3b30; }
+@media (prefers-color-scheme: dark) { .dlg-btn.danger { color: #ff453a; } }
+.dlg-btn:active { background: var(--bg2); }
+.dlg-btn:focus-visible { outline: none; background: var(--accent-soft); }
+.dlg-btns.hasdanger .dlg-btn.cancel { color: var(--ink); }   /* safe = neutral, destructive = red */
 
 /* ============================================================
    EDIT VIEW
@@ -610,6 +642,13 @@ details.editgroup > summary .count { font-weight: 500; opacity: .7; }
 .eqnote { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-wrap;
   font-size: 12px; color: var(--ink-soft); font-weight: 400; margin-top: 1px; }
 .charges { font-size: 13px; color: #b07800; white-space: nowrap; }
+.eqstats { display: block; font-size: 12px; color: var(--ink-soft); font-weight: 400; margin-top: 1px; }
+.gonebox { margin-top: 6px; font-size: 14px; }
+.gonebox > summary { cursor: pointer; color: var(--ink-soft); padding: 4px 0; }
+.gonerow { display: flex; align-items: center; gap: 8px; padding: 5px 0; box-shadow: 0 .5px 0 var(--line); }
+.gonerow .gonename { flex: 1; min-width: 0; color: var(--ink-soft); }
+.gonerow select { max-width: 9.5em; }
+.gonerow .eqdel { font-size: 16px; }
 .needtag { font-size: 10px; font-weight: 700; padding: 0 5px; border-radius: 6px; background: rgba(10,132,255,.12); color: #0a6bd6; margin-left: 4px; }
 .dcpick { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-soft); }
 .dcpick input { width: 56px; }
@@ -784,8 +823,10 @@ code { background: var(--bg2); border-radius: 5px; padding: 0 5px; font-size: 13
     <button data-menu="backups">💾 Backups</button>
     <button data-menu="duplicate">⧉ Duplicate character</button>
     <button data-menu="export">⬇ Export character</button>
+    <button data-menu="copy">📋 Copy character as text</button>
     <button data-menu="exportAll">⬇ Export all</button>
     <button data-menu="import">⬆ Import file</button>
+    <button data-menu="paste">📋 Import pasted text</button>
     <button data-menu="delete">✕ Delete character</button>
   </div>
 </header>
@@ -806,6 +847,7 @@ code { background: var(--bg2); border-radius: 5px; padding: 0 5px; font-size: 13
 </main>
 
 <div id="modalRoot"></div>
+<div id="dialogRoot"></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <input type="file" id="importFile" accept=".json,application/json" class="hidden">
 
@@ -3217,9 +3259,9 @@ function wornArmor(ch) {
   const e = wornArmorRow(ch);
   return e ? armorEntry(itemKind(e)) : null;
 }
-function wornArmorRow(ch) { return (ch.equipment || []).find(x => x.equipped && armorEntry(itemKind(x))) || null; }
-function wornShieldRow(ch) { return (ch.equipment || []).find(x => x.equipped && itemKind(x) === "Shield") || null; }
-function shieldWorn(ch) { return (ch.equipment || []).some(x => x.equipped && itemKind(x) === "Shield"); }
+function wornArmorRow(ch) { return (ch.equipment || []).find(x => x.equipped && !x.gone && armorEntry(itemKind(x))) || null; }
+function wornShieldRow(ch) { return (ch.equipment || []).find(x => x.equipped && !x.gone && itemKind(x) === "Shield") || null; }
+function shieldWorn(ch) { return (ch.equipment || []).some(x => x.equipped && !x.gone && itemKind(x) === "Shield"); }
 // Armor training from the classes, a Divine/Primal Order and armor feats (PHB p. 219). An old sheet
 // that doesn't record its Cleric/Druid order gets the benefit of the doubt (Protector / Warden).
 function armorTraining(ch) {
@@ -3270,7 +3312,7 @@ function armorNotes(ch) {
 // Wear / take off an armor row (one armor at a time; the Shield is separate).
 function toggleWorn(i) {
   const ch = currentChar(), e = ch.equipment[i];
-  if (!e || !itemCanEquip(ch, e)) return;
+  if (!e || e.gone || !itemCanEquip(ch, e)) return;
   snapshot(e.equipped ? `${isArmorItem(e) ? "take off" : "unequip"} ${e.name}` : `${isArmorItem(e) ? "wear" : "equip"} ${e.name}`);
   const on = !e.equipped;
   if (on && armorEntry(itemKind(e))) ch.equipment.forEach(x => { if (x !== e && armorEntry(itemKind(x))) x.equipped = false; });
@@ -3282,6 +3324,9 @@ function toggleWorn(i) {
 // active when equipped (and attuned, if it requires attunement); an inactive item's attacks stay
 // listed but greyed out, its options and sheet modifiers don't count.
 const MAX_ATTUNED = 3;   // PHB 2024: at most three magic items at a time
+// #50: a row with `gone: reason` sits in the folded Gone list; it's inactive, not worn, not attuned.
+const GONE_REASONS = [["gone", "gone"], ["used", "used up"], ["sold", "sold"], ["lost", "lost"], ["given", "given away"], ["broken", "broken"]];
+function goneLabel(r) { return (GONE_REASONS.find(x => x[0] === r) || GONE_REASONS[0])[1]; }
 function itemById(ch, id) { return (ch.equipment || []).find(e => e.id === id) || null; }
 function itemOf(ch, x) { const s = x && x.source; return s && s.type === "item" && s.itemId ? itemById(ch, s.itemId) : null; }
 function itemParts(ch, item) {
@@ -3290,6 +3335,7 @@ function itemParts(ch, item) {
 }
 function itemState(ch, item) {
   if (!item) return { active: true, why: "" };
+  if (item.gone) return { active: false, why: goneLabel(item.gone) };     // #50: sold, lost, used up…
   if (!item.equipped) return { active: false, why: isArmorItem(item) ? "not worn" : "not equipped" };
   if (item.attunement && !item.attuned) return { active: false, why: "not attuned" };
   return { active: true, why: "" };
@@ -3310,11 +3356,11 @@ function weaponBaseOf(ch, a) {
 function itemCanEquip(ch, e) {
   return isArmorItem(e) || !!libraryWeapon(itemKind(e)) || !!e.attunement || itemParts(ch, e).actions.length + itemParts(ch, e).options.length > 0;
 }
-function attunedCount(ch) { return (ch.equipment || []).filter(e => e.attuned).length; }
+function attunedCount(ch) { return (ch.equipment || []).filter(e => e.attuned && !e.gone).length; }
 function toggleAttuned(i) {
   const ch = currentChar(), e = ch.equipment[i];
   if (!e) return;
-  if (!e.attuned && attunedCount(ch) >= MAX_ATTUNED) { alert(`You can be attuned to at most ${MAX_ATTUNED} magic items — end another attunement first.`); return; }
+  if (!e.attuned && attunedCount(ch) >= MAX_ATTUNED) { showToast(`You can be attuned to at most ${MAX_ATTUNED} magic items — end another attunement first.`); return; }
   snapshot(e.attuned ? `end attunement: ${e.name}` : `attune ${e.name}`);
   e.attuned = !e.attuned;
   logEvent(ch, `${e.attuned ? "Attuned to" : "Ended attunement to"} ${e.name}`);
@@ -3398,7 +3444,7 @@ function renderItemPanel() {
 }
 function itemSet(field, value) {
   const ch = currentChar(), e = itemById(ch, UI.modal.id);
-  if (field === "attuned" && value && !e.attuned && attunedCount(ch) >= MAX_ATTUNED) { alert(`You can be attuned to at most ${MAX_ATTUNED} magic items.`); renderItemPanel(); return; }
+  if (field === "attuned" && value && !e.attuned && attunedCount(ch) >= MAX_ATTUNED) { showToast(`You can be attuned to at most ${MAX_ATTUNED} magic items.`); renderItemPanel(); return; }
   if (field === "name") {
     const old = e.name; value = String(value).trim() || old;
     for (const x of [...itemParts(ch, e).actions, ...itemParts(ch, e).options]) {
@@ -3420,11 +3466,11 @@ function itemSetCharges(field, value) {
   else { e.charges = e.charges || { max: 1, reset: "long" }; e.charges[field] = value; }
   saveDB(); renderItemPanel(); render();
 }
-function addItemPart(kind) {
+async function addItemPart(kind) {
   const ch = currentChar(), e = itemById(ch, UI.modal.id), w = libraryWeapon(itemKind(e));
   const source = { type: "item", name: e.name, itemId: e.id };
   const onItem = { mode: "item", tags: [], actionIds: [], itemId: e.id };
-  const n = ["bonus", "armorbonus"].includes(kind) ? Math.max(1, Math.min(3, parseInt(prompt("Bonus (+1, +2 or +3)?", "1"), 10) || 1)) : 0;
+  const n = ["bonus", "armorbonus"].includes(kind) ? Math.max(1, Math.min(3, parseInt(await uiPrompt("Bonus (+1, +2 or +3)?", "1", { type: "number" }), 10) || 1)) : 0;
   snapshot(`${e.name}: add part`);
   if (kind === "attack" && w) addWeaponItem(ch, w.name, { row: e });
   if (kind === "bonus") ch.options.push(makeOption({ name: `${e.name} +${n}`, description: `+${n} to attack and damage rolls with ${e.name}.`,
@@ -4296,7 +4342,7 @@ function addClassFeaturesForCharacter() {
     return n ? `${c.cls}: added ${n} feature${n === 1 ? "" : "s"} up to level ${c.level}.`
              : `${c.cls}: you already have every feature up to level ${c.level}.`;
   });
-  alert(lines.join("\n"));
+  uiAlert("Class features", lines.join("\n"));
 }
 
 // Actions/options that came from one class: tagged when added, or recognised by library name.
@@ -4361,7 +4407,7 @@ function addBackground(name) {
   const bg = applyBackground(currentChar(), name);
   if (!bg) return;
   saveDB(); renderEdit();
-  alert(`${bg.name}: skills, tool, gear and ${bg.gp} GP added, plus the ${bg.feat} feat` +
+  uiAlert("Background added", `${bg.name}: skills, tool, gear and ${bg.gp} GP added, plus the ${bg.feat} feat` +
     (bg.featNote ? ` (${bg.featNote})` : "") +
     `.\nAbility scores (+2/+1 or +1/+1/+1 across ${bg.abilities.map(a => ABILITY_NAMES[a]).join(", ")}) are yours to set.`);
 }
@@ -5143,7 +5189,7 @@ function masteryNote(ch, action, ctx) {
 function toggleMastery(name) {
   const ch = currentChar(), list = ch.masteries = ch.masteries || [];
   const i = list.indexOf(name);
-  if (i < 0 && list.length >= masteryCount(ch)) { alert(`You can use the mastery properties of ${masteryCount(ch)} kinds of weapons — take one off first (you can swap one after a Long Rest).`); return; }
+  if (i < 0 && list.length >= masteryCount(ch)) { showToast(`You can use the mastery properties of ${masteryCount(ch)} kinds of weapons — take one off first (you can swap one after a Long Rest).`); return; }
   snapshot(`mastery ${name}`);
   if (i >= 0) list.splice(i, 1); else list.push(name);
   saveDB(); renderEdit();
@@ -5370,7 +5416,7 @@ function resolveSelection(ch, action, sel) {
     r.costs.push({ kind: "charges", itemId: item.id, amount: n, label: `${n} charge${n === 1 ? "" : "s"} of ${item.name} (${chargesLeft(ch, item)}/${item.charges.max} left)` });
     if (chargesLeft(ch, item) < n) r.warnings.push(esc(`Not enough charges left on ${item.name}.`));
   }
-  if (!ist.active) r.warnings.push(esc(`${item.name} is ${ist.why} — ${ist.why === "not attuned" ? "attune to it" : "equip it"} in the Equipment card to use this.`));
+  if (!ist.active) r.warnings.push(esc(item.gone ? `${item.name} is in Gone (${ist.why}) — ↩ Back in the Equipment card brings it back.` : `${item.name} is ${ist.why} — ${ist.why === "not attuned" ? "attune to it" : "equip it"} in the Equipment card to use this.`));
 
   // Incapacitated (directly or via Paralyzed, Stunned …): no actions, Bonus Actions or Reactions.
   const inc = activeConditions(ch).find(c => c.name === "Incapacitated");
@@ -5685,22 +5731,23 @@ function renderSheet() {
     <div class="card">
       <h3>Equipment &amp; Coin</h3>
       <div class="acline muted">AC <b>${computeStat(ch, "ac").total}</b> — ${esc(acBaseChoice(ch).label)}${shieldWorn(ch) ? (shieldBonus(ch) ? " + Shield" : " + Shield (no training)") : ""}${acBonus(ch) ? ` ${fmtMod(acBonus(ch))} from options/effects` : ""}${armorNotes(ch).map(n => `<br>⚠ ${esc(n)}`).join("")}</div>
-      <div class="eqlist">${ch.equipment.map((e, i) => `<div class="equiprow" data-i="${i}">
+      <div class="eqlist">${ch.equipment.map((e, i) => e.gone ? "" : `<div class="equiprow" data-i="${i}">
         <span class="draghandle" onpointerdown="startPointerSort(event, this.closest('.equiprow'), moveEquip)" title="Drag to sort" aria-label="Drag to sort">≡</span>
         <span class="eqname">${esc(e.name)}${+e.bonus ? ` <span class="proftag magic" title="Magic bonus">+${e.bonus}</span>` : ""}${e.prof ? ` <span class="proftag" title="Proficient: add your Proficiency Bonus (${fmtMod(ctx.pb)}) when you use it">PROF</span>` : ""}${itemCanEquip(ch, e)
           ? ` <button class="worntag ${e.equipped ? "on" : ""}" onclick="toggleWorn(${i})" title="${isArmorItem(e) ? (e.equipped ? "Worn — tap to take it off" : "Tap to wear it (AC is computed from what you wear)") : (e.equipped ? "Equipped — its attacks and bonuses count; tap to unequip" : "Not equipped — its attacks are greyed out; tap to equip")}">${isArmorItem(e) ? (e.equipped ? "WORN" : "wear") : (e.equipped ? "EQUIPPED" : "equip")}</button>` : ""}${e.attunement
-          ? ` <button class="worntag attune ${e.attuned ? "on" : ""}" onclick="toggleAttuned(${i})" title="Requires attunement (max ${MAX_ATTUNED})">${e.attuned ? "ATTUNED" : "attune"}</button>` : ""}${(n => n ? ` <span class="muted partcount" title="Linked actions and options">${n} part${n === 1 ? "" : "s"}</span>` : "")(itemParts(ch, e).actions.length + itemParts(ch, e).options.length)}${e.notes ? `<span class="eqnote" title="${esc(e.notes)}">${esc(e.notes)}</span>` : ""}</span>
+          ? ` <button class="worntag attune ${e.attuned ? "on" : ""}" onclick="toggleAttuned(${i})" title="Requires attunement (max ${MAX_ATTUNED})">${e.attuned ? "ATTUNED" : "attune"}</button>` : ""}${(n => n ? ` <span class="muted partcount" title="Linked actions and options">${n} part${n === 1 ? "" : "s"}</span>` : "")(itemParts(ch, e).actions.length + itemParts(ch, e).options.length)}${(x => x ? `<span class="eqstats">${esc(x)}</span>` : "")(itemStatsLine(ch, e))}${e.notes ? `<span class="eqnote" title="${esc(e.notes)}">${esc(e.notes)}</span>` : ""}</span>
         ${e.charges ? `<span class="charges" title="Charges (${esc(e.charges.reset === "dawn" ? "regain " + (e.charges.regain || "all") + " at dawn" : e.charges.reset === "short" ? "back on a Short or Long Rest" : "back on a Long Rest")})">⚡ ${chargesLeft(ch, e)}/${e.charges.max}
           <span class="stepper"><button onclick="adjustCharges(${i},-1)" title="spend">−</button><button onclick="adjustCharges(${i},1)" title="regain">+</button></span></span>` : ""}
         <button class="eqgear" onclick="openItem('${e.id}')" title="Item: base, attunement, charges, its attacks and bonuses">⚙</button>
         <span class="stepper"><button onclick="updEquipQty(${i},-1)">−</button></span>
         <b class="eqqty">${e.qty}</b>
         <span class="stepper"><button onclick="updEquipQty(${i},1)">+</button></span>
-        <button class="eqdel" onclick="removeEquip(${i})" title="remove">×</button>
+        <button class="eqdel" onclick="goneEquip(${i})" title="It's gone (sold, lost, used up…): moves it to Gone below">×</button>
       </div>`).join("") || `<div class="muted">No equipment noted yet.</div>`}</div>
+      ${goneListHtml(ch)}
       <div style="display:flex;gap:6px;margin-top:8px">
-        <input type="text" id="newEquip" placeholder="Add item (e.g. Thieves' Tools)…" style="flex:1"
-          onkeydown="if(event.key==='Enter')addEquip()">
+        <input type="text" id="newEquip" placeholder="Add: “3 torches”, “Thieves' Tools”…" style="flex:1" title="A number in front (or “x3” after) sets how many; the same name adds to the row you have"
+          onkeydown="if(event.key==='Enter')addEquip(true)">
         <label class="profpick" title="You're proficient with it (tools, instruments, weapons, armor)"><input type="checkbox" id="newEquipProf"> Proficient</label>
         <button class="btn small" onclick="addEquip()">＋ Add</button>
       </div>
@@ -6043,27 +6090,147 @@ function moveEquip(from, to) {
   eq.splice(to, 0, x);
   saveDB(); renderSheet();
 }
-function updEquipQty(i, d) { snapshot("item quantity"); const e = currentChar().equipment[i]; e.qty = Math.max(0, (e.qty || 0) + d); saveDB(); renderSheet(); }
-function removeEquip(i) {
+function updEquipQty(i, d) {
+  const e = currentChar().equipment[i]; if (!e) return;
+  if (d < 0 && e.qty === 1 && !e.prof) return goneEquip(i, "used");   // the last one: used up (a tool you're proficient with stays at 0)
+  snapshot("item quantity"); e.qty = Math.max(0, (e.qty || 0) + d); saveDB(); renderSheet();
+}
+async function removeEquip(i) {
   const ch = currentChar(), e = ch.equipment[i];
   if (!e) return;
   const parts = itemParts(ch, e), n = parts.actions.length + parts.options.length;
-  const drop = n ? confirm(`${e.name} has ${n} part${n === 1 ? "" : "s"} (${[...parts.actions, ...parts.options].map(x => x.name).join(", ")}).\nRemove ${n === 1 ? "it" : "them"} too? (Cancel keeps them, unlinked.)`) : false;
+  const drop = n ? await uiConfirm(`Remove its ${n === 1 ? "part" : `${n} parts`} too?`, `${e.name}: ${[...parts.actions, ...parts.options].map(x => x.name).join(", ")}.\nKept, ${n === 1 ? "it stays" : "they stay"} on the sheet, no longer tied to the item.`, { ok: "Remove", cancel: "Keep", danger: true }) : false;
   snapshot(`remove ${e.name}`);
   ch.equipment.splice(i, 1);
   if (drop) { ch.actions = ch.actions.filter(a => !parts.actions.includes(a)); ch.options = ch.options.filter(o => !parts.options.includes(o)); }
   else for (const x of [...parts.actions, ...parts.options]) delete x.source.itemId;   // keep, always active
   saveDB(); render();
 }
-function addEquip() {
-  const inp = $("#newEquip"); const name = (inp.value || "").trim();
-  if (!name) return;
-  const prof = !!($("#newEquipProf") || {}).checked, ch = currentChar();
-  snapshot(`add ${name}`);
-  const w = WEAPON_LIBRARY.find(x => x.name.toLowerCase() === name.toLowerCase());
-  if (w) addWeaponItem(ch, w.name);                  // a weapon comes with its attack, equipped
-  else { ch.equipment.push(Object.assign({ id: uid(), name, qty: 1 }, prof ? { prof: true } : {})); track(ch, "item", name); }
+// #50: × moves a row to the folded Gone list (`gone: reason`, it stays in ch.equipment, so its parts
+// stay linked but inactive); ↩ Back restores it, 🗑 there deletes it for good. removeEquip deletes.
+function goneEquip(i, reason) {
+  const ch = currentChar(), e = ch.equipment[i];
+  if (!e || e.gone) return;
+  const why = GONE_REASONS.some(x => x[0] === reason) ? reason : "gone";
+  snapshot(`${goneLabel(why)}: ${e.name}`);
+  e.gone = why;
+  if (why === "used") e.qty = 0;
+  logEvent(ch, `${cap(goneLabel(why))}: ${e.name}`);
+  track(ch, "gone", why === "gone" ? e.name : `${e.name} (${goneLabel(why)})`);
+  if (!reason) UI.goneOpen = true;                    // show where it went, with the reason to pick
   saveDB(); render();
+  showToast(why === "used" ? `${e.name}: used up — moved to Gone` : `${e.name} moved to Gone — pick why there, or ↶ to undo`);
+}
+function setGoneReason(i, reason) {
+  const ch = currentChar(), e = ch.equipment[i];
+  if (!e || !e.gone || !GONE_REASONS.some(x => x[0] === reason)) return;
+  snapshot(`${e.name}: ${goneLabel(reason)}`);
+  e.gone = reason;
+  saveDB(); renderSheet();
+}
+// Out of Gone again; worn / attuned only if that still fits (one armor, one Shield, 3 attunements).
+// Mutates; returns a note for the toast ("" if it came back as it was).
+function returnItem(ch, e) {
+  delete e.gone;
+  if (!(e.qty > 0)) e.qty = 1;
+  const other = test => ch.equipment.some(x => x !== e && x.equipped && !x.gone && test(x));
+  const notes = [];
+  if (e.equipped && armorEntry(itemKind(e)) && other(x => armorEntry(itemKind(x)))) { e.equipped = false; notes.push("not worn: you wear other armor"); }
+  if (e.equipped && itemKind(e) === "Shield" && other(x => itemKind(x) === "Shield")) { e.equipped = false; notes.push("not worn: you carry another Shield"); }
+  if (e.attuned && attunedCount(ch) > MAX_ATTUNED) { delete e.attuned; notes.push(`not attuned: already ${MAX_ATTUNED} items`); }
+  return notes.length ? `${e.name} is back (${notes.join("; ")})` : "";
+}
+function goneBack(i) {
+  const ch = currentChar(), e = ch.equipment[i];
+  if (!e || !e.gone) return;
+  snapshot(`back: ${e.name}`);
+  const note = returnItem(ch, e);
+  logEvent(ch, `Back in the inventory: ${e.name}`);
+  saveDB(); render();
+  if (note) showToast(note);
+}
+async function deleteGone(i) {
+  const ch = currentChar(), e = ch.equipment[i];
+  if (!e || !e.gone) return;
+  const parts = itemParts(ch, e), all = [...parts.actions, ...parts.options];
+  if (!(await uiConfirm(`Delete “${e.name}” for good?`, all.length ? `Its ${all.length === 1 ? "part" : "parts"} (${all.map(x => x.name).join(", ")}) ${all.length === 1 ? "goes" : "go"} too.` : "", { ok: "Delete", danger: true }))) return;
+  i = ch.equipment.indexOf(e); if (i < 0) return;
+  snapshot(`delete ${e.name}`);
+  ch.equipment.splice(i, 1);
+  const ids = new Set(parts.actions.map(a => a.id));
+  ch.actions = ch.actions.filter(a => !ids.has(a.id));
+  ch.options = ch.options.filter(o => !parts.options.includes(o));
+  for (const o of ch.options) if (o.applies && o.applies.actionIds) o.applies.actionIds = o.applies.actionIds.filter(x => !ids.has(x));
+  saveDB(); render();
+}
+function goneListHtml(ch) {
+  const gone = (ch.equipment || []).map((e, i) => ({ e, i })).filter(x => x.e.gone);
+  if (!gone.length) return "";
+  return `<details class="gonebox" ${UI.goneOpen ? "open" : ""} ontoggle="UI.goneOpen = this.open">
+    <summary>Gone <span class="muted">(${gone.length})</span></summary>
+    ${gone.map(({ e, i }) => `<div class="gonerow">
+      <span class="gonename">${esc(e.name)}${e.qty > 1 ? ` ×${e.qty}` : ""}</span>
+      <select onchange="setGoneReason(${i}, this.value)" aria-label="What happened to ${esc(e.name)}">
+        ${GONE_REASONS.map(([k, l]) => `<option value="${k}" ${e.gone === k ? "selected" : ""}>${l}</option>`).join("")}</select>
+      <button class="btn small" onclick="goneBack(${i})" title="Put it back in the inventory">↩ Back</button>
+      <button class="eqdel" onclick="deleteGone(${i})" title="Delete for good" aria-label="Delete ${esc(e.name)} for good">🗑</button>
+    </div>`).join("")}
+  </details>`;
+}
+
+// #49: the add field reads a count ("3 torches", "torch x3", "2× potion of healing"); a number in
+// front of a unit ("50 feet of rope", "10 gp gem") stays part of the name. Pure.
+function parseItemInput(raw) {
+  let s = String(raw || "").trim().replace(/\s+/g, " "), qty = 1, m;
+  const unit = /^(ft|feet|foot|lbs?|pounds?|gp|sp|cp|ep|pp|gold|silver|copper|days?|hours?|minutes?|inch(es)?|in|yards?|miles?|gallons?|pints?|oz|ounces?)\b/i;
+  if ((m = s.match(/^(\d{1,4})\s*[x×]?\s+(.+)$/i)) && !unit.test(m[2])) { qty = +m[1]; s = m[2]; }
+  else if ((m = s.match(/^(.+?)(?:\s+[x×]\s*|\s*×\s*)(\d{1,4})$/i))) { s = m[1]; qty = +m[2]; }
+  s = s.trim();
+  if (s && s === s.toLowerCase()) s = s[0].toUpperCase() + s.slice(1);   // "torches" → "Torches"
+  return { name: s, qty: Math.max(1, Math.min(9999, qty || 1)) };
+}
+// The same item, whatever the case, apostrophes or plural: "Torches" = "torch", "thieves tools" = "Thieves' Tools".
+function itemNameKey(name) {
+  return String(name || "").toLowerCase().replace(/[’']/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim().split(" ")
+    .map(w => w.length < 4 ? w : /ies$/.test(w) ? w.slice(0, -3) + "y" : /(ch|sh|ss|x|z)es$/.test(w) ? w.slice(0, -2) : /[^su]s$/.test(w) ? w.slice(0, -1) : w).join(" ");
+}
+// A row more of the same adds to: no magic bonus, charges, attunement or other base, and no parts
+// except a library weapon's own attacks.
+function itemMergeable(ch, e) {
+  const parts = itemParts(ch, e);
+  return !(+e.bonus) && !e.attunement && !e.charges && !e.base && !parts.options.length
+    && parts.actions.every(a => a.kind === "weapon" && libraryWeapon(e.name));
+}
+// The row a quick add goes to: one you have, else one in Gone (it comes back), else none.
+function findItemRow(ch, name) {
+  const key = itemNameKey(name), same = e => itemNameKey(e.name) === key && itemMergeable(ch, e);
+  return (ch.equipment || []).find(e => !e.gone && same(e)) || (ch.equipment || []).find(e => e.gone && same(e)) || null;
+}
+function addEquip(keepFocus) {
+  const inp = $("#newEquip"); const { name, qty } = parseItemInput(inp && inp.value);
+  if (!name) return;
+  const prof = !!($("#newEquipProf") || {}).checked, ch = currentChar(), key = itemNameKey(name);
+  snapshot(`add ${name}`);
+  const w = WEAPON_LIBRARY.find(x => itemNameKey(x.name) === key);
+  const armor = [...ARMOR_LIBRARY.map(a => a.name), "Shield"].find(n => itemNameKey(n) === key);
+  const row = findItemRow(ch, name);
+  let msg = "", label = name;
+  if (row) {                                        // more of what you have (or it's back from Gone)
+    const back = !!row.gone;
+    if (back) { msg = returnItem(ch, row); row.qty = qty; } else row.qty = (row.qty || 0) + qty;
+    if (prof) row.prof = true;
+    label = row.name;
+    msg = msg || (back ? `${row.name} is back: ${row.qty}` : `${row.name}: now ${row.qty}`);
+  } else if (w) {                                   // a weapon comes with its attack, equipped; a count is its quantity
+    addWeaponItem(ch, w.name, { qty }); label = w.name;
+  } else if (armor) {                               // armor by name: worn if you wear none
+    ch.equipment.push(Object.assign({ id: uid(), name: armor, qty, equipped: armor === "Shield" ? !shieldWorn(ch) : !wornArmor(ch) }, prof ? { prof: true } : {}));
+    label = armor;
+  } else ch.equipment.push(Object.assign({ id: uid(), name, qty }, prof ? { prof: true } : {}));
+  if (row || !w) track(ch, "item", qty > 1 ? `${qty} ${label}` : label);   // addWeaponItem tracks a new weapon
+  saveDB(); render();
+  if (keepFocus) { const again = $("#newEquip"); if (again) again.focus(); }
+  if (msg) showToast(msg);
 }
 function updCoin(c, v) { currentChar().coins[c] = Math.max(0, parseInt(v, 10) || 0); saveDB(); renderSheet(); }
 // Quick dice (right end of the sheet's combat bar): tap a die to roll it; the button shows the result. Tapping the same die again
@@ -6601,16 +6768,45 @@ function trainingCardHtml(ch) {
     <div class="trainrow"><span class="tlabel">Tools</span><span>${tools.length ? esc(tools.join(", ")) : `<span class="muted">none marked — tick "Proficient" on a tool in Equipment</span>`}</span></div>
   </div>`;
 }
+// Attack bonus (or save DC) and damage of an action with its default-on options, as the sheet shows them.
+function attackNumbers(ch, a) {
+  const sel = { opts: new Set(ch.options.filter(o => o.defaultOn && optionApplies(o, a) && partActive(ch, o)).map(o => o.id)), slotLevel: null, optSlots: {}, useFree: false };
+  const r = resolveSelection(ch, a, sel);
+  return { hit: r.attackBonus !== null ? fmtMod(r.attackBonus) : r.save ? `DC ${r.save.dc} ${(r.save.ability || "").toUpperCase()}` : "—",
+    dmg: r.damage.map(g => `${fmtTerms(g.terms)} ${g.type}`).join(" + ") || "—", isAttack: r.attackBonus !== null };
+}
+// #52: the muted line under an Equipment row's name. Weapons: to-hit and damage as when it's in your
+// hand (the row counts as equipped and attuned here), properties, mastery; armor: AC, DEX cap, STR,
+// Stealth, training; the Shield: its AC. Anything else: "".
+function itemStatsLine(ch, e) {
+  const kind = itemKind(e), w = libraryWeapon(kind), a = armorEntry(kind), bonus = +e.bonus || 0;
+  if (w) {
+    const atk = itemParts(ch, e).actions.find(x => x.kind === "weapon" && (x.damage || []).length), out = [];
+    if (atk) {
+      const inHand = Object.assign({}, ch, { equipment: ch.equipment.map(x => x === e ? Object.assign({}, x, { equipped: true }, x.attunement ? { attuned: true } : {}) : x) });
+      const n = attackNumbers(inHand, atk);
+      out.push(n.isAttack ? `${n.hit} to hit` : n.hit, n.dmg);
+    } else out.push(`${w.dmg.replace(/\+MOD$/, "")} ${w.type}`);
+    if (w.props && w.props !== "—") out.push(w.props);
+    if (masteryCount(ch) && Array.isArray(ch.masteries)) out.push(ch.masteries.includes(w.name) ? `Mastery: ${w.mastery} ✓` : `${w.mastery} (not mastered)`);
+    return out.filter(x => x && x !== "—").join(" · ");
+  }
+  if (a) {
+    const t = armorTraining(ch);
+    return [`AC ${a.ac + bonus}${a.dexMax === null ? " + DEX" : a.dexMax ? ` + DEX (max ${a.dexMax})` : ""}`, `${a.cat} armor`,
+      a.str ? `needs STR ${a.str}${ch.abilities.str < a.str ? ` (you have ${ch.abilities.str})` : ""}` : "",
+      a.stealthDis ? "Stealth DIS" : "", t && !t.has(a.cat.toLowerCase()) ? `no ${a.cat} armor training` : ""].filter(Boolean).join(" · ");
+  }
+  if (kind === "Shield") { const t = armorTraining(ch); return !t || t.has("shield") ? `+${SHIELD_BONUS + bonus} AC` : "+0 AC — no Shield training"; }
+  return "";
+}
 // The official sheet's "Weapons & Damage Cantrips": attack bonus or DC and damage, with the
 // always-on options (a +1, a flaming weapon) included. Tap a row to use it.
 function attacksCardHtml(ch) {
   const list = sheetActions(ch).filter(a => (a.kind === "weapon" || (a.kind === "spell" && !a.spellLevel)) && (a.damage || []).length);
   if (!list.length) return "";
   const row = a => {
-    const sel = { opts: new Set(ch.options.filter(o => o.defaultOn && optionApplies(o, a) && partActive(ch, o)).map(o => o.id)), slotLevel: null, optSlots: {}, useFree: false };
-    const r = resolveSelection(ch, a, sel), ist = itemState(ch, itemOf(ch, a));
-    const hit = r.attackBonus !== null ? fmtMod(r.attackBonus) : r.save ? `DC ${r.save.dc} ${(r.save.ability || "").toUpperCase()}` : "—";
-    const dmg = r.damage.map(g => `${fmtTerms(g.terms)} ${g.type}`).join(" + ") || "—";
+    const { hit, dmg } = attackNumbers(ch, a), ist = itemState(ch, itemOf(ch, a));
     const w = a.kind === "weapon" ? weaponBaseOf(ch, a) : null;
     const note = [w && hasMastery(ch, a) ? w.mastery : "", w ? (w.props.match(/\((\d+\/\d+)\)/) || [])[1] && `${w.props.match(/\((\d+\/\d+)\)/)[1]} ft` : "", ist.active ? "" : ist.why].filter(Boolean).join(" · ");
     return `<button class="atkrow${ist.active ? "" : " inactive"}" onclick="openAction('${a.id}')"><span class="atk-n">${esc(a.name)}</span><b class="atk-b">${esc(hit)}</b><span class="atk-d">${esc(dmg)}</span><span class="atk-x muted">${esc(note)}</span></button>`;
@@ -6934,13 +7130,115 @@ const TOAST = { y: null, timer: 0 };
 function showToast(text) {
   const el = $("#toast"); if (!el) return;
   el.textContent = text;
+  el.classList.toggle("wrap", text.length > 48);             // a longer hint wraps and stays longer
   TOAST.y = TOAST.y || spring(y => {
     el.style.transform = `translate(-50%, ${y}%)`;
     el.style.visibility = y <= -149 ? "hidden" : "visible";   // its shadow would peek in otherwise
   }, -150);
   TOAST.y.to(0, { damping: 0.8, response: 0.4 });
   clearTimeout(TOAST.timer);
-  TOAST.timer = setTimeout(() => TOAST.y.to(-150, { damping: 1, response: 0.35 }), 2200);
+  TOAST.timer = setTimeout(() => TOAST.y.to(-150, { damping: 1, response: 0.35 }), Math.min(6000, 2200 + Math.max(0, text.length - 48) * 40));
+}
+
+/* ---------------- DIALOGS: alert / confirm / prompt in the page (#64) ---------------- */
+// A small card on its own layer (#dialogRoot, above the sheet), so asking never replaces an open
+// sheet's body, and it works where the browser blocks or uglifies native dialogs (Home Screen app).
+// ask({title, text, input, multiline, readonly, wide, buttons: [{label, value, cancel, danger, bold, press}]})
+// resolves with the pressed button's value (with an input: its text; Cancel → the cancel value).
+// Esc = the cancel button (an alert's only one), Enter = the bold one, Tab stays inside. One at a
+// time: a second ask() waits. `press(box, close)` runs inside the click (clipboard needs that);
+// returning true keeps the dialog open. Without a page (node scripts) it answers OK at once.
+const DIALOG = { queue: [], open: null, n: 0 };
+function ask(o) {
+  const ok = o.buttons.find(b => !b.cancel) || o.buttons[0];
+  if (typeof document === "undefined" || !document.getElementById("dialogRoot")) return Promise.resolve(o.input !== undefined ? o.input : ok.value);
+  return new Promise(resolve => { DIALOG.queue.push({ o, resolve }); if (!DIALOG.open) nextDialog(); });
+}
+function nextDialog() {
+  const item = DIALOG.queue.shift(); if (!item) return;
+  const { o, resolve } = item, btns = o.buttons, id = "dlg" + (++DIALOG.n);
+  const back = document.activeElement;
+  const lines = String(o.text || "").split("\n").length;
+  const field = o.input === undefined ? "" : o.multiline || o.readonly
+    ? `<textarea class="dlg-area dlg-input" ${o.readonly ? "readonly" : ""} spellcheck="false">${esc(o.input)}</textarea>`
+    : `<input class="dlg-input" type="${o.type === "number" ? "number" : "text"}" value="${esc(o.input)}" aria-labelledby="${id}t">`;
+  const el = document.createElement("div");
+  el.className = "dlg-layer";
+  el.innerHTML = `<div class="dlg-scrim"></div>
+    <div class="dlg${o.wide ? " wide" : ""}" tabindex="-1" role="alertdialog" aria-modal="true" aria-labelledby="${id}${o.title ? "t" : "m"}"${o.text && o.title ? ` aria-describedby="${id}m"` : ""}>
+      <div class="dlg-body">${o.title ? `<div class="dlg-title" id="${id}t">${esc(o.title)}</div>` : ""}
+        ${o.text ? `<div class="dlg-text${lines > 2 ? " long" : ""}" id="${id}m">${esc(o.text)}</div>` : ""}${field}</div>
+      <div class="dlg-btns${btns.length > 2 || btns.some(b => b.label.length > 14) ? " stacked" : ""}${btns.some(b => b.danger) ? " hasdanger" : ""}">${btns.map((b, i) =>
+        `<button type="button" class="dlg-btn${b.cancel ? " cancel" : ""}${b.danger ? " danger" : ""}${b.bold ? " bold" : ""}" data-i="${i}" data-role="${b.cancel ? "cancel" : "ok"}">${esc(b.label)}</button>`).join("")}</div>
+    </div>`;
+  document.getElementById("dialogRoot").appendChild(el);
+  const card = el.querySelector(".dlg"), scrim = el.querySelector(".dlg-scrim"), input = el.querySelector(".dlg-input");
+  const ci = btns.findIndex(b => b.cancel), cancelI = ci >= 0 ? ci : btns.length - 1;
+  const boldI = Math.max(0, btns.findIndex(b => b.bold));
+  let done = false, leaving = false;
+  const fade = spring(v => {
+    card.style.opacity = scrim.style.opacity = v;
+    card.style.transform = leaving ? "" : `scale(${1.12 - 0.12 * v})`;   // pops in, fades out (like an iOS alert)
+  }, 0);
+  const close = value => {
+    if (done) return; done = true; leaving = true;
+    document.removeEventListener("keydown", onKey, true);
+    el.classList.add("leaving");
+    resolve(value);
+    fade.to(0, { damping: 1, response: 0.22, done: () => {
+      el.remove(); DIALOG.open = null;
+      if (!DIALOG.queue.length && back && back.isConnected && back.focus) back.focus({ preventScroll: true });
+      nextDialog();
+    }});
+  };
+  const pressI = i => {
+    const b = btns[i];
+    if (!b.cancel && b.press && b.press(el, close) === true) return;
+    close(input && !b.cancel && !o.readonly ? input.value : b.value);
+  };
+  function onKey(e) {
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); pressI(cancelI); }
+    else if (e.key === "Enter" && !(e.target.closest && e.target.closest(".dlg-btn")) && !(o.multiline && !(e.metaKey || e.ctrlKey))) { e.preventDefault(); e.stopPropagation(); pressI(boldI); }
+    else if (e.key === "Tab") {
+      const f = [...el.querySelectorAll(".dlg-input, .dlg-btn")], i = f.indexOf(document.activeElement);
+      e.preventDefault(); f[(i + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus();
+    }
+  }
+  document.addEventListener("keydown", onKey, true);
+  el.querySelectorAll(".dlg-btn").forEach(b => b.addEventListener("click", () => pressI(+b.dataset.i)));
+  scrim.addEventListener("pointerdown", e => e.preventDefault());    // a tap outside keeps it open (and the focus)
+  DIALOG.open = { el, close };
+  fade.to(1, { damping: 1, response: 0.3 });
+  if (input && !o.readonly) { input.focus(); input.select(); } else (el.querySelectorAll(".dlg-btn")[boldI] || card).focus({ preventScroll: true });
+}
+// Shorthands: uiConfirm → true / false, uiPrompt → the text or null, uiAlert → once dismissed.
+// A danger confirm makes its button red and leaves Enter on Cancel.
+const uiConfirm = (title, text, o = {}) => ask({ title, text, buttons: [
+  { label: o.cancel || "Cancel", value: false, cancel: true, bold: !!o.danger },
+  { label: o.ok || "OK", value: true, danger: !!o.danger, bold: !o.danger }] });
+const uiPrompt = (title, value = "", o = {}) => ask({ title, text: o.text, input: String(value), type: o.type, multiline: o.multiline, buttons: [
+  { label: "Cancel", value: null, cancel: true }, { label: o.ok || "OK", value: true, bold: true }] });
+const uiAlert = (title, text) => ask({ title, text, buttons: [{ label: "OK", value: true, bold: true }] });
+
+// #65: the text of a file in a box with Copy, where saving a file doesn't work (or on request).
+// Copy works inside the click: the clipboard API where the page is secure, else the old copy command.
+function showCopyBox(title, text, failed) {
+  const back = "To bring it back: ••• → Import pasted text (or save it as a .json file → Import file).";
+  return ask({ title, wide: true, readonly: true, input: text,
+    text: `${failed ? "Saving a file didn't work here. " : ""}Copy the text into a note, a message or a file.\n${back}`,
+    buttons: [{ label: "Close", value: null, cancel: true }, { label: "Copy", value: true, bold: true, press: (box, close) => {
+      const area = box.querySelector(".dlg-area"), copied = () => { close(true); showToast("Copied — paste it somewhere safe"); };
+      const manual = () => { area.focus(); area.select(); area.setSelectionRange(0, area.value.length); showToast("Select all the text and copy it"); };
+      if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(text).then(copied, manual); return true; }
+      area.select(); area.setSelectionRange(0, area.value.length); let ok = false; try { ok = document.execCommand("copy"); } catch (e) { /* not supported */ }
+      if (ok) copied(); else manual();
+      return true;
+    } }] });
+}
+// The other half: paste such a text (a character, an export or a backup) and import it.
+async function importPasted() {
+  const text = await uiPrompt("Import pasted text", "", { multiline: true, ok: "Import", text: "Paste a character, an export or a backup copied from this app." });
+  if (text && text.trim()) importJson(text);
 }
 
 /* ---------------- LEVEL-UP PREVIEW ---------------- */
@@ -7336,11 +7634,11 @@ function luPickLineage(s) { luSet("lineage", s); }
 
 // Commit the level-up: one undo step, then classes, HP, scores, feat, skills, languages, spells,
 // lineage spells and the new class features; the choices are recorded in ch.origin.levels.
-function applyLevelUp() {
+async function applyLevelUp() {
   const ch = currentChar(), cls = UI.modal.cls, lu = UI.modal.lu || emptyLevelUp();
   const v = validateLevelUp(ch, cls, lu), ctx = v.ctx, p = ctx.p;
-  if (!v.ok && !(lu.dm && confirm(`Apply with DM rules? These differ from the book:\n• ${v.problems.map(x => x.text).join("\n• ")}`))) return;
-  if (!p.prereqOk && !lu.dm && !confirm("The multiclass ability requirements aren't met. Apply anyway (e.g. your DM allows it)?")) return;
+  if (!v.ok && !(lu.dm && await uiConfirm("Apply with DM rules?", `These differ from the book:\n• ${v.problems.map(x => x.text).join("\n• ")}`, { ok: "Apply" }))) return;
+  if (!p.prereqOk && !lu.dm && !(await uiConfirm("Apply anyway?", "The multiclass ability requirements aren't met (e.g. your DM allows it).", { ok: "Apply" }))) return;
   snapshot("Level up");
   const hp = levelUpHp(ch, ctx, lu);
   ch.classes = p.after.classes;
@@ -7720,7 +8018,7 @@ function setPortraitFile(file) {
     URL.revokeObjectURL(img.src);
     saveDB(); renderEdit();
   };
-  img.onerror = () => { alert("Couldn't read that image."); URL.revokeObjectURL(img.src); };
+  img.onerror = () => { showToast("Couldn't read that image."); URL.revokeObjectURL(img.src); };
   img.src = URL.createObjectURL(file);
 }
 function updAbility(a, v) { currentChar().abilities[a] = clamp(parseInt(v, 10) || 10, 1, 30); saveDB(); renderEdit(); }
@@ -7750,13 +8048,13 @@ function multiclassSpellHtml(ch) {
   return h;
 }
 function addClass() { currentChar().classes.push({ cls: "Fighter", subclass: "", level: 1 }); saveDB(); renderEdit(); }
-function removeClass(i) {
+async function removeClass(i) {
   const ch = currentChar(); const cls = ch.classes[i].cls;
   const others = ch.classes.filter((c, j) => j !== i && c.cls === cls).length;
   const items = others ? { actions: [], options: [] } : classItems(ch, cls);
   const n = items.actions.length + items.options.length;
   ch.classes.splice(i, 1);
-  if (n && confirm(`Also remove the ${n} ${cls} feature${n === 1 ? "" : "s"}/spell${n === 1 ? "" : "s"} (${[...items.actions, ...items.options].map(x => x.name).join(", ")})?`)) {
+  if (n && await uiConfirm(`Also remove the ${n} ${cls} feature${n === 1 ? "" : "s"}/spell${n === 1 ? "" : "s"}?`, [...items.actions, ...items.options].map(x => x.name).join(", "), { ok: "Remove", cancel: "Keep", danger: true })) {
     ch.actions = ch.actions.filter(a => !items.actions.includes(a));
     ch.options = ch.options.filter(o => !items.options.includes(o));
   }
@@ -8051,8 +8349,8 @@ function duplicateAction(id) {
   a.id = uid(); a.name += " (copy)";
   currentChar().actions.push(a); UI.editActionId = a.id; saveDB(); renderEdit();
 }
-function deleteAction(id) {
-  if (!confirm("Delete this action?")) return;
+async function deleteAction(id) {
+  if (!(await uiConfirm("Delete this action?", (currentChar().actions.find(a => a.id === id) || {}).name, { ok: "Delete", danger: true }))) return;
   const ch = currentChar(); ch.actions = ch.actions.filter(a => a.id !== id);
   UI.editActionId = null; saveDB(); renderEdit();
 }
@@ -8113,7 +8411,7 @@ function addFeatFromLibrary() {
   if (f.as === "feature") {
     const a = featFeature(f.name);
     ch.actions.push(a); UI.editTab = "actions"; UI.editActionId = a.id;
-    alert(`"${f.name}" doesn't change any roll — added under Actions as a reference card.`);
+    showToast(`"${f.name}" doesn't change any roll — added under Actions as a reference card.`);
   } else {
     const o = featOption(f.name);
     ch.options.push(o); UI.editOptionId = o.id;
@@ -8158,7 +8456,7 @@ function optionFormHtml(ch, o) {
     </div>
     <div class="formrow"><label class="full">Description <textarea onchange="updOption('${o.id}','description',this.value)">${esc(o.description || "")}</textarea></label></div>
     <div class="formrow"><label title="An option that belongs to an item counts only while the item is equipped (and attuned)">Belongs to item
-      <select onchange="attachOptionToItem('${o.id}', this.value)"><option value="">— none —</option>${(ch.equipment || []).map(e => `<option value="${e.id}" ${(o.source || {}).itemId === e.id ? "selected" : ""}>${esc(e.name)}</option>`).join("")}</select></label></div>
+      <select onchange="attachOptionToItem('${o.id}', this.value)"><option value="">— none —</option>${(ch.equipment || []).map(e => `<option value="${e.id}" ${(o.source || {}).itemId === e.id ? "selected" : ""}>${esc(e.name)}${e.gone ? ` (${goneLabel(e.gone)})` : ""}</option>`).join("")}</select></label></div>
     <fieldset><legend>Appears on which actions?</legend>
       <div class="formrow">
         <label>Mode <select onchange="updApplies('${o.id}','mode',this.value)">
@@ -8344,18 +8642,29 @@ function duplicateOption(id) {
   o.id = uid(); o.name += " (copy)";
   currentChar().options.push(o); UI.editOptionId = o.id; saveDB(); renderEdit();
 }
-function deleteOption(id) {
-  if (!confirm("Delete this option?")) return;
+async function deleteOption(id) {
+  if (!(await uiConfirm("Delete this option?", (currentChar().options.find(o => o.id === id) || {}).name, { ok: "Delete", danger: true }))) return;
   const ch = currentChar(); ch.options = ch.options.filter(o => o.id !== id);
   UI.editOptionId = null; saveDB(); renderEdit();
 }
 
 /* ---------------- MENU / EXPORT / IMPORT ---------------- */
+// Save a file. The iPhone / iPad Home Screen app has no downloads: there the share sheet takes it
+// (Save to Files, AirDrop, Messages) and the result is a promise (false = cancelled or shown as text).
+// Where neither works, the text goes into the copy box (#65).
 function download(filename, text) {
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([text], { type: "application/json" }));
-  a.download = filename; a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  if (navigator.standalone) {
+    const file = typeof File === "function" ? new File([text], filename, { type: "application/json" }) : null;
+    if (file && navigator.canShare && navigator.canShare({ files: [file] }))
+      return navigator.share({ files: [file] }).then(() => true, e => { if (e && e.name !== "AbortError") showCopyBox(filename, text, true); return false; });
+    showCopyBox(filename, text, true); return false;
+  }
+  try {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+    a.download = filename; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  } catch (e) { showCopyBox(filename, text, true); return false; }
 }
 
 // --- Character creation dialog (roadmap #37 phase 3) ----------------------------------------
@@ -8469,9 +8778,10 @@ function crCreate() {
   DB.characters.push(ch); DB.currentId = ch.id;
   saveDB(); closeModal(); UI.tab = "sheet"; render();
 }
-function crBlank() {
-  const name = String(crDraft().name || "").trim() || prompt("Character name?", "New Hero") || "New Hero";
-  const c = blankCharacter(name);
+async function crBlank() {
+  const name = String(crDraft().name || "").trim() || await uiPrompt("Character name?", "New Hero", { ok: "Create" });
+  if (name === null) return;                        // Cancel: stay in the dialog
+  const c = blankCharacter(name.trim() || "New Hero");
   DB.characters.push(c); DB.currentId = c.id;
   saveDB(); closeModal(); render();
 }
@@ -8977,7 +9287,7 @@ function auditCharacter(ch) {
   const worn = wornArmor(ch), choice = acBaseChoice(ch), tr = armorTraining(ch) || new Set(["light", "medium", "heavy", "shield"]);
   const raw = draftTraining(sheetFeatContext(ch, main.cls, ch.classes), sheetFeatsTaken(ch));
   F("ok", "Armor Class", `${computeAC(ch)} from ${choice.label}${shieldWorn(ch) ? " + Shield" : ""}.`);
-  if ((ch.equipment || []).filter(e => e.equipped && armorEntry(e.name)).length > 1) F("warn", "Armor Class", "More than one armor is marked worn — only the first counts.");
+  if ((ch.equipment || []).filter(e => e.equipped && !e.gone && armorEntry(e.name)).length > 1) F("warn", "Armor Class", "More than one armor is marked worn — only the first counts.");
   if (worn) {
     const cat = worn.cat.toLowerCase();
     if (!tr.has(cat)) F("warn", "Armor Class", `No training with ${worn.cat} armor — Disadvantage on STR/DEX d20 Tests and no spellcasting (already applied on the sheet).`);
@@ -9093,7 +9403,7 @@ function track(ch, kind, data) {
   const s = activeSession(ch); if (!s) return;
   const st = s.stats = s.stats || {};
   if (kind === "use") (st.uses = st.uses || {})[data] = (st.uses[data] || 0) + 1;
-  else if (kind === "level" || kind === "item") (st[kind] = st[kind] || []).push(data);
+  else if (kind === "level" || kind === "item" || kind === "gone") (st[kind] = st[kind] || []).push(data);
   else st[kind] = (st[kind] || 0) + (typeof data === "number" ? data : 1);
 }
 function journalEvent(ch, msg, t) {
@@ -9115,6 +9425,7 @@ function sessionSummary(s) {
   if (st.nat1) out.push(`${st.nat1} natural 1${st.nat1 > 1 ? "s" : ""}`);
   if ((st.level || []).length) out.push("level up: " + st.level.join(", "));
   if ((st.item || []).length) out.push("new: " + st.item.join(", "));
+  if ((st.gone || []).length) out.push("gone: " + st.gone.join(", "));
   return out;
 }
 // Which journal entries a text mentions (names of people, places, quests; whole words, any case).
@@ -9159,6 +9470,13 @@ function endSession() {
 function jList(kind) { return journalOf(currentChar())[kind]; }
 function jFind(kind, id) { return jList(kind).find(x => x.id === id); }
 // Text fields save on change without a re-render (the cursor stays); choices re-render.
+// Which journal entries are unfolded: the one the app opened (UI.jopen: just added, jumped to) plus every
+// one tapped open, so the re-render after an edit (name, status, where…) doesn't fold the entry shut.
+function jIsOpen(id) { return UI.jopen === id || !!(UI.jopened && UI.jopened.has(id)); }
+function jToggle(id, open) {
+  const s = UI.jopened || (UI.jopened = new Set());
+  if (open) s.add(id); else { s.delete(id); if (UI.jopen === id) UI.jopen = null; }
+}
 function jSet(kind, id, field, value, rerender) {
   const x = jFind(kind, id); if (!x) return;
   x[field] = value;
@@ -9175,10 +9493,10 @@ function jAdd(kind) {
   saveDB(); renderJournal();
   const f = document.querySelector(`[data-jfocus="${id}"]`); if (f) f.focus();
 }
-function jDelete(kind, id) {
+async function jDelete(kind, id) {
   const x = jFind(kind, id); if (!x) return;
   const label = x.name || x.title || (x.n ? `Session ${x.n}` : "this entry");
-  if (!confirm(`Delete ${label}?`)) return;
+  if (!(await uiConfirm(`Delete ${label}?`, "", { ok: "Delete", danger: true }))) return;
   const j = journalOf(currentChar());
   if (kind === "places") {   // people and quests keep the name as text, children move up, pins go
     for (const y of [...j.people, ...j.quests]) if (y.placeId === id) { y.placeId = null; y.where = x.name || ""; }
@@ -9278,7 +9596,7 @@ function mentionChips(ch, text) {
 function sessionHtml(ch, s) {
   const run = journalOf(ch).active === s.id, sum = sessionSummary(s);
   const mins = s.started ? Math.round(((s.ended || Date.now()) - s.started) / 60000) : 0;
-  return `<details class="jentry${run ? " running" : ""}" id="j-${s.id}" ${run || UI.jopen === s.id ? "open" : ""}>
+  return `<details class="jentry${run ? " running" : ""}" id="j-${s.id}" ${run || jIsOpen(s.id) ? "open" : ""} ontoggle="jToggle('${s.id}',this.open)">
     <summary><b>Session ${esc(String(s.n))}</b> <span class="muted">· ${esc(fmtDate(s.date))}</span>${s.title ? ` · ${esc(s.title)}` : ""}${run ? ` <span class="pill live">● running</span>` : ""}</summary>
     <div class="formrow">
       <label style="flex:1">Title <input type="text" value="${esc(s.title)}" placeholder="e.g. The Ashen Bridge" onchange="jSet('sessions','${s.id}','title',this.value,true)"></label>
@@ -9299,7 +9617,7 @@ function sessionHtml(ch, s) {
 }
 function personHtml(ch, p) {
   const seen = sessionsMentioning(ch, p.name), pl = placeById(journalOf(ch), p.placeId);
-  return `<details class="jentry" id="j-${p.id}" ${UI.jopen === p.id ? "open" : ""}>
+  return `<details class="jentry" id="j-${p.id}" ${jIsOpen(p.id) ? "open" : ""} ontoggle="jToggle('${p.id}',this.open)">
     <summary><b>${esc(p.name || "New person")}</b>${p.role ? ` <span class="muted">— ${esc(p.role)}</span>` : ""}${pl ? ` <span class="muted">· 📍 ${esc(placeName(pl))}</span>` : ""} <span class="jatt ${esc(p.attitude)}">${ATTITUDES[p.attitude] || ""}</span>${p.status === "dead" ? ` <span class="pill">✝ dead</span>` : ""}</summary>
     <div class="formrow">
       <label style="flex:1">Name <input type="text" data-jfocus="${p.id}" value="${esc(p.name)}" onchange="jSet('people','${p.id}','name',this.value,true)"></label>
@@ -9319,7 +9637,7 @@ function personHtml(ch, p) {
 function questHtml(ch, q) {
   const icon = { open: "☐", done: "✓", failed: "✗" }[q.status] || "☐";
   const giver = journalOf(ch).people.find(p => p.name && q.giver && p.name.toLowerCase() === q.giver.trim().toLowerCase());
-  return `<details class="jentry quest ${esc(q.status)}" id="j-${q.id}" ${UI.jopen === q.id ? "open" : ""}>
+  return `<details class="jentry quest ${esc(q.status)}" id="j-${q.id}" ${jIsOpen(q.id) ? "open" : ""} ontoggle="jToggle('${q.id}',this.open)">
     <summary><span class="qicon">${icon}</span> <b>${esc(q.title || "New quest")}</b>${q.giver ? ` <span class="muted">— from ${esc(q.giver)}</span>` : ""}</summary>
     <div class="formrow">
       <label style="flex:2">Quest <input type="text" data-jfocus="${q.id}" value="${esc(q.title)}" onchange="jSet('quests','${q.id}','title',this.value,true)"></label>
@@ -9356,7 +9674,7 @@ function placeHtml(ch, p, depth) {
   const parents = j.places.filter(x => x.id !== p.id && !isInside(j, x, p.id)).sort((a, b) => placePath(j, a).map(placeName).join("›").localeCompare(placePath(j, b).map(placeName).join("›")));
   const src = p.map ? MAPS.cache[p.map.id] : "", pins = (p.pins || []).filter(pn => placeById(j, pn.placeId)).length;
   const fileBtn = label => `<label class="btn small">${label}<input type="file" accept="image/*" class="hidden" onchange="setMapFile('${p.id}', this.files[0])"></label>`;
-  return `<details class="jentry place" id="j-${p.id}" style="margin-left:${Math.min(depth || 0, 4) * 16}px" ${UI.jopen === p.id ? "open" : ""}>
+  return `<details class="jentry place" id="j-${p.id}" style="margin-left:${Math.min(depth || 0, 4) * 16}px" ${jIsOpen(p.id) ? "open" : ""} ontoggle="jToggle('${p.id}',this.open)">
     <summary><b>📍 ${esc(p.name || "New place")}</b>${kids.length ? ` <span class="muted">· ${kids.length} inside</span>` : ""}${p.map ? " 🗺" : ""}${isHere ? ` <span class="pill live">● we're here</span>` : inside ? ` <span class="pill">● we're inside</span>` : ""}</summary>
     ${path.length > 1 ? `<div class="jpath">${path.slice(0, -1).map(x => `<button class="linklike" onclick="jGo('places','${x.id}')">${esc(placeName(x))}</button>`).join(" › ")} › ${esc(placeName(p))}</div>` : ""}
     <div class="formrow">
@@ -9499,7 +9817,7 @@ function setMapFile(placeId, file) {
     URL.revokeObjectURL(img.src);
     setMapImage(placeId, c.toDataURL("image/jpeg", 0.82), c.width, c.height);
   };
-  img.onerror = () => { alert("Couldn't read that image."); URL.revokeObjectURL(img.src); };
+  img.onerror = () => { showToast("Couldn't read that image."); URL.revokeObjectURL(img.src); };
   img.src = URL.createObjectURL(file);
 }
 function setMapImage(placeId, data, w, h) {
@@ -9510,9 +9828,9 @@ function setMapImage(placeId, data, w, h) {
   if (UI.modal && UI.modal.kind === "map" && UI.modal.placeId === placeId) { MAPVIEW.key = null; renderMap(); }
   else openMap(placeId);
 }
-function removeMap(placeId) {
+async function removeMap(placeId) {
   const p = jFind("places", placeId); if (!p || !p.map) return;
-  if (!confirm(`Remove the map of ${placeName(p)}?${(p.pins || []).length ? " Its pins go too (the places stay)." : ""}`)) return;
+  if (!(await uiConfirm(`Remove the map of ${placeName(p)}?`, (p.pins || []).length ? "Its pins go too (the places stay)." : "", { ok: "Remove", danger: true }))) return;
   delete p.map; p.pins = [];
   saveDB(); if (UI.tab === "journal") renderJournal();
   if (UI.modal && UI.modal.kind === "map") closeModal();
@@ -9742,10 +10060,18 @@ function lastSessionEnd() {
 }
 function saveBackupNow() {
   if (!MAPS.loaded) { MAPS.ready.then(saveBackupNow); return; }   // wait for the map pictures
-  download(backupFileName(), JSON.stringify(backupPayload(), null, 1));
-  DB.settings.lastBackup = Date.now(); delete DB.settings.backupSnooze;
-  saveDB(); render();
-  showToast("Backup saved — keep the file somewhere safe (Files, iCloud Drive, a USB stick)");
+  const saved = download(backupFileName(), JSON.stringify(backupPayload(), null, 1));
+  const done = () => {
+    DB.settings.lastBackup = Date.now(); delete DB.settings.backupSnooze;
+    saveDB(); render();
+    showToast("Backup saved — keep the file somewhere safe (Files, iCloud Drive, a USB stick)");
+  };
+  if (saved && saved.then) saved.then(ok => { if (ok) done(); }); else if (saved !== false) done();   // shown as text: not a backup yet
+}
+// The backup as text (#65), without the map pictures (those need the file).
+function copyBackupText() {
+  const maps = Object.keys(mapsOf(DB.characters)).length;
+  showCopyBox(maps ? "Backup as text (without map pictures)" : "Backup as text", JSON.stringify(backupPayload(true), null, 1));
 }
 function snoozeBackup() { DB.settings.backupSnooze = Date.now() + 3 * 24 * 3600 * 1000; saveDB(); render(); }
 function backupBannerHtml() {
@@ -9783,10 +10109,10 @@ function restoreBackup(text, mode) {
 function restoreFromFile(file, mode) {
   if (!file) return;
   const r = new FileReader();
-  r.onload = () => {
-    if (mode === "replace" && !confirm("Replace ALL characters in this browser with the ones from the backup?")) return;
+  r.onload = async () => {
+    if (mode === "replace" && !(await uiConfirm("Replace all characters?", "Every character in this browser is replaced by the ones from the backup.", { ok: "Replace", danger: true }))) return;
     const res = restoreBackup(r.result, mode);
-    alert(res.error || (res.replaced ? `Restored ${res.replaced} character(s).` : `Added ${res.added} character(s)${res.skipped ? `, ${res.skipped} already here` : ""}.`));
+    if (res.error) uiAlert("Couldn't restore", res.error); else showToast(res.replaced ? `Restored ${res.replaced} character(s).` : `Added ${res.added} character(s)${res.skipped ? `, ${res.skipped} already here` : ""}.`);
     closeModal();
   };
   r.readAsText(file);
@@ -9814,7 +10140,7 @@ async function takeSnapshot() {
 async function restoreSnapshot(i) {
   const list = await idbGet("snapshots").catch(() => null);
   const s = (list || [])[i];
-  if (!s || !confirm(`Go back to the snapshot of ${new Date(s.savedAt).toLocaleString()}? Changes since then are lost.`)) return;
+  if (!s || !(await uiConfirm(`Go back to the snapshot of ${new Date(s.savedAt).toLocaleString()}?`, "Changes since then are lost.", { ok: "Go back", danger: true }))) return;
   restoreBackup(JSON.stringify(s), "replace"); closeModal();
 }
 
@@ -9849,7 +10175,7 @@ async function writeBackupFile() {
 // Called by saveDB: rewrite the automatic file 5 s after the last change; one snapshot a day.
 function scheduleBackup() {
   if (!DB || !DB.settings) return;
-  if (DB.settings.autoBackupFile && BACKUP.handle) { clearTimeout(BACKUP.timer); BACKUP.timer = setTimeout(writeBackupFile, 5000); }
+  if (DB.settings.autoBackupFile && BACKUP.handle) { clearTimeout(BACKUP.timer); BACKUP.timer = setTimeout(() => { BACKUP.timer = 0; writeBackupFile(); }, 5000); }
   const today = new Date().toISOString().slice(0, 10);
   if (BACKUP.snapDay !== today) { BACKUP.snapDay = today; takeSnapshot(); }
 }
@@ -9871,7 +10197,7 @@ async function renderBackups() {
       <button onclick="closeModal()">✕</button></div>
     <h3>Backup file</h3>
     <div class="hint">${last ? `Last backup: ${new Date(last).toLocaleString()}` : "No backup yet."} A file with all characters, journals and settings — put it in Files, iCloud Drive or Dropbox.</div>
-    <div class="btnrow" style="margin:8px 0"><button class="btn primary" onclick="saveBackupNow()">⬇ Save backup now</button></div>
+    <div class="btnrow" style="margin:8px 0"><button class="btn primary" onclick="saveBackupNow()">⬇ Save backup now</button><button class="btn" onclick="copyBackupText()">Copy as text</button></div>
     <h3 style="margin-top:12px">Automatic backup file</h3>
     ${canAutoFile() ? (DB.settings.autoBackupFile
       ? `<div class="hint">Writing to <b>${esc(DB.settings.autoBackupFile)}</b> a few seconds after every change${BACKUP.lastWrite ? ` · last at ${new Date(BACKUP.lastWrite).toLocaleTimeString()}` : ""}.</div>
@@ -9893,7 +10219,7 @@ async function renderBackups() {
     <div class="btnrow" style="margin-top:14px"><button class="btn" onclick="closeModal()">Close</button></div>`);
 }
 
-function menuAction(what) {
+async function menuAction(what) {
   $("#menuPanel").classList.add("hidden");
   const ch = currentChar();
   if (what === "new") {
@@ -9914,11 +10240,15 @@ function menuAction(what) {
   } else if (what === "exportAll") {
     const maps = mapsOf(DB.characters);
     download("dnd-party.json", JSON.stringify(Object.keys(maps).length ? { characters: DB.characters, maps } : { characters: DB.characters }, null, 2));
+  } else if (what === "copy") {
+    showCopyBox(Object.keys(mapsOf([ch])).length ? `${ch.name} (without map pictures)` : ch.name, JSON.stringify(ch, null, 2));
+  } else if (what === "paste") {
+    importPasted();
   } else if (what === "import") {
     $("#importFile").click();
   } else if (what === "delete") {
-    if (DB.characters.length <= 1) { alert("Can't delete the last character."); return; }
-    if (!confirm(`Delete "${ch.name}"? This cannot be undone (export first if unsure).`)) return;
+    if (DB.characters.length <= 1) { showToast("Can't delete the last character."); return; }
+    if (!(await uiConfirm(`Delete "${ch.name}"?`, "This cannot be undone — export it first if unsure.", { ok: "Delete", danger: true }))) return;
     DB.characters = DB.characters.filter(c => c.id !== ch.id);
     DB.currentId = DB.characters[0].id; saveDB(); render();
   }
@@ -9926,7 +10256,7 @@ function menuAction(what) {
 
 function importJson(text) {
   let data;
-  try { data = JSON.parse(text); } catch (e) { alert("Not a valid JSON file."); return; }
+  try { data = JSON.parse(text); } catch (e) { uiAlert("Not a valid JSON file", "Use a file (or text) exported from this app."); return; }
   let list = Array.isArray(data) ? data : (data.characters ? data.characters : [data]);
   let count = 0;
   if (data && !Array.isArray(data)) takeMaps(data.maps);
@@ -9944,8 +10274,37 @@ function importJson(text) {
     DB.characters.push(c); DB.currentId = c.id; count++;
   }
   saveDB(); render();
-  alert(count ? `Imported ${count} character(s).` : "No characters found in that file.");
+  if (count) showToast(`Imported ${count} character(s).`); else uiAlert("No characters found", "Nothing in that file looks like a character from this app.");
 }
+
+/* ---------------- KEEP WHAT'S BEING TYPED (#63) ---------------- */
+// Most fields save on `change`, which never comes when the page goes away mid-edit (the iPhone app
+// swiped away, the tab switched, the window left). On the way out, send it ourselves — only when the
+// text differs from what it was at focus or at its last change, so nothing runs twice (selects and
+// checkboxes save on their own). Then a pending automatic backup file is written at once.
+const typedField = el => !!el && !!el.matches && el.matches("textarea, input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range])");
+function watchEdits() {
+  const mark = e => { if (typedField(e.target)) e.target._saved = e.target.value; };
+  document.addEventListener("focus", mark, true);
+  document.addEventListener("change", mark, true);
+  addEventListener("pagehide", flushEdits);
+  addEventListener("beforeunload", flushEdits);
+  addEventListener("blur", e => { if (e.target === window) flushEdits(); });
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flushEdits(); });
+}
+function flushEdits() {
+  const el = document.activeElement;
+  if (typedField(el) && el.getAttribute("onchange") && el._saved !== undefined && el.value !== el._saved) {
+    const attr = el.getAttribute("onchange"), id = el.id, a = el.selectionStart, b = el.selectionEnd;
+    el.dispatchEvent(new Event("change", { bubbles: true }));
+    if (!el.isConnected) {         // the save re-drew the view: put the cursor back into the new field
+      const again = id ? document.getElementById(id) : [...document.querySelectorAll(el.tagName)].find(x => x.getAttribute("onchange") === attr);
+      if (again) { again.focus({ preventScroll: true }); try { again.setSelectionRange(a, b); } catch (e) { /* number fields */ } }
+    }
+  }
+  flushBackup();
+}
+function flushBackup() { if (BACKUP.timer && BACKUP.handle) { clearTimeout(BACKUP.timer); BACKUP.timer = 0; writeBackupFile(); } }
 
 /* ============================================================
    SECTION 8: INIT
@@ -9960,6 +10319,7 @@ function init() {
   });
   addEventListener("resize", () => placeTabLens(true));
   addEventListener("keydown", e => { if (e.key === "Escape" && UI.modal) closeModal(); });
+  watchEdits();
   document.addEventListener("touchstart", () => {}, { passive: true });   // lets iOS Safari show :active press states
   $("#charSelect").addEventListener("change", e => { DB.currentId = e.target.value; UI.editActionId = UI.editOptionId = null; saveDB(); render(); });
   $("#menuBtn").addEventListener("click", e => { e.stopPropagation(); $("#menuPanel").classList.toggle("hidden"); });
