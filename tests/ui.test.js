@@ -1257,6 +1257,56 @@ setTimeout(async () => {
 
     }
 
+    // #18 share by link: the menu makes a link; opening one asks first, then adds or replaces
+    {
+      G(`closeModal(); UI.tab = "sheet"; render()`);
+      const srcId = G("currentChar().id"), name0 = G("currentChar().name"), n0 = G("DB.characters.length");
+      w.menuAction("share"); for (let i = 0; i < 30 && G("!!(UI.modal && UI.modal.busy)"); i++) await tick();
+      const link = (d.querySelector(".sharelink") || {}).value || "";
+      check("share: the menu makes a link with the character in its fragment", /#import=1[zj][A-Za-z0-9_-]+$/.test(link) && /Link: /.test(d.querySelector(".modal-body").textContent), link.slice(0, 80));
+      G("closeModal()");
+      const dlg = async () => { for (let i = 0; i < 30; i++) { const b = d.querySelector("#dialogRoot .dlg-layer:not(.leaving)"); if (b) return b; await tick(); } return null; };
+      const press = (box, re) => [...box.querySelectorAll(".dlg-btn")].find(b => re.test(b.textContent)).click();
+      const open = payload => { w.history.replaceState(null, "", "#import=" + payload); return w.checkShareLink(); };
+      let pending = open(link.split("#import=")[1]), box = await dlg();
+      check("opening a link asks first (who, Add / Replace / Cancel); the fragment is gone, nothing added yet",
+        box && box.textContent.includes(name0) && /Add as a new character/.test(box.textContent) && /Replace/.test(box.textContent)
+        && w.location.hash === "" && G("DB.characters.length") === n0);
+      press(box, /Add as a new character/); await pending;
+      check("Add: a new character (its own id) with the same name, now current", G("DB.characters.length") === n0 + 1 && G("currentChar().name") === name0 && G("currentChar().id") !== srcId);
+      const copyId = G("currentChar().id");
+      G(`DB.characters.find(c => c.id === ${JSON.stringify(srcId)}).name = "Changed"`);
+      pending = open(link.split("#import=")[1]); box = await dlg();
+      press(box, /Replace Changed/); await pending;
+      check("Replace: overwrites the same character, one undo step", G(`DB.characters.find(c => c.id === ${JSON.stringify(srcId)}).name`) === name0
+        && G("DB.characters.length") === n0 + 1 && G("UI.undo && UI.undo.id") === srcId);
+      G("undoLast()");
+      check("↶ brings the replaced copy back", G(`DB.characters.find(c => c.id === ${JSON.stringify(srcId)}).name`) === "Changed");
+      G(`DB.characters.find(c => c.id === ${JSON.stringify(srcId)}).name = ${JSON.stringify(name0)}; DB.characters = DB.characters.filter(c => c.id !== ${JSON.stringify(copyId)}); DB.currentId = ${JSON.stringify(srcId)}; saveDB(); render()`);
+      const cut = link.split("#import=")[1]; pending = open(cut.slice(0, Math.floor(cut.length / 2))); box = await dlg();
+      check("a cut-off link: a plain message, nothing added", box && /Couldn.t open the character link/.test(box.textContent) && /broken|can.t open/.test(box.textContent));
+      await answer(); await pending;
+      check("…and the characters are unchanged", G("DB.characters.length") === n0);
+    }
+    // #17 print: beforeprint fills the print-only sheet with the sheet's own numbers, afterprint empties it
+    {
+      G(`DB.currentId = DB.characters.find(c => /Eldrin/.test(c.name)).id; render()`);
+      w.dispatchEvent(new w.Event("beforeprint"));
+      const ps = d.querySelector("#printSheet"), txt = ps.textContent.replace(/\s+/g, " ");
+      check("print: two pages, AC / spell DC / attack bonus / a weapon or cantrip row as on the sheet",
+        ps.querySelectorAll(".ps-page").length === 2 && new RegExp(`Armor Class\\s*${G("computeStat(currentChar(), 'ac').total")}(?!\\d)`).test(txt)
+        && new RegExp(`Spell save DC\\s*${G("contextOf(currentChar(), null).dc")}(?!\\d)`).test(txt) && new RegExp(`Passive Perception\\s*${G("passivePerception(currentChar())")}(?!\\d)`).test(txt)
+        && G("attackRows(currentChar()).every(r => document.querySelector('#printSheet').textContent.includes(r.a.name))")
+        && G("spellRows(currentChar()).every(r => document.querySelector('#printSheet').textContent.includes(r.a.name))"), txt.slice(0, 300));
+      check("print: abilities with saves and skills, coins", /Intelligence/.test(txt) && /Saving Throw/.test(txt) && /Arcana/.test(txt) && /GP/.test(txt));
+      w.dispatchEvent(new w.Event("afterprint"));
+      check("afterprint empties it again", ps.innerHTML === "");
+      let printed = false; w.print = () => { printed = !!d.querySelector("#printSheet .ps-page"); };
+      w.menuAction("print");
+      check("menu → Print fills the sheet and opens the print dialog", printed);
+      w.dispatchEvent(new w.Event("afterprint"));
+    }
+
     // export path shouldn't throw (jsdom lacks URL.createObjectURL — stub it)
     w.URL.createObjectURL = () => "blob:x"; w.URL.revokeObjectURL = () => {};
     w.menuAction("export");
