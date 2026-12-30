@@ -1106,6 +1106,46 @@ setTimeout(async () => {
     w.menuAction("audit");
     check("audit opens from the menu with findings", G("UI.modal.kind") === "audit" && modal().querySelectorAll(".audit").length > 5 && /Check against the rules/.test(modal().textContent));
     w.closeModal();
+
+    // #48 Prepare spells: from the Spell Slots card, untick → hidden, the Edit row, undo, the rest dialog
+    G(`DB.currentId = DB.characters.find(c => c.name.startsWith("Mira")).id; UI.tab = "sheet"; render()`);
+    d.querySelector("#view-sheet .preparedline .prepbtn").click();
+    check("Prepare spells: opens from the Spell Slots card, grouped by level, with the Cleric rule", G("UI.modal.kind") === "prepare" && /Prepare spells/.test(modal().querySelector("h2").textContent)
+      && [...modal().querySelectorAll("h3.prephead")].some(h => /^Cantrips/.test(h.textContent)) && /After a Long Rest you may change any/.test(modal().textContent));
+    const prow = n => [...modal().querySelectorAll(".optrow")].find(r => r.querySelector(".on") && r.querySelector(".on").textContent === n);
+    check("Cure Wounds: always prepared (Life Domain), can't be unticked; Aid (not on the sheet) offers ＋ Add", prow("Cure Wounds").querySelector("input").disabled && prow("Cure Wounds").querySelector("input").checked
+      && /always prepared · Life Domain/.test(prow("Cure Wounds").textContent) && /Add to the sheet/.test(prow("Aid").textContent) && !/Add to the sheet/.test(prow("Cure Wounds").textContent));
+    const gbInput = prow("Guiding Bolt").querySelector("input");
+    gbInput.checked = false; gbInput.dispatchEvent(new w.Event("change"));
+    check("untick Guiding Bolt: kept but unprepared; gone from the sheet's spell table", G(`currentChar().actions.find(a => a.name === "Guiding Bolt").unprepared`) === true
+      && ![...d.querySelectorAll("#view-sheet .splrow")].some(r => /Guiding Bolt/.test(r.textContent)) && !prow("Guiding Bolt").querySelector("input").checked);
+    w.prepSearch("heal");
+    check("search narrows the list", modal().querySelectorAll(".optrow").length > 0 && [...modal().querySelectorAll(".optrow")].every(r => /heal/i.test(r.textContent)));
+    w.prepSearch(""); w.prepLevel("0");
+    check("level chip: cantrips only", [...modal().querySelectorAll("h3.prephead")].every(h => /^Cantrips/.test(h.textContent)));
+    w.closeModal();
+    G(`UI.tab = "actions"; render()`);
+    check("Actions list: no Guiding Bolt", ![...d.querySelectorAll("#view-actions .actionitem .nm")].some(x => /Guiding Bolt/.test(x.textContent)));
+    G(`UI.tab = "edit"; UI.editTab = "actions"; UI.editActionId = null; render()`);
+    const gbEdit = [...d.querySelectorAll("#view-edit .actionitem")].find(r => /Guiding Bolt/.test(r.textContent));
+    check("Edit → Actions: greyed, 'not prepared', with a Prepare button", !!gbEdit && gbEdit.classList.contains("inactive") && /not prepared/.test(gbEdit.textContent) && !!gbEdit.querySelector("button.btn"));
+    gbEdit.querySelector("button.btn").click();
+    check("Prepare from the Edit row", G(`!currentChar().actions.find(a => a.name === "Guiding Bolt").unprepared`));
+    w.undoLast();
+    check("↶ undoes it", G(`currentChar().actions.find(a => a.name === "Guiding Bolt").unprepared`) === true);
+    G(`UI.tab = "sheet"; render()`);
+    w.openRest("long");
+    check("long rest: 'Finish and change prepared spells' for a Cleric", /Finish and change prepared spells/.test(modal().textContent));
+    w.finishRest(true);
+    check("…goes straight on to Prepare spells", G("UI.modal && UI.modal.kind") === "prepare" && !!modal().querySelector("#prepSearch"));
+    w.closeModal();
+    G(`DB.currentId = DB.characters.find(c => c.name.startsWith("Eldrin")).id; render()`);
+    w.openPrepare();
+    const book0 = G("preparePlan(currentChar()).sections[0].book");
+    check("Wizard: the spellbook line and 'copy a spell in'", new RegExp(`Spellbook: ${book0} spells`).test(modal().textContent) && /Copy a spell into your spellbook/.test(modal().textContent));
+    w.prepCopy("Sleep");
+    check("copied Sleep: in the book, not prepared yet", (r => !!r && !r.querySelector("input").checked)(prow("Sleep")) && new RegExp(`Spellbook: ${book0 + 1} spells`).test(modal().textContent));
+    w.closeModal();
     check("no window errors after the dialog", errors.length === 0, errors);
     }
 

@@ -184,12 +184,17 @@ status, "mentioned in sessions", spell rows that open the Use dialog.
 
 Spells
 
-- [ ] **48. Prepare spells from the class list** — a Spells view lists every spell the class can
+- [x] **48. Prepare spells from the class list** *(2026-12-30)* — a Spells view lists every spell the class can
   prepare, up to the highest slot level, with a checkbox per spell, level chips and a search. The
   "Prepared n / m" limit stops a tick past it. Unticking keeps the action (`unprepared`), so its
   edits survive a swap. Always-prepared spells get a pill and don't count. Today a swap means
   deleting the action and adding it again, but Cleric, Druid and Wizard may change the whole list
   after every Long Rest (PHB pp. 69, 79, 166).
+  *Shipped:* "Prepare spells…" in the Spell Slots card (and Edit → Actions, and the rest dialog when
+  the class may change spells then) opens a dialog per casting class with the class's rule line.
+  Domain / oath spells count as always prepared (one tap puts them on the sheet). A Wizard picks
+  from the spellbook and can copy library spells into it; new Wizards and level-ups keep the extra
+  spellbook spells unprepared.
 
 Inventory
 

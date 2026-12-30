@@ -508,6 +508,7 @@ details.editgroup > summary .count { font-weight: 500; opacity: .7; }
 }
 .optrow input[type=checkbox]:checked { background: var(--good); }
 .optrow input[type=checkbox]:checked::after { transform: translateX(20px); }
+.optrow input[type=checkbox]:disabled { opacity: .45; cursor: default; }
 .instructions {
   background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow);
   padding: 14px 16px 14px 18px; margin: 12px 0;
@@ -616,6 +617,11 @@ details.editgroup > summary .count { font-weight: 500; opacity: .7; }
 .preparedline { margin-top: 8px; font-size: 13px; }
 .preparedline b.over { color: var(--warn); }
 .preparedline b.full { color: var(--good); }
+.preparedline .prepbtn { margin-left: 8px; vertical-align: 1px; }
+.modal h3.prephead { margin: 14px 16px 7px; display: flex; align-items: center; gap: 8px; }
+.modal h3.prepclass { margin: 18px 0 4px; }
+.prepcopy { margin-top: 12px; }
+.prepcopy summary { cursor: pointer; font-weight: 600; padding: 8px 0; }
 .crdice { display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 6px; margin: 6px 0; }
 .crroll { display: flex; align-items: center; gap: 3px; padding: 6px 8px; min-width: 0; border-radius: 10px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
 .crroll b { margin-left: auto; padding-left: 4px; font-size: 17px; flex: none; }
@@ -1114,18 +1120,18 @@ const SPELL_COUNTS = {
   "Wizard":   { page: 166, cantrips: [3,3,3,4,4,4,4,4,4,5,5,5,5,5,5,5,5,5,5,5], prepared: [4,5,6,7,9,10,11,12,14,15,16,16,17,18,19,21,22,23,24,25] }
 };
 // Roadmap #6: cantrips / prepared spells on the sheet against the class table. A spell from a class
-// feature, a species or a feat (source type class / species / feat) is always prepared and doesn't
-// count — nor does one with free casts (`freeCast`: lineage spells, Fey-Touched, Magic Initiate,
-// Favored Enemy are always prepared; covers spells added by hand from the picker, too).
+// feature, a species, a feat or an item (source type class / species / feat / item) is always
+// prepared and doesn't count — nor does one with free casts (`freeCast`: lineage spells, Fey-Touched,
+// Magic Initiate, Favored Enemy are always prepared; covers spells added by hand from the picker,
+// too), nor a subclass's always-prepared spell (`classAlwaysSpells`), nor an unprepared one (#48).
 // With several casting classes a spell counts for its spellClass.
 function preparedSummary(ch) {
   const out = [];
   const casters = (ch.classes || []).filter(c => SPELL_COUNTS[c.cls]);
+  const always = alwaysPreparedTest(ch);
   for (const c of casters) {
     const cnt = spellCounts(c.cls, c.level, (ch.origin || {}).choices);
-    const fromSpecies = speciesSpellNames(ch);
-    const mine = ch.actions.filter(a => a.kind === "spell" && !a.freeCast && !fromSpecies.includes(a.name) && !["class", "species", "feat"].includes((a.source || {}).type)
-      && (casters.length === 1 || a.spellClass === c.cls));
+    const mine = ch.actions.filter(a => a.kind === "spell" && !a.unprepared && !always(a) && (casters.length === 1 || a.spellClass === c.cls));
     out.push({ cls: c.cls, cantrips: mine.filter(a => !a.spellLevel).length, wantCantrips: cnt.cantrips,
       prepared: mine.filter(a => a.spellLevel > 0).length, wantPrepared: cnt.prepared, page: cnt.page });
   }
@@ -1142,7 +1148,8 @@ function preparedLineHtml(ch) {
   if (!rows.length) return "";
   const n = (have, want) => `<b class="${have > want ? "over" : have === want ? "full" : ""}">${have} / ${want}</b>`;
   return `<div class="preparedline muted">${rows.map(r => `${rows.length > 1 ? esc(r.cls) + ": " : ""}Prepared ${n(r.prepared, r.wantPrepared)}${r.wantCantrips ? ` · Cantrips ${n(r.cantrips, r.wantCantrips)}` : ""}`).join("<br>")}
-    <span title="Spells from class features, your species or feats — and any with free casts — are always prepared and don't count."> ⓘ</span></div>`;
+    <span title="Spells from class or subclass features, your species, feats or items — and any with free casts — are always prepared and don't count."> ⓘ</span>
+    <button class="btn small prepbtn" onclick="openPrepare()">Prepare spells…</button></div>`;
 }
 // { cantrips, prepared, spellbook? } for a class at a level; Thaumaturge / Magician add a cantrip.
 function spellCounts(cls, level, choices) {
@@ -1151,6 +1158,152 @@ function spellCounts(cls, level, choices) {
   const extra = c["Divine Order"] === "Thaumaturge" || c["Primal Order"] === "Magician" ? 1 : 0;
   return { cantrips: t.cantrips ? t.cantrips[i] + extra : 0, prepared: t.prepared[i],
     spellbook: cls === "Wizard" ? 6 + 2 * i : null, page: t.page };
+}
+
+// --- Prepare spells (roadmap #48) -----------------------------------------------------------
+// Unticking a spell in the "Prepare spells" dialog keeps its action (edits, options, ★) with
+// `unprepared: true`: it's hidden everywhere a prepared spell shows (sheetActions) and Edit →
+// Actions lists it greyed. A Wizard's spellbook = its spell actions, prepared or not.
+const isUnprepared = a => a.kind === "spell" && !!a.unprepared;
+function sheetActions(ch) { return ch.actions.filter(a => !isUnprepared(a)); }
+// Spells a class's (and its subclass's) features always prepare at its level: `grantsSpells`, the
+// subclass lists ("Always prepared: 3 Aid, Bless; 5 …" by class level) and "X is always prepared".
+function classAlwaysSpells(c) {
+  const lib = CLASS_LIBRARY[c.cls]; if (!lib) return [];
+  const L = c.level || 1, out = [];
+  const feats = lib.features.map(f => [f, ""]).concat(((lib.subclasses || {})[c.subclass] || []).map(f => [f, c.subclass]));
+  for (const [f, sub] of feats) {
+    if (f.level > L) continue;
+    const add = n => { n = n.trim(); if (n && !out.some(x => x.name === n)) out.push({ name: n, from: sub || f.name, sub }); };
+    (f.grantsSpells || []).forEach(add);
+    const d = f.description || "", list = d.match(/^Always prepared:\s*(.+?)\.?$/);
+    if (list) for (const part of list[1].split(";")) { const m = part.trim().match(/^(\d+)\s+(.+)$/); if (m && +m[1] <= L) m[2].split(",").forEach(add); }
+    const one = !list && d.match(/^(.+?) (?:is |are )?always prepared/);
+    if (one && !/\bspells?\b/i.test(one[1])) one[1].split(/,| and /).forEach(add);
+  }
+  return out;
+}
+// Is this spell action always prepared (never counted, can't be unprepared)? A "feat" source whose
+// name only starts with the spell's is the v7 migration guessing from the name (Shield → Shield
+// Master, `inferSource`), not a feat that grants it.
+function alwaysPreparedTest(ch) {
+  const names = new Set([...speciesSpellNames(ch), ...(ch.classes || []).flatMap(c => classAlwaysSpells(c).map(x => x.name))]);
+  const src = a => { const s = a.source || {}; return s.type === "feat" && s.name !== a.name && String(s.name).startsWith(a.name + " ") ? "spell" : s.type; };
+  return a => !!a.freeCast || ["class", "species", "feat", "item"].includes(src(a)) || !!(a.source || {}).itemId || names.has(a.name);
+}
+// PHB 2024 "Changing Your Prepared Spells" and "Cantrips", per class (printed pages): when = "long"
+// (after a Long Rest) or "level" (on gaining a level of the class); all = the whole list, else one spell.
+const PREPARE_RULES = {
+  Bard:     { when: "level", page: 60, cantrips: "level", cPage: 59 },
+  Cleric:   { when: "long", all: true, page: 69, cantrips: "level", cPage: 69 },
+  Druid:    { when: "long", all: true, page: 79, cantrips: "level", cPage: 79 },
+  Paladin:  { when: "long", page: 110 },
+  Ranger:   { when: "long", page: 119 },
+  Sorcerer: { when: "level", page: 140, cantrips: "level", cPage: 139 },
+  Warlock:  { when: "level", page: 154, cantrips: "level", cPage: 153 },
+  Wizard:   { when: "long", all: true, book: true, page: 166, cantrips: "long", cPage: 165 }
+};
+function prepareRuleText(c) {
+  const r = PREPARE_RULES[c.cls]; if (!r) return "";
+  const what = r.all ? `change any of your prepared spells${r.book ? " for others in your spellbook" : ""}` : "replace one prepared spell";
+  let t = `${r.when === "long" ? "After a Long Rest" : `When you gain a ${c.cls} level`} you may ${what} (p. ${r.page}).`;
+  if (r.book && c.level >= 5) t += " Memorize Spell: one after a Short Rest (p. 167).";
+  if (r.cantrips) t += ` Cantrips: replace one ${r.cantrips === "long" ? "after a Long Rest" : `when you gain a ${c.cls} level`} (p. ${r.cPage}).`;
+  return t;
+}
+// What a finished rest lets each casting class change: ["Cleric: any of them", "Paladin: one", …].
+function prepareAfterRest(ch, kind) {
+  return (ch.classes || []).filter(c => SPELL_COUNTS[c.cls] && PREPARE_RULES[c.cls]).map(c => {
+    const r = PREPARE_RULES[c.cls];
+    if (kind === "short") return r.book && c.level >= 5 ? `${c.cls} (Memorize Spell): one` : "";
+    if (r.when !== "long") return "";
+    return `${c.cls}: ${r.all ? "any of them" : "one"}${r.cantrips === "long" ? ", and one cantrip" : ""}`;
+  }).filter(Boolean);
+}
+// Highest spell level a class prepares: as if single-classed (PHB p. 44); a single class uses the
+// sheet's own slots, so a manual caster type still counts.
+function prepareMaxLevel(ch, c, multi) {
+  if (multi) return draftMaxSpellLevel({ cls: c.cls, subclass: c.subclass, level: c.level });
+  const slots = slotsFor(ch), pact = pactFor(ch);
+  return Math.max(slots.reduce((m, n, i) => n ? i + 1 : m, 0), pact ? pact.lvl : 0);
+}
+// Everything the dialog shows, per casting class. Pure. Rows: { name, level, sp (library entry),
+// a (the action), state: on | off | always | other (prepared for another class), other, from, sub }.
+function preparePlan(ch) {
+  const casters = (ch.classes || []).filter(c => SPELL_COUNTS[c.cls]), multi = casters.length > 1;
+  const always = alwaysPreparedTest(ch), summary = preparedSummary(ch);
+  const spells = ch.actions.filter(a => a.kind === "spell"), lib = n => SPELL_LIBRARY.find(s => s.name === n) || null;
+  const sections = casters.map(c => {
+    const list = c.cls.toLowerCase(), max = prepareMaxLevel(ch, c, multi), r = PREPARE_RULES[c.cls] || {};
+    const sum = summary.find(x => x.cls === c.cls), granted = classAlwaysSpells(c);
+    const mine = spells.filter(a => !multi || a.spellClass === c.cls);
+    const libList = SPELL_LIBRARY.filter(s => s.classes.includes(list));
+    const rows = [], seen = new Set();
+    const row = (name, sp, g) => {
+      if (seen.has(name)) return; seen.add(name);
+      const a = mine.find(x => x.name === name) || spells.find(x => x.name === name) || null;
+      const level = a ? a.spellLevel || 0 : sp ? sp.level : null;
+      const mineNow = a && (!multi || a.spellClass === c.cls);
+      const state = g || (a && always(a)) ? "always" : a && !a.unprepared ? (mineNow ? "on" : "other") : "off";
+      rows.push({ name, level, sp, a, state, other: state === "other" ? a.spellClass || "another class" : "",
+        opt: !a && ch.options.some(o => o.name === name || o.name.startsWith(name + " (")),   // Divine Smite as an attack option
+        from: g ? g.from : a && state === "always" ? (a.source || {}).sub || (a.source || {}).name || "" : "", sub: g ? g.sub : "" });
+    };
+    granted.forEach(g => row(g.name, lib(g.name), g));
+    for (const sp of libList) if (sp.level <= max && (sp.level ? !r.book || mine.some(a => a.name === sp.name) : sum.wantCantrips)) row(sp.name, sp);
+    for (const a of mine) if (!always(a)) row(a.name, lib(a.name));
+    const book = r.book ? mine.filter(a => a.spellLevel > 0 && !always(a)).length : null;
+    const copyable = r.book ? libList.filter(s => s.level > 0 && s.level <= max && !seen.has(s.name)) : [];
+    const libMax = libList.reduce((m, s) => Math.max(m, s.level), 0);
+    return { cls: c.cls, level: c.level, multi, max, rule: prepareRuleText(c), rows, copyable, book,
+      wantBook: r.book ? spellCounts(c.cls, c.level).spellbook : null, libCount: libList.length, libMax,
+      prepared: sum.prepared, wantPrepared: sum.wantPrepared, cantrips: sum.cantrips, wantCantrips: sum.wantCantrips, page: sum.page };
+  });
+  const shown = new Set(sections.flatMap(s => s.rows.map(r => r.name)));
+  const extra = spells.filter(a => always(a) && !shown.has(a.name))
+    .map(a => ({ name: a.name, level: a.spellLevel || 0, sp: lib(a.name), a, state: "always", from: (a.source || {}).sub || (a.source || {}).name || "" }));
+  return { sections, extra };
+}
+// Tick / untick a spell for a class. Returns "" when done, else why not. Mutates ch.
+function setSpellPrepared(ch, cls, name, on) {
+  const sec = preparePlan(ch).sections.find(s => s.cls === cls), row = sec && sec.rows.find(r => r.name === name);
+  if (!row) return `${name} isn't on your ${cls} list.`;
+  if (row.state === "always") return on ? "" : `${name} is always prepared.`;
+  if (row.state === "other") return `${name} is prepared as a ${row.other} spell.`;
+  if (!on) { if (row.state === "on") row.a.unprepared = true; return ""; }
+  if (row.state === "on") return "";
+  const cantrip = row.level === 0;
+  if (cantrip ? sec.cantrips >= sec.wantCantrips : sec.prepared >= sec.wantPrepared)
+    return `${cantrip ? `Cantrips ${sec.cantrips} / ${sec.wantCantrips}` : `Prepared ${sec.prepared} / ${sec.wantPrepared}`} — untick one first.`;
+  let a = row.a;
+  if (!a) { a = spellFromLibrary(name, ch); if (!a) return `${name} isn't in the spell library.`; ch.actions.push(a); }
+  delete a.unprepared;
+  if (sec.multi) a.spellClass = cls;
+  return "";
+}
+// Wizard: copy a library spell into the spellbook (not prepared yet). Returns the action or null.
+function copyToSpellbook(ch, name) {
+  const sec = preparePlan(ch).sections.find(s => s.copyable.some(x => x.name === name));
+  const a = sec && spellFromLibrary(name, ch); if (!a) return null;
+  a.unprepared = true; if (sec.multi) a.spellClass = sec.cls;
+  ch.actions.push(a); return a;
+}
+// Wizard spellbook: of these new spell actions, the last ones over the class table stay unprepared.
+function unprepareBeyondTable(ch, cls, list) {
+  for (const a of list.filter(x => x.spellLevel > 0).reverse()) {
+    const r = preparedSummary(ch).find(x => x.cls === cls);
+    if (!r || r.prepared <= r.wantPrepared) return;
+    if (!a.unprepared && !alwaysPreparedTest(ch)(a)) a.unprepared = true;
+  }
+}
+// Put a class feature's always-prepared spell (a domain / oath spell) on the sheet.
+function addAlwaysSpell(ch, cls, name) {
+  const sec = preparePlan(ch).sections.find(s => s.cls === cls), row = sec && sec.rows.find(r => r.name === name && r.state === "always");
+  if (!row) return null;
+  if (row.a) { delete row.a.unprepared; return row.a; }
+  const a = spellFromLibrary(name, ch); if (!a) return null;
+  a.spellClass = cls; a.source = Object.assign({ type: "class", name: cls }, row.sub ? { sub: row.sub } : {});
+  ch.actions.push(a); return a;
 }
 
 // PHB ch. 2, Step 3 (p. 38). Ability order everywhere: str dex con int wis cha.
@@ -4673,6 +4826,7 @@ function buildCharacter(d) {
     if (ch.actions.some(a => a.name === n)) continue;
     const sp = spellFromLibrary(n, ch); if (sp) ch.actions.push(sp);
   }
+  if (d.cls === "Wizard") unprepareBeyondTable(ch, d.cls, ch.actions.filter(a => a.kind === "spell"));
 
   if (draftMasteryCount(d)) ch.masteries = (d.masteries || []).slice();
   // Hit Points (p. 42): max Hit Die + CON at level 1, then the fixed value (or a roll) + CON.
@@ -6519,7 +6673,7 @@ function restPreview(ch, kind) {
 function openRest(kind) { UI.modal = { kind: "rest", rest: kind, spent: [], snap: false }; renderRest(); }
 function renderRest() {
   const ch = currentChar(), m = UI.modal, long = m.rest === "long", con = mod(ch.abilities.con);
-  const preview = restPreview(ch, m.rest);
+  const preview = restPreview(ch, m.rest), prep = prepareAfterRest(ch, m.rest);
   const hd = long ? "" : `<h3>Spend Hit Point Dice</h3>
     <div class="hint">Roll one, then decide whether to spend another. Each gives the die + CON (${fmtMod(con)}), at least 1 HP.</div>
     ${hitDicePools(ch).map(p => `<div class="formrow" style="align-items:center;margin:6px 0"><b>${esc(p.die)}</b> ${p.max - p.used} / ${p.max} left
@@ -6532,8 +6686,10 @@ function renderRest() {
     ${hd}
     <h3 style="margin-top:12px">Finishing it ${long ? "restores" : "also restores"}</h3>
     ${preview.length ? `<ul style="margin:4px 0 0 18px">${preview.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : `<div class="hint">Nothing else to restore.</div>`}
+    ${prep.length ? `<div class="hint" style="margin-top:8px">Afterwards you may change prepared spells — ${esc(prep.join("; "))}.</div>` : ""}
     <div class="btnrow" style="margin-top:14px">
       <button class="btn primary" onclick="finishRest()">Finish ${long ? "long" : "short"} rest</button>
+      ${prep.length ? `<button class="btn" onclick="finishRest(true)">Finish and change prepared spells</button>` : ""}
       <button class="btn" onclick="closeModal()">Cancel</button>
     </div>`);
 }
@@ -6552,7 +6708,7 @@ function spendHitDie(die) {
   logEvent(ch, `Hit Point Die ${die}: ${roll} ${fmtMod(con)} = +${heal} HP`);
   saveDB(); renderRest(); renderSheet();
 }
-function finishRest() {
+function finishRest(prepare) {
   const ch = currentChar(), m = UI.modal, long = m.rest === "long";
   const preview = restPreview(ch, m.rest);
   restSnapshot();
@@ -6561,7 +6717,8 @@ function finishRest() {
   const bits = (fromDice ? [`+${fromDice} HP from ${m.spent.length} Hit ${m.spent.length === 1 ? "Die" : "Dice"}`] : []).concat(preview);
   const summary = `${long ? "Long" : "Short"} rest: ${bits.join(", ") || "nothing to restore"}`;
   logEvent(ch, summary); saveDB();
-  closeModal(); render(); showToast(summary);
+  if (prepare) openPrepare(); else closeModal();   // #48: straight on to "Prepare spells"
+  render(); showToast(summary);
 }
 function doNewEncounter() { snapshot("New encounter"); newEncounter(currentChar()); renderSheet(); }
 function doShortRest() { snapshot("Short rest"); shortRest(currentChar()); renderSheet(); }
@@ -6580,6 +6737,7 @@ function actionDamageSummary(ch, action) {
 // #11: why an action can't be taken right now ("" = it can). Greyed out in Actions, still tappable.
 function actionBlocked(ch, a) {
   const t = a.time || "action";
+  if (isUnprepared(a)) return a.spellLevel ? "not prepared" : "not known";
   if (["action", "bonus", "reaction"].includes(t) && hasCondition(ch, "Incapacitated")) return "Incapacitated";
   if (["action", "bonus", "reaction"].includes(t) && (ch.state.econ || {})[t]) return `${t === "bonus" ? "Bonus Action" : cap(t)} used`;
   if (a.oncePerTurn && (ch.state.perTurnUsed || {})[a.id]) return "used this turn";
@@ -6667,7 +6825,7 @@ function itemStatsLine(ch, e) {
 // The official sheet's "Weapons & Damage Cantrips": attack bonus or DC and damage, with the
 // always-on options (a +1, a flaming weapon) included. Tap a row to use it.
 function attacksCardHtml(ch) {
-  const list = ch.actions.filter(a => (a.kind === "weapon" || (a.kind === "spell" && !a.spellLevel)) && (a.damage || []).length);
+  const list = sheetActions(ch).filter(a => (a.kind === "weapon" || (a.kind === "spell" && !a.spellLevel)) && (a.damage || []).length);
   if (!list.length) return "";
   const row = a => {
     const { hit, dmg } = attackNumbers(ch, a), ist = itemState(ch, itemOf(ch, a));
@@ -6692,9 +6850,9 @@ function crmHtml(m) {
 }
 // The official sheet's "Cantrips & Prepared Spells": level, name, casting time, range, C / R / M, notes.
 function spellsCardHtml(ch) {
-  const list = ch.actions.filter(a => a.kind === "spell").slice().sort((x, y) => (x.spellLevel || 0) - (y.spellLevel || 0));
+  const list = sheetActions(ch).filter(a => a.kind === "spell").sort((x, y) => (x.spellLevel || 0) - (y.spellLevel || 0));
   if (!list.length) return "";
-  const always = a => ["class", "species", "feat"].includes((a.source || {}).type) || a.freeCast || speciesSpellNames(ch).includes(a.name);
+  const always = alwaysPreparedTest(ch);
   const row = a => {
     const m = spellMeta(a);
     const note = [a.freeCast ? `free ${freeCastLeft(ch, a)}/${freeCastMax(ch, a)}` : "", always(a) ? "always prepared" : "", m.material].filter(Boolean).join(" · ");
@@ -6705,9 +6863,92 @@ function spellsCardHtml(ch) {
     <div class="splhead muted"><span class="sp-l">Lvl</span><span class="sp-n">Name</span><span class="sp-t">Casting time</span><span class="sp-r">Range</span><span class="crm"><span>C</span><span>R</span><span>M</span></span><span class="sp-x">Notes</span></div>
     ${list.map(row).join("")}</div>`;
 }
+// #48 "Prepare spells": every library spell the class can prepare (a Wizard: the spellbook, plus
+// "copy one in"), grouped by level, with search and level chips; ticking counts against the class
+// table, always-prepared spells can't be unticked. One snapshot per change.
+function openPrepare() { UI.modal = { kind: "prepare", q: "", lvl: "all" }; renderPrepare(); }
+function renderPrepare() {
+  const ch = currentChar(), m = UI.modal, plan = preparePlan(ch), q = (m.q || "").trim().toLowerCase();
+  const typing = document.activeElement && document.activeElement.id === "prepSearch";
+  const hit = r => (m.lvl === "all" || String(r.level) === String(m.lvl)) &&
+    (!q || [r.name, (r.sp || {}).school, (r.sp || {}).description, !r.sp && r.a ? r.a.description : ""].join(" ").toLowerCase().includes(q));
+  const count = (have, want) => `<span class="crcount${have <= want ? " ok" : ""}">${have} / ${want}</span>`;
+  const meta = r => {
+    const mm = spellMeta(r.a || { name: r.name, time: (r.sp || {}).time, concentration: !!(r.sp || {}).conc });
+    return `${esc([r.level === null ? "" : r.level ? "Level " + r.level : "Cantrip", mm.time, mm.range].filter(Boolean).join(" · "))} ${crmHtml(mm)}`;
+  };
+  const rowHtml = (cls, r) => {
+    const always = r.state === "always", other = r.state === "other";
+    const pills = [always ? `always prepared${r.from ? " · " + r.from : ""}` : "", other ? `prepared as ${r.other}` : ""].filter(Boolean).map(t => ` <span class="pill">${esc(t)}</span>`).join("");
+    const add = always && r.opt ? `<div class="od">On your sheet as an option on your attacks.</div>` : always && (!r.a || r.a.unprepared) ? (r.sp ? `<div><button class="btn small" onclick="event.preventDefault();prepAddAlways(${jsArg(cls)}, ${jsArg(r.name)})">＋ Add to the sheet</button></div>`
+      : `<div class="od">Not in the app's library — add it by hand in Edit → Actions.</div>`) : "";
+    const desc = (r.sp || {}).description || (r.a && r.a.description) || "";
+    return `<label class="optrow${other ? " disabled" : ""}"><input type="checkbox" ${always || r.state === "on" ? "checked" : ""} ${always || other ? "disabled" : ""} onchange="prepToggle(${jsArg(cls)}, ${jsArg(r.name)}, this.checked)">
+      <span><span class="on">${esc(r.name)}</span>${pills}<div class="od">${meta(r)}</div>${desc ? `<div class="od">${esc(desc)}</div>` : ""}${add}</span></label>`;
+  };
+  const groups = (cls, rows, sec) => [...new Set(rows.map(r => r.level))].sort((a, b) => (a === null) - (b === null) || a - b).map(l =>
+    `<h3 class="prephead">${l === null ? "Not in the library" : l ? `Level ${l}` : `Cantrips${sec && sec.wantCantrips ? " " + count(sec.cantrips, sec.wantCantrips) : ""}`}</h3>
+     <div class="group">${rows.filter(r => r.level === l).sort((x, y) => x.name.localeCompare(y.name)).map(r => rowHtml(cls, r)).join("")}</div>`).join("");
+  const secHtml = sec => {
+    const note = !sec.libCount ? `The app's spell library has no ${sec.cls} spells yet — add yours in Edit → Actions.`
+      : sec.libCount < 10 ? `The app's spell library has only ${sec.libCount} ${sec.cls} spell${sec.libCount === 1 ? "" : "s"} so far — add others in Edit → Actions.`
+      : sec.max > sec.libMax ? `The app's library holds ${sec.cls} spells up to level ${sec.libMax} — add higher ones in Edit → Actions.` : "";
+    const copyRows = sec.copyable.map(sp => ({ name: sp.name, level: sp.level, sp })).filter(hit);
+    const copy = sec.book === null || !sec.copyable.length ? "" : `<details class="prepcopy" ${m.copyOpen || q ? "open" : ""} ontoggle="UI.modal&&(UI.modal.copyOpen=this.open)">
+      <summary>＋ Copy a spell into your spellbook <span class="muted">(${copyRows.length})</span></summary>
+      <div class="group">${copyRows.map(r => `<div class="optrow"><span><span class="on">${esc(r.name)}</span><div class="od">${meta(r)}</div><div class="od">${esc(r.sp.description || "")}</div></span>
+        <button class="btn small" onclick="prepCopy(${jsArg(r.name)})">＋ Spellbook</button></div>`).join("") || `<div class="hint" style="padding:8px 16px">No match.</div>`}</div></details>`;
+    return `${sec.multi ? `<h3 class="prepclass">${esc(sec.cls)} ${sec.level}</h3>` : ""}
+      <div class="hint">Prepared ${count(sec.prepared, sec.wantPrepared)}${sec.wantCantrips ? ` · Cantrips ${count(sec.cantrips, sec.wantCantrips)}` : ""} · spells up to level ${sec.max} (${esc(sec.cls)} table, p. ${sec.page})</div>
+      <div class="hint">${esc(sec.rule)}</div>${note ? `<div class="hint">${esc(note)}</div>` : ""}
+      ${sec.book === null ? "" : `<div class="hint">Spellbook: <b>${sec.book}</b> spell${sec.book === 1 ? "" : "s"} — levelling up adds 6 + 2 per Wizard level (${sec.wantBook} at level ${sec.level}); copying a found spell in takes 2 hours and 50 GP per spell level (p. 166).</div>`}
+      ${groups(sec.cls, sec.rows.filter(hit), sec) || `<div class="hint">No spells match.</div>`}${copy}`;
+  };
+  const levels = [...new Set(plan.sections.flatMap(s => s.rows.concat(s.copyable)).concat(plan.extra).map(r => r.level).filter(l => l !== null))].sort((a, b) => a - b);
+  const extra = plan.extra.filter(hit);
+  showModal(`
+    <div class="closebar"><div><h2>Prepare spells</h2><span class="muted">${esc(ch.name)} · ${esc(ch.classes.map(c => `${c.cls} ${c.level}`).join(" / "))}</span></div>
+      <button onclick="closeModal()">✕</button></div>
+    ${plan.sections.length ? `<div class="filterbar"><input type="search" id="prepSearch" placeholder="Search spells…" value="${esc(m.q || "")}" oninput="prepSearch(this.value)">
+      ${["all", ...levels].map(l => `<button class="chip ${String(m.lvl) === String(l) ? "active" : ""}" onclick="prepLevel('${l}')">${l === "all" ? "All" : l ? "Level " + l : "Cantrips"}</button>`).join("")}</div>
+      ${plan.sections.map(secHtml).join("")}
+      ${extra.length ? `<h3 class="prephead">Always prepared — species, feats and items</h3><div class="group">${extra.map(r => rowHtml("", r)).join("")}</div>` : ""}`
+      : `<div class="hint">No class here prepares spells from a class list.</div>`}
+    <div class="btnrow" style="margin-top:14px"><button class="btn primary" onclick="closeModal()">Done</button></div>`);
+  if (typing) { const inp = $("#prepSearch"); if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); } }
+}
+function prepSearch(v) { UI.modal.q = v; renderPrepare(); }
+function prepLevel(l) { UI.modal.lvl = l; renderPrepare(); }
+// Mutations: one undo step each; a refused one keeps the previous undo step.
+function prepChange(label, fn) {
+  const prev = UI.undo; snapshot(label);
+  const why = fn(currentChar());
+  if (why) { UI.undo = prev; showToast(why); } else saveDB();
+  if (UI.modal && UI.modal.kind === "prepare") renderPrepare();
+  render();
+}
+function prepToggle(cls, name, on) {
+  prepChange(`${on ? "prepare" : "unprepare"} ${name}`, ch => {
+    const why = setSpellPrepared(ch, cls, name, on);
+    return /untick one first/.test(why) ? `${why} (If your DM allows more, add it in Edit → Actions.)` : why;
+  });
+}
+function prepCopy(name) {
+  prepChange(`copy ${name} into the spellbook`, ch => copyToSpellbook(ch, name) ? (showToast(`${name} is in your spellbook — tick it to prepare it.`), "") : `${name} can't be copied in.`);
+}
+function prepAddAlways(cls, name) {
+  prepChange(`add ${name}`, ch => addAlwaysSpell(ch, cls, name) ? "" : `${name} isn't in the spell library.`);
+}
+// Edit → Actions: "Prepare" on an unprepared spell (same limits as the dialog).
+function prepareAction(id) {
+  const ch = currentChar(), a = ch.actions.find(x => x.id === id); if (!a) return;
+  const secs = preparePlan(ch).sections.filter(s => s.rows.some(r => r.a === a));
+  const sec = secs.find(s => s.cls === a.spellClass) || secs[0];
+  prepChange(`prepare ${a.name}`, c => sec ? setSpellPrepared(c, sec.cls, a.name, true) : (delete a.unprepared, ""));
+}
 // #20: favorite actions as a strip on the sheet (★ in the Use dialog), in the actions' own order.
 function favoritesHtml(ch) {
-  const favs = ch.actions.filter(a => a.favorite);
+  const favs = sheetActions(ch).filter(a => a.favorite);
   if (!favs.length) return "";
   return `<div class="favs">${favs.map(a => {
     const why = itemState(ch, itemOf(ch, a)).active ? actionBlocked(ch, a) : itemState(ch, itemOf(ch, a)).why;
@@ -6745,7 +6986,7 @@ function renderActions() {
   const q = UI.search.toLowerCase();
   const match = a => (UI.filter === "all" || a.kind === UI.filter) &&
     (!q || a.name.toLowerCase().includes(q) || (a.description || "").toLowerCase().includes(q));
-  const groups = actionGroups(ch, ch.actions.filter(match));
+  const groups = actionGroups(ch, sheetActions(ch).filter(match));
   const by = DB.settings.actionsGroupBy || "type";
 
   const itemHtml = a => {
@@ -7140,7 +7381,8 @@ function levelUpContext(ch, cls, lu) {
   const cnt = spellCounts(cls, L, choices);
   const have = (preparedSummary(p.after).find(r => r.cls === cls) || { cantrips: 0, prepared: 0 });
   const newCantrips = cnt ? Math.max(0, cnt.cantrips - have.cantrips) : 0;
-  const newPrepared = cnt ? Math.max(0, cnt.prepared - have.prepared) : 0;
+  // a Wizard adds 2 spells to the spellbook each level (6 as a new class) and prepares from it (#48)
+  const newPrepared = !cnt ? 0 : cls === "Wizard" ? (p.isNew ? cnt.spellbook : 2) : Math.max(0, cnt.prepared - have.prepared);
   const maxSpell = draftMaxSpellLevel({ cls, level: L, subclass });
   const granted = grantedSpellNames(cls, subclass, needSubclass ? 1 : L, L);
   // lineage spells (character level 3 and 5) — asked once if the sheet doesn't record the lineage
@@ -7247,7 +7489,7 @@ function validateLevelUp(ch, cls, lu) {
   });
   const nC = picked.filter(s => s && s.level === 0).length, nL = picked.filter(s => s && s.level > 0).length;
   if (nC > ctx.newCantrips) P("Spells", `${nC} new cantrips — you can learn ${ctx.newCantrips}.`);
-  if (nL > ctx.newPrepared) P("Spells", `${nL} new spells — you can prepare ${ctx.newPrepared} more.`);
+  if (nL > ctx.newPrepared) P("Spells", `${nL} new spells — you can ${cls === "Wizard" ? `add ${ctx.newPrepared} to your spellbook` : `prepare ${ctx.newPrepared} more`}.`);
   if (ctx.needLineage && !ctx.lin) P("Species", `Which ${ctx.sc.lineage.label}? Its spell at character level ${ctx.T >= 5 ? "3 and 5" : 3} depends on it.`);
   return { ok: !out.length, problems: out, ctx };
 }
@@ -7360,7 +7602,7 @@ function renderLevelUpModal() {
     const nC = lu.spells.filter(n => lvOf(n) === 0).length, nL = lu.spells.filter(n => lvOf(n) > 0).length;
     let sb = `<div class="hint">${ctx.newCantrips ? `New cantrips ${crCount(nC, ctx.newCantrips)} · ` : ""}${ctx.newPrepared ? `New spells ${crCount(nL, ctx.newPrepared)} (up to level ${ctx.maxSpell})` : ""}
       — the ${esc(cls)} table (p. ${ctx.cnt.page}) allows ${ctx.cnt.prepared} prepared${ctx.cnt.cantrips ? ` and ${ctx.cnt.cantrips} cantrips` : ""}; you have ${ctx.have.prepared}${ctx.cnt.cantrips ? ` and ${ctx.have.cantrips}` : ""}.
-      ${cls === "Wizard" ? " Two more spells go into your spellbook." : ""}</div>`;
+      ${cls === "Wizard" ? " New spells go into your spellbook; what's beyond the table stays unprepared (change it in Prepare spells)." : ""}</div>`;
     for (let lvl = 0; lvl <= ctx.maxSpell; lvl++) {
       const items = avail.filter(s => s.level === lvl);
       if (!items.length) continue;
@@ -7445,11 +7687,13 @@ async function applyLevelUp() {
   const tools = ((ctx.mc || {}).tools || []).concat(lu.tool ? [lu.tool] : []);
   for (const t of tools) { const e = ch.equipment.find(x => x.name === t); if (e) e.prof = true; else ch.equipment.push({ id: uid(), name: t, qty: 1, prof: true }); }
   const casters = ch.classes.filter(c => SPELL_COUNTS[c.cls] || classCasterType(c) !== "none");
+  const newSpells = [];
   for (const n of lu.spells || []) {
     if (ch.actions.some(a => a.name === n)) continue;
     const sp = spellFromLibrary(n, ch);
-    if (sp) { if (casters.length > 1) sp.spellClass = cls; ch.actions.push(sp); }
+    if (sp) { if (casters.length > 1) sp.spellClass = cls; ch.actions.push(sp); newSpells.push(sp); }
   }
+  if (cls === "Wizard") unprepareBeyondTable(ch, cls, newSpells);
   if (ctx.lin) {
     origin.lineage = origin.lineage || ctx.lin.name;
     origin.species = origin.species || ctx.species;
@@ -7850,10 +8094,11 @@ function removeResource(i) { const ch = currentChar(); delete ch.state.res[ch.re
 /* ----- Actions editor ----- */
 function editActionsHtml(ch) {
   const rows = editListHtml(ch, "actions", (a, i, g) => UI.editActionId === a.id ? actionFormHtml(ch, a) : `
-    <div class="actionitem" data-i="${i}" data-name="${esc(a.name.toLowerCase())}" onclick="UI.editActionId='${a.id}';renderEdit()">
+    <div class="actionitem${isUnprepared(a) ? " inactive" : ""}" data-i="${i}" data-name="${esc(a.name.toLowerCase())}" onclick="UI.editActionId='${a.id}';renderEdit()">
       <span class="draghandle" title="Drag to sort (within its group)" onclick="event.stopPropagation()" onpointerdown="startPointerSort(event, this.closest('.actionitem'), (f, t) => moveItemTo('actions', f, t))">⠿</span>
-      <div class="info"><div class="nm">${esc(a.name)} <span class="pill">${esc(a.kind)}</span></div>
+      <div class="info"><div class="nm">${esc(a.name)} <span class="pill">${esc(a.kind)}</span>${isUnprepared(a) ? ` <span class="pill">${a.spellLevel ? "not prepared" : "not known"}</span>` : ""}</div>
       <div class="desc">${esc(a.description || "")}</div></div>
+      ${isUnprepared(a) ? `<button class="btn small" onclick="event.stopPropagation();prepareAction('${a.id}')" title="Prepare it again (counts against your class table)">Prepare</button>` : ""}
       <span class="rowmove">
         <button onclick="event.stopPropagation();moveItem('actions',${i},-1)" title="move up">▲</button>
         <button onclick="event.stopPropagation();moveItem('actions',${i},1)" title="move down">▼</button>
@@ -7877,6 +8122,7 @@ function editActionsHtml(ch) {
       </select>
       <select id="spellPick"></select>
       <button class="btn" onclick="addSpellFromLibrary()">＋ Add spell</button>
+      ${preparedSummary(ch).length ? `<button class="btn" onclick="openPrepare()" title="Tick spells from your class list, within your class table">Prepare spells…</button>` : ""}
     </div>`;
 }
 
@@ -8108,6 +8354,8 @@ function filterSpellPick() {
 
 function addSpellFromLibrary() {
   const name = ($("#spellPick") || {}).value;
+  const old = name && currentChar().actions.find(x => isUnprepared(x) && x.name === name);   // #48: prepare it again
+  if (old) { delete old.unprepared; UI.editActionId = old.id; saveDB(); renderEdit(); return; }
   const a = name && spellFromLibrary(name, currentChar());
   if (!a) return;
   currentChar().actions.push(a); UI.editActionId = a.id; saveDB(); renderEdit();
@@ -8952,7 +9200,7 @@ function crReview(d, v) {
   const saves = ABILITIES.map(a => `${a.toUpperCase()} ${fmtMod(saveMod(ch, a))}${saveProfs(ch).includes(a) ? "•" : ""}`).join(" · ");
   const skills = Object.keys(SKILLS).filter(s => ch.skills[s]).map(s => `${s} ${fmtMod(skillMod(ch, s))}${ch.skills[s] === 2 ? " (E)" : ""}`).join(", ");
   const weapons = ch.actions.filter(a => a.kind === "weapon").map(a => a.name + (a.proficient ? "" : " (not proficient)")).join(", ");
-  const spells = ch.actions.filter(a => a.kind === "spell").map(a => a.name + (a.freeCast ? " (free)" : "")).join(", ");
+  const spells = ch.actions.filter(a => a.kind === "spell").map(a => a.name + (a.freeCast ? " (free)" : a.unprepared ? " (spellbook)" : "")).join(", ");
   const feats = [...ch.actions, ...ch.options].filter(x => x.source && x.source.type === "feat").map(x => featBaseName(x.name)).join(", ");
   return `<div class="hint">✓ Everything checks out. This is the sheet you'll get:</div>
     <table class="lvtable">
@@ -8966,7 +9214,7 @@ function crReview(d, v) {
       ${weapons ? `<tr><td>Weapons</td><td>${esc(weapons)}</td></tr>` : ""}
       ${spells ? `<tr><td>Spells</td><td>${esc(spells)}</td></tr>` : ""}
       ${preparedSummary(ch).map(r => `<tr><td>Prepared</td><td>${r.prepared} / ${r.wantPrepared}${r.wantCantrips ? ` · cantrips ${r.cantrips} / ${r.wantCantrips}` : ""}
-        ${r.prepared < r.wantPrepared || r.cantrips < r.wantCantrips ? `<span class="muted">— fill the rest on the sheet (Edit → Actions → Add spell)</span>` : ""}</td></tr>`).join("")}
+        ${r.prepared < r.wantPrepared || r.cantrips < r.wantCantrips ? `<span class="muted">— fill the rest on the sheet (Spell Slots → Prepare spells)</span>` : ""}</td></tr>`).join("")}
       ${feats ? `<tr><td>Feats</td><td>${esc(feats)}</td></tr>` : ""}
       <tr><td>Languages</td><td>${esc(ch.languages.join(", "))}</td></tr>
       <tr><td>Equipment</td><td>${esc(ch.equipment.filter(e => e.qty).map(e => (e.qty > 1 ? e.qty + " " : "") + e.name).join(", "))}</td></tr>
@@ -9095,6 +9343,8 @@ function auditCharacter(ch) {
     else F(r.prepared === r.wantPrepared ? "ok" : "info", "Spells", `${r.cls}: ${r.prepared} / ${r.wantPrepared} prepared${r.wantCantrips ? `, ${r.cantrips} / ${r.wantCantrips} cantrips` : ""}.`);
     if (r.cantrips > r.wantCantrips) F("warn", "Spells", `${r.cantrips} ${r.cls} cantrips — the table allows ${r.wantCantrips}.`);
   }
+  for (const s of preparePlan(ch).sections) if (s.book !== null && s.book < s.wantBook)
+    F("info", "Spells", `${s.book} spells in the spellbook — a Wizard ${s.level} gets ${s.wantBook} from levelling up (Prepare spells → copy one in).`);
 
   // Items: one place for each bonus
   for (const a of ch.actions.filter(x => x.kind === "weapon")) {
