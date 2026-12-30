@@ -116,6 +116,12 @@ header h1 { font-size: 17px; font-weight: 600; letter-spacing: -.01em; white-spa
   font-weight: 600; font-size: 16px;
 }
 #menuBtn { width: 36px; height: 36px; border-radius: 50%; background: var(--bg2); font-size: 17px; flex: none; }
+/* quick dice: right-aligned in the sheet's combat bar */
+.dicebar { display: inline-flex; gap: 4px; margin-left: auto; }
+.qdie { min-width: 34px; height: 30px; padding: 0 6px; border-radius: 8px; background: var(--bg2); font: inherit; font-size: 12px; font-weight: 600; color: var(--ink); position: relative; overflow: hidden; }
+.qdie .res { position: absolute; inset: 0; display: grid; place-items: center; background: var(--accent); color: #fff; font-size: 14px; font-weight: 700; opacity: 0; transform: scale(.6); transition: opacity 120ms, transform 160ms cubic-bezier(.2,.8,.2,1); }
+.qdie.rolled .res { opacity: 1; transform: none; }
+.qdie.max .res { background: var(--good); } .qdie.min .res { background: #555; }
 
 nav.tabs {
   position: fixed; z-index: 20;
@@ -5620,6 +5626,7 @@ function combatBarHtml(ch) {
       <span class="cb-econ">${[["action", "A"], ["bonus", "B"], ["reaction", "R"]].map(([t, l]) =>
         `<button class="${econ[t] ? "used" : ""}" onclick="toggleEcon('${t}')" title="${cap(t)}${econ[t] ? " (used)" : ""}">${l}</button>`).join("")}</span>
       ${status}
+      <span class="dicebar" aria-label="Quick dice">${[4, 6, 8, 10, 12, 20, 100].map(n => `<button class="qdie" data-sides="${n}" onclick="rollQuickDie(${n}, this)" title="Roll a d${n} — tap again within 2 s to add another"><span class="lbl">d${n}</span><span class="res"></span></button>`).join("")}</span>
     </div>`;
 }
 function conditionsCardHtml(ch) {
@@ -5850,6 +5857,50 @@ function addEquip() {
   saveDB(); render();
 }
 function updCoin(c, v) { currentChar().coins[c] = Math.max(0, parseInt(v, 10) || 0); saveDB(); renderSheet(); }
+// Quick dice (right end of the sheet's combat bar): tap a die to roll it; the button shows the result. Tapping the same die again
+// within 2 s adds one to the pool (d6, d6 → "2d6: 3 + 5 = 8"); the pool goes into the Log (and a
+// running session) as one line when it closes. The d20 follows the roll bar's Normal / ADV / DIS.
+const DICEPOOL = { sides: 0, rolls: [], timer: 0, btn: null, note: "" };
+function rollQuickDie(sides, btn) {
+  const same = DICEPOOL.sides === sides && DICEPOOL.timer;
+  if (!same) finishDicePool();
+  let roll = 1 + Math.floor(Math.random() * sides), note = "";
+  if (sides === 20 && !DICEPOOL.rolls.length && UI.nextRoll) {          // ADV / DIS from the roll bar
+    const other = 1 + Math.floor(Math.random() * 20);
+    note = ` (${UI.nextRoll > 0 ? "ADV" : "DIS"} ${roll}/${other})`;
+    roll = UI.nextRoll > 0 ? Math.max(roll, other) : Math.min(roll, other);
+    UI.nextRoll = 0;
+  }
+  DICEPOOL.sides = sides; DICEPOOL.rolls.push(roll); DICEPOOL.btn = btn || null; DICEPOOL.note += note;
+  const total = DICEPOOL.rolls.reduce((a, b) => a + b, 0), n = DICEPOOL.rolls.length;
+  if (btn) {
+    btn.querySelector(".res").textContent = total;
+    btn.classList.add("rolled");
+    btn.classList.toggle("max", n === 1 && roll === sides);
+    btn.classList.toggle("min", n === 1 && roll === 1);
+  }
+  showToast(diceText());
+  clearTimeout(DICEPOOL.timer);
+  DICEPOOL.timer = setTimeout(finishDicePool, 2000);
+}
+function diceText() {
+  const r = DICEPOOL.rolls, n = r.length, total = r.reduce((a, b) => a + b, 0), s = DICEPOOL.sides;
+  const nat = n === 1 && s === 20 ? (r[0] === 20 ? " — natural 20!" : r[0] === 1 ? " — natural 1" : "") : "";
+  return `🎲 ${n > 1 ? n : ""}d${s}: ${n > 1 ? r.join(" + ") + " = " : ""}${total}${DICEPOOL.note}${nat}`;
+}
+function finishDicePool() {
+  clearTimeout(DICEPOOL.timer); DICEPOOL.timer = 0;
+  if (!DICEPOOL.rolls.length) return;
+  const ch = currentChar();
+  if (ch) {
+    if (DICEPOOL.sides === 20 && DICEPOOL.rolls.length === 1) { if (DICEPOOL.rolls[0] === 20) track(ch, "nat20"); if (DICEPOOL.rolls[0] === 1) track(ch, "nat1"); }
+    logEvent(ch, diceText()); saveDB();
+    if (UI.tab === "sheet") renderSheet();
+  }
+  if (DICEPOOL.btn) { const b = DICEPOOL.btn; setTimeout(() => b.classList.remove("rolled", "max", "min"), 600); }
+  DICEPOOL.sides = 0; DICEPOOL.rolls = []; DICEPOOL.btn = null; DICEPOOL.note = "";
+}
+
 // #21: free-form dice: NdX, NdXkhN / NdXklN (keep highest / lowest), + and − constants.
 function rollFreeform(expr) {
   const src = String(expr || "").toLowerCase().replace(/\s+/g, "");
