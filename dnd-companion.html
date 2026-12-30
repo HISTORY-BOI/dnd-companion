@@ -739,6 +739,7 @@ details.editgroup > summary .count { font-weight: 500; opacity: .7; }
 .jentry .formrow input[type=text], .jentry .formrow input:not([type]) { width: 100%; }
 .jtop input[type=search] { flex: 1 1 220px; border-radius: 10px; }
 .jtabs { margin-bottom: 10px; }
+.crsteps.jtabs { flex-wrap: wrap; overflow-x: visible; padding-bottom: 2px; }   /* the journal's tabs stack in rows instead of scrolling sideways */
 .jentry { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 10px 14px; margin-bottom: 8px; }
 .jentry > summary { cursor: pointer; padding: 4px 0; list-style: none; }
 .jentry > summary::-webkit-details-marker { display: none; }
@@ -11169,17 +11170,20 @@ function mapPinPlace(placeId) {
 }
 function mapPinNew(name) {
   const p = mapPlace(), n = String(name || "").trim(); if (!p || !n) return;
-  const j = journalOf(currentChar()), have = placeByName(j, n);
+  // only a place of that name inside this one counts — another city's "Market" is not it: a new one is made here
+  const j = journalOf(currentChar()), key = normName(n);
+  const have = j.places.find(x => x.id !== p.id && normName(x.name) === key && isInside(j, x, p.id));
   const pinnedHere = have && (p.pins || []).find(pn => pn.placeId === have.id);
   if (pinnedHere) { UI.modal.pick = null; UI.modal.sel = pinnedHere.id; renderMap(); showToast(`${placeName(have)} already has a pin here`); return; }
-  mapPinPlace(have && have.id !== p.id && !isInside(j, p, have.id) ? have.id : jAddPlace(p.id, n));
+  mapPinPlace(have ? have.id : jAddPlace(p.id, n));
 }
-// The pin picker (a new pin, or ↔ Change place): one search over the places you have — tap one — and
-// "＋ New place" in this one. Not offered: this place, a place it lies in, a place already pinned here.
+// The pin picker (a new pin, or ↔ Change place): one search over the places inside this one (its
+// children first, then deeper ones) — tap one — and "＋ New place" in it. A place already pinned here isn't offered.
 function mapPinCands(j, p, keepId) {
   const pinned = new Set((p.pins || []).map(pn => pn.placeId).filter(id => id !== keepId));
-  return j.places.filter(x => x.id !== p.id && !pinned.has(x.id) && !isInside(j, p, x.id))
-    .sort((a, b) => (b.parentId === p.id) - (a.parentId === p.id) || placeName(a).localeCompare(placeName(b)));
+  const depth = x => placePath(j, x).length;
+  return j.places.filter(x => x.id !== p.id && !pinned.has(x.id) && isInside(j, x, p.id))
+    .sort((a, b) => depth(a) - depth(b) || placeName(a).localeCompare(placeName(b)));
 }
 function mapPickListHtml(q) {
   const m = UI.modal, p = mapPlace(); if (!p) return "";
@@ -11190,7 +11194,7 @@ function mapPickListHtml(q) {
   const rows = list.map(x => `<button class="mappick${x.id === keep ? " cur" : ""}${exact && exact.id === x.id ? " def" : ""}" onclick="mapPickChoose('${x.id}')">
       <span>📍 ${esc(placeLabel(j, x))}</span>${x.id === keep ? `<span class="muted">now</span>` : x.map ? `<span class="muted">🗺</span>` : ""}</button>`).join("");
   const add = name && !exact ? `<button class="mappick new def" onclick="mapPickNew()">＋ New place “${esc(name)}” in ${esc(placeName(p))}</button>` : "";
-  const none = !all.length ? `<div class="hint">No other places yet — type a name to add one here.</div>`
+  const none = !all.length ? `<div class="hint">No places inside ${esc(placeName(p))} yet — type a name to add one.</div>`
     : n && !list.length ? `<div class="hint">None of your places matches.</div>` : "";
   return rows + none + add;
 }
@@ -11223,10 +11227,9 @@ function mapRelinkStart(pinId) { const m = UI.modal; m.relink = pinId; m.pick = 
 function mapRelinkPin(pinId, placeId) {
   const m = UI.modal, p = mapPlace(), j = journalOf(currentChar()), q = placeById(j, placeId);
   const pn = p && (p.pins || []).find(x => x.id === pinId);
-  if (!pn || !q || q.id === p.id || isInside(j, p, q.id) || (p.pins || []).some(x => x.id !== pinId && x.placeId === q.id)) return;
+  if (!pn || !q || q.id === p.id || !isInside(j, q, p.id) || (p.pins || []).some(x => x.id !== pinId && x.placeId === q.id)) return;
   const was = placeById(j, pn.placeId);
   pn.placeId = q.id;
-  if (!placeById(j, q.parentId)) q.parentId = p.id;
   m.relink = null; m.sel = pn.id;
   saveDB(); if (UI.tab === "journal") renderJournal(); renderMap();
   if (was && was.id !== q.id) showToast(`The pin shows ${placeName(q)} now (${placeName(was)} stays in the journal)`);
