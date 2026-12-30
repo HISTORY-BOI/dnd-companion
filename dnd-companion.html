@@ -641,8 +641,29 @@ details.editgroup > summary .count { font-weight: 500; opacity: .7; }
 .jentry.quest.failed summary b { opacity: .5; }
 .pill.live { background: rgba(52,168,83,.14); color: var(--good); }
 .jfield { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--ink-soft); margin-bottom: 8px; }
-.jfield textarea, textarea.jpage { width: 100%; font: inherit; font-size: 15px; color: var(--ink); }
+.jfield textarea, textarea.jpage { width: 100%; font: inherit; font-size: 16px; color: var(--ink); }  /* 16px: no iOS zoom */
 textarea.jpage { min-height: 50vh; margin-top: 6px; }
+.jflabel { display: flex; align-items: center; gap: 10px; }
+.jflabel .linklike { font-size: 13px; }
+.jtext { font-size: 15px; line-height: 1.45; color: var(--ink); cursor: text; overflow-wrap: anywhere; }
+.jtext p, .jtext ul { margin: 0 0 6px; } .jtext ul { padding-left: 20px; } .jtext li { margin: 2px 0; }
+.jtext h4 { font-size: 15px; margin: 10px 0 4px; } .jtext h4:first-child { margin-top: 0; }
+.jtext > :last-child { margin-bottom: 0; }
+.jtext.jpage { min-height: 30vh; margin-top: 6px; }
+.jlink { text-decoration: underline dotted; text-underline-offset: 2px; }
+.jquick { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; background: var(--bg2); border-radius: 10px; padding: 8px; margin-bottom: 8px; }
+.jquick .seg { background: var(--card); }
+.jquick input[type=text] { flex: 1 1 180px; min-width: 0; }
+.jfilters { margin-bottom: 8px; } .jfilter { margin-bottom: 6px; } .jfilter .chip .muted { font-weight: 400; }
+.chip.active .muted { color: inherit; opacity: .7; }
+.jgtag { font-size: 12px; color: var(--ink-soft); background: var(--bg2); border-radius: 6px; padding: 1px 7px; margin-left: 4px; }
+.jgpick { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: -2px 0 8px; font-size: 13px; }
+.jgroup { margin-bottom: 6px; }
+.jgroup > summary { cursor: pointer; padding: 6px 2px; font-size: 14px; color: var(--ink-soft); list-style: none; }
+.jgroup > summary::-webkit-details-marker { display: none; }
+.jgroup > summary::before { content: "▸"; display: inline-block; width: 14px; transition: transform .2s; }
+.jgroup[open] > summary::before { transform: rotate(90deg); }
+.jgroup > summary b { color: var(--ink); }
 .jchips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0; }
 .chip.small { padding: 3px 10px; font-size: 12px; }
 .jauto { background: var(--bg2); border-radius: 10px; padding: 8px 12px; font-size: 14px; margin-top: 6px; }
@@ -8880,6 +8901,133 @@ function mentions(ch, text) {
 function sessionsMentioning(ch, name) {
   return journalOf(ch).sessions.filter(s => mentions({ journal: { people: [{ id: "x", name }], places: [], quests: [] } }, `${s.title} ${s.recap} ${s.next}`).length);
 }
+// …or that noted the entry with quick add (session.noted).
+function sessionsNoting(ch, x, name) {
+  const named = new Set(sessionsMentioning(ch, name).map(s => s.id));
+  return journalOf(ch).sessions.filter(s => named.has(s.id) || (s.noted || []).includes(x.id));
+}
+const PERSON_STATUS = [["alive", "Alive"], ["dead", "Dead"], ["missing", "Missing"], ["unknown", "Unknown"]];
+const personStatus = p => PERSON_STATUS.some(([k]) => k === (p && p.status)) ? p.status : "alive";   // unset shows as alive
+function statusCounts(people) {
+  const n = { all: people.length }; for (const [k] of PERSON_STATUS) n[k] = 0;
+  for (const p of people) n[personStatus(p)]++;
+  return n;
+}
+// People groups (#68): one optional `group` per person; same group = same name ignoring case and spaces.
+const NOGROUP = "∅";                                     // the "No group" filter / section
+const personGroup = p => String((p && p.group) || "").trim();
+const groupKey = g => String(g || "").trim().toLowerCase().replace(/\s+/g, " ");
+// The groups in use: [{ key, name (first spelling), n }], by name.
+function peopleGroups(people) {
+  const by = new Map();
+  for (const p of people) { const g = personGroup(p); if (!g) continue; const k = groupKey(g); if (by.has(k)) by.get(k).n++; else by.set(k, { key: k, name: g, n: 1 }); }
+  return [...by.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+// A typed group: the spelling already in use (by someone other than `self`), else the trimmed text; "" = none.
+function canonGroup(people, value, self) {
+  const v = String(value || "").trim().replace(/\s+/g, " "); if (!v) return "";
+  const hit = people.find(x => x !== self && groupKey(personGroup(x)) === groupKey(v));
+  return hit ? personGroup(hit) : v;
+}
+// Does a person pass the People filters? f = { status: "all"|alive…, group: ""|NOGROUP|groupKey }
+function personPasses(p, f) {
+  const st = !f.status || f.status === "all" || personStatus(p) === f.status;
+  const g = groupKey(personGroup(p)), gr = !f.group || (f.group === NOGROUP ? !g : g === f.group);
+  return st && gr;
+}
+// Sections of the People list: one per group by name, "No group" last; people by name inside.
+function peopleSections(people) {
+  const byName = (a, b) => (a.name || "\uffff").localeCompare(b.name || "\uffff");
+  const secs = peopleGroups(people).map(g => ({ key: g.key, name: g.name, list: people.filter(p => groupKey(personGroup(p)) === g.key).sort(byName) }));
+  const none = people.filter(p => !personGroup(p)).sort(byName);
+  if (none.length) secs.push({ key: NOGROUP, name: "No group", list: none });
+  return secs;
+}
+// Enter in a "- " list (also "* ", "• "): the next bullet; on an empty bullet the list ends (the marker goes).
+// → { from, to, text } to put in place of value[from..to], or null = a plain Enter.
+function bulletEnter(value, start, end) {
+  if (start !== end) return null;
+  const ls = start ? value.lastIndexOf("\n", start - 1) + 1 : 0;
+  let le = value.indexOf("\n", start); if (le < 0) le = value.length;
+  const line = value.slice(ls, le), m = /^([ \t]*)([-*•])( +)/.exec(line);
+  if (!m || start - ls < m[0].length) return null;           // not a bullet, or the cursor is in its marker
+  if (!line.slice(m[0].length).trim()) return { from: ls, to: le, text: "" };
+  return { from: start, to: start, text: `\n${m[1]}${m[2]} ` };
+}
+// The "• Bullet" button: an empty line becomes a bullet, otherwise a new one starts below the line.
+function bulletInsert(value, pos) {
+  const ls = pos ? value.lastIndexOf("\n", pos - 1) + 1 : 0;
+  let le = value.indexOf("\n", pos); if (le < 0) le = value.length;
+  return value.slice(ls, le).trim() ? { from: le, to: le, text: "\n- " } : { from: ls, to: le, text: "- " };
+}
+// Quick add: "Name: who they are" (also " - ", " – ", " — "; "10:30" doesn't split) → { name, notes }.
+function quickAddParse(text) {
+  const t = String(text || "").trim(), m = /^(.+?)(?::(?=\s|$)\s*|\s+[-–—]\s+)(.*)$/s.exec(t);
+  return m && m[1].trim() ? { name: m[1].trim(), notes: m[2].trim() } : { name: t, notes: "" };
+}
+// While a session runs: a person / place / quest from one line, or a line added to the notes of the one
+// already there. The session notes it (session.noted: its "Noted" chips, the entry's "In:") and its timeline says so.
+// opts.group: a new person joins it (the People filter's group).
+function quickAdd(ch, kind, text, opts = {}) {
+  const { name, notes } = quickAddParse(text), j = journalOf(ch), s = activeSession(ch);
+  if (!name || !["people", "places", "quests"].includes(kind)) return null;
+  const field = kind === "quests" ? "title" : "name", icon = { people: "👤", places: "📍", quests: "📜" }[kind];
+  let x = j[kind].find(y => normName(y[field]) === normName(name)), created = !x;
+  if (x) { if (notes && !String(x.notes || "").includes(notes)) x.notes = x.notes ? `${String(x.notes).replace(/\s+$/, "")}\n${notes}` : notes; }
+  else {
+    x = kind === "people" ? { id: uid(), name, role: "", where: "", attitude: "unknown", status: "alive", notes }
+      : kind === "quests" ? { id: uid(), title: name, giver: "", status: "open", reward: "", notes }
+      : { id: uid(), name, notes, parentId: null };
+    if (kind === "people" && opts.group) x.group = canonGroup(j.people, opts.group);
+    j[kind].unshift(x);
+  }
+  if (s) { s.noted = s.noted || []; if (!s.noted.includes(x.id)) s.noted.push(x.id); journalEvent(ch, `${icon} ${created ? "New" : "Noted"}: ${name}${notes ? " — " + notes : ""}`, Date.now()); }
+  const list = { people: "People", places: "Places", quests: "Quests" }[kind];
+  return { x, created, msg: created ? `${icon} ${name} added to ${list}` : notes ? `${icon} Added to ${x[field]}'s notes` : `${icon} ${x[field]} is already in ${list}` };
+}
+// The names a journal text can link to (people, places, quests), as mentions() finds them.
+function journalLinks(j) {
+  return [...j.people.map(p => ({ kind: "people", id: p.id, label: p.name })), ...j.places.map(p => ({ kind: "places", id: p.id, label: p.name })),
+          ...j.quests.map(q => ({ kind: "quests", id: q.id, label: q.title }))].filter(l => l.label && l.label.trim().length > 1);
+}
+// A journal text for reading: a blank line starts a paragraph, "- " / "* " / "• " lines are bullets, "### " a
+// heading (# to ####), **bold**. Everything is escaped first; names from `links` (journalLinks) become links.
+const RICH = new WeakMap();
+function richText(text, links) {
+  let r = links && RICH.get(links);
+  if (links && !r) {
+    const key = n => n.trim().toLowerCase().replace(/\s+/g, " "), by = new Map();
+    for (const l of links) if (!by.has(key(l.label))) by.set(key(l.label), l);
+    const alts = [...by.keys()].sort((a, b) => b.length - a.length).map(n => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\s+"));
+    r = { by, key, re: alts.length ? new RegExp(`(^|[^\\p{L}\\p{N}'])(${alts.join("|")})(?![\\p{L}\\p{N}'])`, "giu") : null };
+    RICH.set(links, r);
+  }
+  const names = part => {
+    if (!r || !r.re) return esc(part);
+    let out = "", last = 0;
+    for (const m of part.matchAll(r.re)) {
+      const at = m.index + m[1].length, l = r.by.get(r.key(m[2]));
+      out += esc(part.slice(last, at)) + (l ? `<button class="linklike jlink" onclick="event.stopPropagation();jGo('${l.kind}','${l.id}')">${esc(m[2])}</button>` : esc(m[2]));
+      last = at + m[2].length;
+    }
+    return out + esc(part.slice(last));
+  };
+  const inline = s => s.split(/\*\*(.+?)\*\*/).map((part, i) => i % 2 ? `<b>${names(part)}</b>` : names(part)).join("");
+  const out = [];
+  for (const block of String(text || "").replace(/\r\n?/g, "\n").split(/\n[ \t]*\n/)) {
+    let para = [], list = null, m;
+    const endPara = () => { if (para.length) out.push(`<p>${para.join("<br>")}</p>`); para = []; };
+    const endList = () => { if (list) out.push(`<ul>${list.join("")}</ul>`); list = null; };
+    for (const line of block.split("\n")) {
+      const l = line.trim(); if (!l) continue;
+      if ((m = /^[-*•]\s+(.*)$/.exec(l))) { endPara(); (list = list || []).push(`<li>${inline(m[1])}</li>`); }
+      else if ((m = /^#{1,4}\s+(.*)$/.exec(l))) { endPara(); endList(); out.push(`<h4>${inline(m[1])}</h4>`); }
+      else { endList(); para.push(inline(l)); }
+    }
+    endPara(); endList();
+  }
+  return out.join("");
+}
 const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 function fmtDate(iso) {
   if (!iso) return "";
@@ -8928,6 +9076,7 @@ function jAdd(kind) {
   const blank = { people: { id, name: "", role: "", where: "", attitude: "unknown", status: "alive", notes: "" },
     quests: { id, title: "", giver: "", status: "open", reward: "", notes: "" },
     places: { id, name: "", notes: "", parentId: null }, pages: { id, title: "New page", text: "" } }[kind];
+  if (kind === "people" && jFilterGroup(j)) blank.group = jFilterGroup(j);   // looking at a group: the new one joins it
   if (kind === "pages") { j.pages.push(blank); UI.jtab = "page:" + id; }
   else { j[kind].unshift(blank); UI.jopen = id; }
   saveDB(); renderJournal();
@@ -8950,6 +9099,151 @@ function jDelete(kind, id) {
 }
 function jGo(kind, id) { UI.tab = "journal"; UI.jtab = kind; UI.jopen = id; UI.jsearch = ""; render(); const el = document.getElementById("j-" + id); if (el && el.scrollIntoView) el.scrollIntoView({ block: "center" }); }
 function jTab(t) { UI.jtab = t; UI.jsearch = ""; renderJournal(); }
+
+// --- journal texts: read formatted, tap to edit, lists while typing (#59 / #61) ---
+// Typing keeps the text in memory and saves after a pause; leaving the field (change) saves at once.
+let JTYPE = 0;
+function jType(kind, id, field, value) {
+  const x = jFind(kind, id); if (!x) return;
+  x[field] = value;
+  clearTimeout(JTYPE); JTYPE = setTimeout(saveDB, 400);
+}
+function jSetText(kind, id, field, value) {
+  const x = jFind(kind, id); if (!x) return;
+  x[field] = value; clearTimeout(JTYPE); saveDB();
+  if (UI.jedit === `${kind}:${id}:${field}`) UI.jedit = null;
+  jRenderSoon();
+}
+// Re-render after leaving a text (formatted view, fresh name chips) without swallowing the tap that left
+// it: wait for that click (or 400 ms), and skip it while another journal field has the focus.
+let JSOON = null;
+function jRenderSoon() {
+  if (JSOON) return;
+  const go = () => {
+    if (!JSOON) return;
+    document.removeEventListener("click", go, true); clearTimeout(JSOON); JSOON = null;
+    setTimeout(() => {
+      const a = document.activeElement;
+      if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.closest("#view-journal")) return;
+      if (UI.tab === "journal") renderJournal();
+    }, 0);
+  };
+  JSOON = setTimeout(go, 400); document.addEventListener("click", go, true);
+}
+const jTextId = key => "jt-" + key.replace(/:/g, "-");
+function jEdit(key) {
+  UI.jedit = key; renderJournal();
+  const ta = document.getElementById(jTextId(key));
+  if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }
+}
+// Put text into a textarea the way typing does (undo works, input fires); plain value change as fallback.
+function jReplace(ta, from, to, text) {
+  const want = ta.value.slice(0, from) + text + ta.value.slice(to);
+  ta.focus(); ta.setSelectionRange(from, to);
+  let ok = false;
+  try { ok = typeof document.execCommand === "function" && document.execCommand(text ? "insertText" : "delete", false, text) && ta.value === want; } catch (e) { ok = false; }
+  if (!ok) {
+    ta.value = want; ta.setSelectionRange(from + text.length, from + text.length);
+    ta.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+}
+function jListKey(e) {
+  if (e.key !== "Enter" || e.shiftKey || e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return;
+  const ta = e.target, r = bulletEnter(ta.value, ta.selectionStart, ta.selectionEnd);
+  if (!r) return;
+  e.preventDefault();
+  jReplace(ta, r.from, r.to, r.text);
+}
+function jBullet(key) {
+  const ta = document.getElementById(jTextId(key)); if (!ta) return;
+  // at the cursor once the field has been in use (iOS may have blurred it by now), else at the end
+  const r = bulletInsert(ta.value, document.activeElement === ta || ta.dataset.f ? ta.selectionStart : ta.value.length);
+  jReplace(ta, r.from, r.to, r.text);
+}
+// A journal text: formatted for reading (tap it to edit); a textarea while editing, when empty or (o.edit)
+// while its session runs. o: { label, placeholder, rows, links, edit, focus, cls, extra }
+function jTextHtml(kind, x, field, o) {
+  const key = `${kind}:${x.id}:${field}`, text = String(x[field] || ""), label = o.label || "";
+  if (!o.edit && text.trim() && UI.jedit !== key) {
+    return `<div class="jfield"><span class="jflabel">${label}<button class="linklike" onclick="jEdit('${key}')">✎ Edit</button></span>
+      <div class="jtext${o.cls ? " " + o.cls : ""}" onclick="jEdit('${key}')">${richText(text, o.links)}</div></div>`;
+  }
+  const rows = o.cls ? "" : ` rows="${Math.min(16, Math.max(o.rows || 3, text.split("\n").length + 1))}"`;
+  // a div, not a label: a label would hand taps on its text to the • Bullet button inside it
+  return `<div class="jfield">${label || o.extra ? `<span class="jflabel">${label}${o.extra || ""}</span>` : ""}<textarea id="${jTextId(key)}"${rows}${o.cls ? ` class="${o.cls}"` : ""}${o.focus ? ` data-jfocus="${x.id}"` : ""} aria-label="${esc(label || "Text")}" placeholder="${esc(o.placeholder || "")}"
+      onfocus="this.dataset.f=1" onkeydown="jListKey(event)" oninput="jType('${kind}','${x.id}','${field}',this.value)" onchange="jSetText('${kind}','${x.id}','${field}',this.value)">${esc(text)}</textarea></div>`;
+}
+
+// --- quick add while a session runs (#60) ---
+const QUICK_KINDS = [["people", "Person", "Name: who they are"], ["places", "Place", "Name: what it is"], ["quests", "Quest", "Quest: what it's about"]];
+function jQuickKind(k) {
+  UI.jqaKind = k;
+  const inp = $("#jqaText"), kd = QUICK_KINDS.find(x => x[0] === k) || QUICK_KINDS[0];
+  if (inp) { inp.placeholder = kd[2]; if (k === "quests") inp.removeAttribute("list"); else inp.setAttribute("list", k === "people" ? "jpeople" : "jplaces"); inp.focus(); }
+  for (const b of document.querySelectorAll(".jquick .seg button")) b.classList.toggle("on", b.dataset.k === k);
+  const g = $("#jqaGroup"); if (g) g.classList.toggle("hidden", k !== "people");
+}
+function jQuickAdd() {
+  const inp = $("#jqaText"); if (!inp) return;
+  const ch = currentChar(), kind = UI.jqaKind || "people";
+  const r = quickAdd(ch, kind, inp.value, { group: kind === "people" ? jFilterGroup(journalOf(ch)) : "" });
+  if (!r) { inp.focus(); return; }
+  UI.jqaText = "";
+  saveDB(); renderJournal();
+  const again = $("#jqaText"); if (again) again.focus();
+  showToast(r.msg);
+}
+function quickAddHtml(ch, s) {
+  const k = UI.jqaKind || "people", kd = QUICK_KINDS.find(x => x[0] === k) || QUICK_KINDS[0], g = jFilterGroup(journalOf(ch));
+  return `<div class="jquick">
+      <span class="seg">${QUICK_KINDS.map(([v, l]) => `<button data-k="${v}" class="${v === k ? "on" : ""}" onmousedown="event.preventDefault()" onclick="jQuickKind('${v}')">${l}</button>`).join("")}</span>
+      <input type="text" id="jqaText" value="${esc(UI.jqaText || "")}" placeholder="${esc(kd[2])}" ${k === "quests" ? "" : `list="${k === "people" ? "jpeople" : "jplaces"}"`} enterkeyhint="done" autocomplete="off"
+        oninput="UI.jqaText=this.value" onkeydown="if(event.key==='Enter'&&!event.isComposing){event.preventDefault();jQuickAdd()}">
+      <button class="btn small" onclick="jQuickAdd()">＋ Add</button>
+    </div>
+    <div class="hint" style="margin:-4px 0 8px">Quick add: “Name: who they are” lands in the Journal, linked to this session${g ? `<span id="jqaGroup"${k === "people" ? "" : ` class="hidden"`}> · new people join <b>${esc(g)}</b> (the People filter)</span>` : ""}.</div>`;
+}
+
+// --- people: status and group filters, groups (#57 / #68) ---
+function jFilterGroup(j) {     // the group the People filter shows ("" = all groups or "No group")
+  const k = UI.jpgroup; if (!k || k === NOGROUP) return "";
+  const g = peopleGroups(j.people).find(x => x.key === k); return g ? g.name : "";
+}
+function jPeopleFilter(kind, v) {
+  if (kind === "status") UI.jpfilter = v; else UI.jpgroup = UI.jpgroup === v ? "" : v;   // a group chip toggles
+  renderJournal();
+}
+function jSetGroup(id, value) {
+  const j = journalOf(currentChar()), p = jFind("people", id); if (!p) return;
+  const g = canonGroup(j.people, value, p);
+  if (g) { p.group = g; if (UI.jgclosed) UI.jgclosed.delete(groupKey(g)); } else delete p.group;
+  saveDB(); renderJournal();
+}
+function jGroupToggle(key, open) {
+  const s = UI.jgclosed || (UI.jgclosed = new Set());
+  if (open) s.delete(key); else s.add(key);
+}
+const jFilters = () => ({ status: UI.jpfilter || "all", group: UI.jpgroup || "" });
+// The filter chips over a list of people: status (with "All") and, once there are groups, the groups.
+// Counts are faceted: each row counts the people that pass the other row's filter.
+function peopleFilterHtml(people, f) {
+  const sts = new Set(people.map(personStatus)), groups = peopleGroups(people);
+  const byStatus = people.filter(p => personPasses(p, { group: f.group })), byGroup = people.filter(p => personPasses(p, { status: f.status }));
+  const n = statusCounts(byStatus), gn = peopleGroups(byGroup), none = byGroup.filter(p => !personGroup(p)).length;
+  const chip = (on, label, count, attrs) => `<button class="chip small${on ? " active" : ""}" ${attrs}>${esc(label)} <span class="muted">${count}</span>${on && /data-g/.test(attrs) ? " ✕" : ""}</button>`;
+  const statusRow = sts.size > 1 || f.status !== "all" ? `<div class="filterbar jfilter">${[["all", "All"], ...PERSON_STATUS].filter(([k]) => k === "all" || k === f.status || n[k])
+      .map(([k, l]) => chip(f.status === k, l, n[k], `onclick="jPeopleFilter('status','${k}')"`)).join("")}</div>` : "";
+  const groupRow = groups.length || f.group ? `<div class="filterbar jfilter">${groups.map(g => chip(f.group === g.key, g.name, (gn.find(x => x.key === g.key) || { n: 0 }).n, `data-g="${esc(g.key)}" onclick="jPeopleFilter('group',this.dataset.g)"`)).join("")}
+      ${none || f.group === NOGROUP ? chip(f.group === NOGROUP, "No group", none, `data-g="${NOGROUP}" onclick="jPeopleFilter('group',this.dataset.g)"`) : ""}</div>` : "";
+  return statusRow + groupRow;
+}
+// The People list: by name; in foldable sections per group once two or more groups are in use.
+function peopleListHtml(ch, shown, all) {
+  const secs = peopleSections(shown);
+  if (peopleGroups(all).length < 2 || secs.length < 2) return shown.slice().sort((a, b) => (a.name || "\uffff").localeCompare(b.name || "\uffff")).map(p => personHtml(ch, p)).join("");
+  return secs.map(s => `<details class="jgroup" data-g="${esc(s.key)}" ${UI.jgclosed && UI.jgclosed.has(s.key) && !s.list.some(p => p.id === UI.jopen) ? "" : "open"} ontoggle="jGroupToggle(this.dataset.g,this.open)">
+      <summary><b>${esc(s.name)}</b> <span class="muted">${s.list.length}</span></summary>${s.list.map(p => personHtml(ch, p)).join("")}</details>`).join("");
+}
 
 // --- places: where things are (docs/plan-places.md) ---
 const placeById = (j, id) => id ? j.places.find(p => p.id === id) || null : null;
@@ -8982,7 +9276,7 @@ function linkWhere(j) {
 // The sessions that mention a place or were there (journal.here set while they ran).
 function sessionsAtPlace(ch, p) {
   const j = journalOf(ch), named = new Set(sessionsMentioning(ch, p.name).map(s => s.id));
-  return j.sessions.filter(s => named.has(s.id) || (s.places || []).includes(p.id));
+  return j.sessions.filter(s => named.has(s.id) || (s.places || []).includes(p.id) || (s.noted || []).includes(p.id));
 }
 // Where a person is / a quest happens: a known place name links, anything else stays text.
 function jSetWhere(kind, id, value) {
@@ -9029,6 +9323,13 @@ function setHere(id) {
 }
 
 // --- rendering ---
+// The names texts link to, worked out once per renderJournal (it resets JLINKS).
+let JLINKS = null;
+const jLinks = ch => JLINKS && JLINKS.j === ch.journal ? JLINKS.l : (JLINKS = { j: journalOf(ch), l: journalLinks(journalOf(ch)) }).l;
+function jEntry(j, id) {
+  for (const kind of ["people", "places", "quests"]) { const x = j[kind].find(y => y.id === id); if (x) return { kind, x }; }
+  return null;
+}
 function mentionChips(ch, text) {
   const m = mentions(ch, text);
   return m.length ? `<div class="jchips">${m.map(x => `<button class="chip small" onclick="jGo('${x.kind}','${x.id}')">${x.kind === "people" ? "👤" : x.kind === "places" ? "📍" : "📜"} ${esc(x.label)}</button>`).join("")}</div>` : "";
@@ -9043,10 +9344,13 @@ function sessionHtml(ch, s) {
       <label>Date <input type="date" value="${esc(s.date || "")}" onchange="jSet('sessions','${s.id}','date',this.value,true)"></label>
       <label>No. <input type="number" style="width:64px" value="${esc(String(s.n))}" onchange="jSet('sessions','${s.id}','n',parseInt(this.value)||1,true)"></label>
     </div>
-    <label class="jfield">Recap<textarea rows="4" data-jfocus="${s.id}" placeholder="What happened — in a few lines." onchange="jSet('sessions','${s.id}','recap',this.value,true)">${esc(s.recap)}</textarea></label>
-    <label class="jfield">Next time<textarea rows="2" placeholder="What do I care about next session?" onchange="jSet('sessions','${s.id}','next',this.value,true)">${esc(s.next)}</textarea></label>
+    ${run ? quickAddHtml(ch, s) : ""}
+    ${jTextHtml("sessions", s, "recap", { label: "Recap", rows: 4, focus: true, edit: run, links: jLinks(ch), placeholder: "What happened — in a few lines. “- ” starts a list.",
+        extra: run ? `<button class="btn small" onmousedown="event.preventDefault()" onclick="jBullet('sessions:${s.id}:recap')">• Bullet</button>` : "" })}
+    ${jTextHtml("sessions", s, "next", { label: "Next time", rows: 2, edit: run, links: jLinks(ch), placeholder: "What do I care about next session?" })}
     ${mentionChips(ch, `${s.title} ${s.recap} ${s.next}`)}
     ${chipRow("Were at:", (s.places || []).map(id => placeById(journalOf(ch), id)).filter(Boolean).map(p => `<button class="chip small" onclick="jGo('places','${p.id}')">📍 ${esc(placeName(p))}</button>`))}
+    ${chipRow("Noted:", (s.noted || []).map(id => jEntry(journalOf(ch), id)).filter(Boolean).map(e => `<button class="chip small" onclick="jGo('${e.kind}','${e.x.id}')">${{ people: "👤", places: "📍", quests: "📜" }[e.kind]} ${esc(e.x.name || e.x.title || "Unnamed")}</button>`))}
     <div class="jauto"><b>From the app</b>${mins ? ` <span class="muted">· ${mins >= 60 ? `${Math.floor(mins / 60)} h ${mins % 60} min` : `${mins} min`}${run ? " so far" : ""}</span>` : ""}
       ${sum.length ? `<ul>${sum.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : `<div class="hint">${run ? "Nothing yet — rolls, actions, damage, rests and level-ups land here while the session runs." : "Nothing was recorded (the session wasn't running in the app)."}</div>`}
       ${(s.events || []).length ? `<details class="jtimeline"><summary>Timeline (${s.events.length})</summary>${s.events.map(e => `<div><span class="muted">${new Date(e.t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span> ${esc(e.msg)}</div>`).join("")}</details>` : ""}
@@ -9056,9 +9360,10 @@ function sessionHtml(ch, s) {
   </details>`;
 }
 function personHtml(ch, p) {
-  const seen = sessionsMentioning(ch, p.name), pl = placeById(journalOf(ch), p.placeId);
+  const seen = sessionsNoting(ch, p, p.name), pl = placeById(journalOf(ch), p.placeId), pg = personGroup(p);
+  const others = peopleGroups(journalOf(ch).people).filter(g => g.key !== groupKey(pg));
   return `<details class="jentry" id="j-${p.id}" ${jIsOpen(p.id) ? "open" : ""} ontoggle="jToggle('${p.id}',this.open)">
-    <summary><b>${esc(p.name || "New person")}</b>${p.role ? ` <span class="muted">— ${esc(p.role)}</span>` : ""}${pl ? ` <span class="muted">· 📍 ${esc(placeName(pl))}</span>` : ""} <span class="jatt ${esc(p.attitude)}">${ATTITUDES[p.attitude] || ""}</span>${p.status === "dead" ? ` <span class="pill">✝ dead</span>` : ""}</summary>
+    <summary><b>${esc(p.name || "New person")}</b>${p.role ? ` <span class="muted">— ${esc(p.role)}</span>` : ""}${pl ? ` <span class="muted">· 📍 ${esc(placeName(pl))}</span>` : ""} <span class="jatt ${esc(p.attitude)}">${ATTITUDES[p.attitude] || ""}</span>${p.status === "dead" ? ` <span class="pill">✝ dead</span>` : ""}${pg ? ` <span class="jgtag">${esc(pg)}</span>` : ""}</summary>
     <div class="formrow">
       <label style="flex:1">Name <input type="text" data-jfocus="${p.id}" value="${esc(p.name)}" onchange="jSet('people','${p.id}','name',this.value,true)"></label>
       <label style="flex:1">Role <input type="text" value="${esc(p.role)}" placeholder="innkeeper, quest giver…" onchange="jSet('people','${p.id}','role',this.value,true)"></label>
@@ -9067,8 +9372,10 @@ function personHtml(ch, p) {
     <div class="formrow" style="align-items:center">
       <span class="seg">${Object.entries(ATTITUDES).map(([k, v]) => `<button class="${p.attitude === k ? "on" : ""}" onclick="jSet('people','${p.id}','attitude','${k}',true)">${v}</button>`).join("")}</span>
       <label>Status <select onchange="jSet('people','${p.id}','status',this.value,true)">${["alive", "dead", "missing", "unknown"].map(x => `<option ${p.status === x ? "selected" : ""}>${x}</option>`).join("")}</select></label>
+      <label style="flex:1 1 140px">Group <input type="text" list="jgroups" value="${esc(pg)}" placeholder="party, guild, faction…" onchange="jSetGroup('${p.id}',this.value)"></label>
     </div>
-    <label class="jfield">Notes<textarea rows="3" onchange="jSet('people','${p.id}','notes',this.value)">${esc(p.notes)}</textarea></label>
+    ${others.length ? `<div class="jgpick"><span class="muted">Groups:</span> ${others.map(g => `<button class="chip small" data-g="${esc(g.name)}" onclick="jSetGroup('${p.id}',this.dataset.g)">${esc(g.name)}</button>`).join("")}</div>` : ""}
+    ${jTextHtml("people", p, "notes", { label: "Notes", rows: 3, links: jLinks(ch) })}
     ${whereChipHtml(ch, "people", p)}
     ${seen.length ? `<div class="jchips"><span class="muted">In:</span> ${seen.map(s => `<button class="chip small" onclick="jGo('sessions','${s.id}')">Session ${esc(String(s.n))}</button>`).join("")}</div>` : ""}
     <div class="btnrow" style="margin-top:8px"><button class="btn small danger" onclick="jDelete('people','${p.id}')">Delete</button></div>
@@ -9088,9 +9395,10 @@ function questHtml(ch, q) {
       <label style="flex:1">Reward <input type="text" value="${esc(q.reward)}" onchange="jSet('quests','${q.id}','reward',this.value)"></label>
       ${whereFieldHtml(ch, "quests", q)}
     </div>
-    <label class="jfield">Notes<textarea rows="3" onchange="jSet('quests','${q.id}','notes',this.value,true)">${esc(q.notes)}</textarea></label>
+    ${jTextHtml("quests", q, "notes", { label: "Notes", rows: 3, links: jLinks(ch) })}
     ${(c => c ? `<div class="jchips">${c}</div>` : "")((giver ? `<button class="chip small" onclick="jGo('people','${giver.id}')">👤 ${esc(giver.name)}</button>` : "") + whereChipHtml(ch, "quests", q, true))}
     ${mentionChips(ch, q.notes)}
+    ${chipRow("In:", sessionsNoting(ch, q, q.title).map(s => `<button class="chip small" onclick="jGo('sessions','${s.id}')">Session ${esc(String(s.n))}</button>`))}
     <div class="btnrow" style="margin-top:8px"><button class="btn small danger" onclick="jDelete('quests','${q.id}')">Delete</button></div>
   </details>`;
 }
@@ -9121,7 +9429,7 @@ function placeHtml(ch, p, depth) {
       <label style="flex:2 1 150px">Name <input type="text" data-jfocus="${p.id}" value="${esc(p.name)}" onchange="jSet('places','${p.id}','name',this.value,true)"></label>
       <label style="flex:1 1 140px;min-width:0">Part of <select style="width:100%" onchange="jSetParent('${p.id}',this.value)"><option value="">—</option>${parents.map(x => `<option value="${x.id}" ${x.id === p.parentId ? "selected" : ""}>${esc(placePath(j, x).map(placeName).join(" › "))}</option>`).join("")}</select></label>
     </div>
-    <label class="jfield">Notes<textarea rows="3" onchange="jSet('places','${p.id}','notes',this.value,true)">${esc(p.notes)}</textarea></label>
+    ${jTextHtml("places", p, "notes", { label: "Notes", rows: 3, links: jLinks(ch) })}
     ${mentionChips(ch, p.notes)}
     ${p.map ? `<button class="jmapthumb" onclick="openMap('${p.id}')">${src ? `<img src="${esc(src)}" alt="Map of ${esc(placeName(p))}">` : `<span class="muted" style="display:block;padding:24px">${MAPS.loaded ? "The map picture is missing — add it again." : "Loading the map…"}</span>`}<span class="jmaplbl">🗺 Open map${pins ? ` · ${pins} pin${pins === 1 ? "" : "s"}` : ""}</span></button>` : ""}
     ${chipRow("Places here:", kids.map(c => `<button class="chip small" onclick="jGo('places','${c.id}')">📍 ${esc(placeName(c))}</button>`))}
@@ -9142,7 +9450,7 @@ function journalSearch(ch, q) {
   const look = (kind, x, label, texts) => { const hit = texts.find(v => String(v || "").toLowerCase().includes(t)); if (hit !== undefined) out.push({ kind, id: x.id, label, snip: snip(hit) }); };
   for (const s of j.sessions) look("sessions", s, `Session ${s.n}${s.title ? " · " + s.title : ""}`, [s.title, s.recap, s.next, ...(s.events || []).map(e => e.msg)]);
   const at = x => (placeById(j, x.placeId) || {}).name;
-  for (const p of j.people) look("people", p, `👤 ${p.name}`, [p.name, p.role, p.where, at(p), p.notes]);
+  for (const p of j.people) look("people", p, `👤 ${p.name}`, [p.name, p.role, p.group, p.where, at(p), p.notes]);
   for (const x of j.quests) look("quests", x, `📜 ${x.title}`, [x.title, x.giver, x.reward, x.where, at(x), x.notes]);
   for (const x of j.places) look("places", x, `📍 ${x.name}`, [x.name, x.notes]);
   for (const x of j.pages) look("page:" + x.id, x, `📄 ${x.title}`, [x.title, x.text]);
@@ -9150,23 +9458,33 @@ function journalSearch(ch, q) {
 }
 function renderJournal() {
   const ch = currentChar(), j = journalOf(ch), tab = UI.jtab || "sessions", run = activeSession(ch), here = placeById(j, j.here);
+  JLINKS = null;
+  if (UI.jpgroup && UI.jpgroup !== NOGROUP && !peopleGroups(j.people).some(g => g.key === UI.jpgroup)) UI.jpgroup = "";   // gone (or another character's)
   const openQ = j.quests.filter(q => q.status === "open").length;
   const tabs = [["sessions", `Sessions${j.sessions.length ? " " + j.sessions.length : ""}`], ["people", `People${j.people.length ? " " + j.people.length : ""}`],
     ["quests", `Quests${openQ ? " " + openQ : ""}`], ["places", "Places"], ...j.pages.map(p => ["page:" + p.id, "📄 " + (p.title || "Page")])];
   let body = "";
   const q = (UI.jsearch || "").trim();
   if (q) {
-    const hits = journalSearch(ch, q);
-    body = hits.length ? hits.map(h => `<button class="jhit" onclick="${h.kind.startsWith("page:") ? `jTab('${h.kind}')` : `jGo('${h.kind}','${h.id}')`}"><b>${esc(h.label)}</b><span class="muted">${esc(h.snip)}</span></button>`).join("")
-      : `<div class="hint">Nothing found for "${esc(q)}".</div>`;
+    let hits = journalSearch(ch, q), filt = "";
+    if (tab === "people") {        // on the People tab its filters apply to the people found too
+      const found = hits.filter(h => h.kind === "people").map(h => jFind("people", h.id)).filter(Boolean), f = jFilters();
+      filt = found.length ? peopleFilterHtml(found, f) : "";
+      if (filt) filt = `<div class="jfilters"><span class="muted">People found:</span>${filt}</div>`;
+      hits = hits.filter(h => h.kind !== "people" || personPasses(jFind("people", h.id), f));
+    }
+    body = filt + (hits.length ? hits.map(h => `<button class="jhit" onclick="${h.kind.startsWith("page:") ? `jTab('${h.kind}')` : `jGo('${h.kind}','${h.id}')`}"><b>${esc(h.label)}</b><span class="muted">${esc(h.snip)}</span></button>`).join("")
+      : `<div class="hint">Nothing found for "${esc(q)}".</div>`);
   } else if (tab === "sessions") {
     body = `<div class="btnrow" style="margin-bottom:10px">${run ? `<button class="btn primary" onclick="endSession()">■ End session ${esc(String(run.n))}</button>`
         : `<button class="btn primary" onclick="startSession()">▶ Start session ${j.sessions.reduce((m, s) => Math.max(m, +s.n || 0), 0) + 1}</button>`}
       <span class="hint" style="align-self:center">${run ? "Rolls, actions, damage, rests and level-ups are collected into it." : "Start it when you sit down to play — the app collects what happens."}</span></div>
       ${j.sessions.map(s => sessionHtml(ch, s)).join("") || `<div class="hint">No sessions yet.</div>`}`;
   } else if (tab === "people") {
+    const f = jFilters(), shown = j.people.filter(p => p.id === UI.jopen || personPasses(p, f));   // the one just added / jumped to stays
     body = `<div class="btnrow" style="margin-bottom:10px"><button class="btn" onclick="jAdd('people')">＋ Person</button></div>
-      ${j.people.slice().sort((a, b) => (a.name || "￿").localeCompare(b.name || "￿")).map(p => personHtml(ch, p)).join("") || `<div class="hint">Nobody yet — NPCs you meet, allies, enemies.</div>`}`;
+      ${peopleFilterHtml(j.people, f)}
+      ${peopleListHtml(ch, shown, j.people) || `<div class="hint">${j.people.length ? "Nobody matches the filter." : "Nobody yet — NPCs you meet, allies, enemies."}</div>`}`;
   } else if (tab === "quests") {
     const f = UI.jqfilter || "open";
     const list = j.quests.filter(x => f === "all" || x.status === f);
@@ -9184,7 +9502,7 @@ function renderJournal() {
     if (!pg) { UI.jtab = "sessions"; return renderJournal(); }
     body = `<div class="formrow"><label style="flex:1">Page title <input type="text" value="${esc(pg.title)}" onchange="jSet('pages','${pg.id}','title',this.value,true)"></label>
         <button class="btn small danger" style="align-self:flex-end" onclick="jDelete('pages','${pg.id}')">Delete page</button></div>
-      <textarea class="jpage" data-jfocus="${pg.id}" placeholder="Write anything — copy from the sheet's Notes and back." onchange="jSet('pages','${pg.id}','text',this.value)">${esc(pg.text)}</textarea>
+      ${jTextHtml("pages", pg, "text", { cls: "jpage", focus: true, links: jLinks(ch), placeholder: "Write anything — copy from the sheet's Notes and back. “- ” starts a list, “### ” a heading, **bold**." })}
       ${mentionChips(ch, pg.text)}`;
   }
   const active = document.activeElement && document.activeElement.id === "jsearch" ? document.activeElement.selectionStart : null;
@@ -9195,6 +9513,7 @@ function renderJournal() {
       <button class="crstep" onclick="jAdd('pages')" title="New page">＋ Page</button></div>
     <datalist id="jpeople">${j.people.map(p => `<option value="${esc(p.name)}">`).join("")}</datalist>
     <datalist id="jplaces">${j.places.filter(p => p.name).map(p => `<option value="${esc(p.name)}">`).join("")}</datalist>
+    <datalist id="jgroups">${peopleGroups(j.people).map(g => `<option value="${esc(g.name)}">`).join("")}</datalist>
     <div class="jbody">${body}</div>`;
   if (active !== null) { const inp = $("#jsearch"); inp.focus(); inp.setSelectionRange(active, active); }
 }

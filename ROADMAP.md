@@ -217,19 +217,31 @@ Journal (adds to #45 / #47)
   away.
 - [ ] **56. Factions** — a fourth journal list beside people, places and quests: name, what you
   know, where they appear. People can link to a faction.
-- [ ] **57. Status filter for people** — All / Alive / Dead / Unknown chips with counts above the
-  people list.
+- [x] **57. Status filter for people** — All / Alive / Dead / Unknown chips with counts above the
+  people list. *(2026-12-30)* *Shipped:* All / Alive / Dead / Missing / Unknown chips (shown once two
+  statuses are in use), counts follow the group filter; on the People tab they also narrow the search.
+- [x] **68. People groups** *(user request, not from the fork; 2026-12-30)* — one optional group per
+  person ("Group" field + quick-pick chips of the groups in use; case and spaces ignored, the first
+  spelling kept), a muted tag in the summary line, group chips beside the status chips (status, group
+  and search apply together), foldable sections per group once two groups exist ("No group" last).
+  ＋ Person and quick add join the group being shown. Covers much of #56: a group works as a light faction.
 - [ ] **58. Party page** — the other party members as cards, cover names (alias → who uses it) and
   tally counters: the fork's "Book of Grudges", a name with strokes and − / +.
-- [ ] **59. Session notepad while playing** — a large text field that saves as you type and shows a
+- [x] **59. Session notepad while playing** — a large text field that saves as you type and shows a
   word count, with a "• Bullet" button. Enter continues a "- " list, and Enter on an empty bullet
   ends it. "Finish session" files the notes as the next numbered story part and clears the page.
-- [ ] **60. Quick add during a session** — one input with a kind picker: person, place, thread or
+  *(2026-12-30)* *Shipped (the list part, on our model):* every journal text continues "- " lists on
+  Enter (empty bullet ends it, Shift+Enter = plain line) and saves as you type; the running session's
+  recap has "• Bullet". No word count, no story parts — the session recap is the notepad.
+- [x] **60. Quick add during a session** — one input with a kind picker: person, place, thread or
   backpack item. "Name: who they are" splits into name and text, and the new entry is marked as
-  appearing in this session.
-- [ ] **61. Light formatting in journal texts** — a blank line starts a paragraph, "- " makes a
+  appearing in this session. *(2026-12-30)* *Shipped:* Person / Place / Quest on the running session;
+  a known name gets the text as a new notes line; the session lists them ("Noted:"), the entries list the
+  session ("In:"), the timeline has a line; focus stays for the next one.
+- [x] **61. Light formatting in journal texts** — a blank line starts a paragraph, "- " makes a
   bullet, "### " a heading, `**bold**` bold text. The fork's `mdLite` does this in about 20 lines,
-  escaping the text first.
+  escaping the text first. *(2026-12-30)* *Shipped:* recaps, notes and pages read formatted (tap or
+  ✎ Edit to change them); names of people, places and quests in them are links.
 - [ ] **62. Write up a session with Claude** — the fork sends the raw session notes (often German)
   and the known lists to Claude and gets JSON back. The answer holds a story chapter in the previous
   chapter's style; new people, places and factions; new facts and status changes for known ones;

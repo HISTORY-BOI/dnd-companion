@@ -874,6 +874,89 @@ setTimeout(async () => {
       J().quests[0].where === "Yawning Portal" && !J().quests[0].placeId && J().places.find(p => p.id === wd).pins.every(pn => pn.placeId !== yp) && !J().here);
     w.eval(`UI.jsearch = ""; UI.tab = "sheet"; render()`);
 
+    // Journal at the table: quick add, lists while typing, formatted texts, people filters and groups (#57 #59 #60 #61 #68)
+    G(`DB.characters.push(blankCharacter("Jt")); DB.currentId = DB.characters[DB.characters.length - 1].id; saveDB(); UI.tab = "journal"; UI.jtab = "sessions"; render()`);
+    const JT = () => G(`currentChar().journal`), byName = n => JT().people.find(p => p.name === n);
+    w.startSession();
+    const sid = JT().active, qa = () => d.getElementById("jqaText");
+    check("running session: quick add with Person / Place / Quest", !!qa() && d.querySelectorAll(".jquick .seg button").length === 3 && /Name: who they are/.test(qa().placeholder));
+    qa().value = "Romit: innkeeper at the Yawning Portal"; qa().dispatchEvent(new w.Event("input")); w.jQuickAdd();
+    check("quick add: a person with notes, the input cleared and still focused, a toast",
+      !!byName("Romit") && byName("Romit").notes === "innkeeper at the Yawning Portal" && qa().value === "" && d.activeElement === qa() && /Romit added to People/.test(d.querySelector("#toast").textContent));
+    w.jQuickKind("places");
+    check("kind switch: placeholder and suggestions follow, no re-render", /what it is/.test(qa().placeholder) && qa().getAttribute("list") === "jplaces");
+    qa().value = "Yawning Portal: tavern"; w.jQuickAdd(); w.jQuickKind("people");
+    check("the session: 'Noted' chips; the timeline has them", /Noted:.*Romit.*Yawning Portal/.test(jv().textContent) && JT().sessions[0].events.some(e => /New: Yawning Portal/.test(e.msg)));
+    const ta = () => d.getElementById(`jt-sessions-${sid}-recap`);
+    const enter = (el, shift) => { const e = new w.KeyboardEvent("keydown", { key: "Enter", shiftKey: !!shift, bubbles: true, cancelable: true }); el.dispatchEvent(e); return e.defaultPrevented; };
+    ta().focus(); ta().value = "Met:\n- Romit"; ta().setSelectionRange(ta().value.length, ta().value.length);
+    const pv1 = enter(ta());
+    check("Enter on a bullet: the next bullet, saved while typing", pv1 && ta().value === "Met:\n- Romit\n- " && JT().sessions[0].recap === "Met:\n- Romit\n- ");
+    const pv2 = enter(ta());
+    check("Enter on an empty bullet ends the list; Shift+Enter is left alone", pv2 && ta().value === "Met:\n- Romit\n" && !enter(ta(), true));
+    ta().value = "Met:\n- Romit"; ta().blur(); w.jBullet(`sessions:${sid}:recap`);
+    check("• Bullet: a new bullet below (the running recap stays a text box)", ta().value === "Met:\n- Romit\n- " && !!d.querySelector(`.jfield .btn[onclick*="jBullet"]`));
+    await new Promise(r => setTimeout(r, 450));   // a pending deferred re-render (no click follows) has run
+    w.jSet("sessions", sid, "recap", "Met **Romit** at the Yawning Portal.\n- paid 5 gp\n- <script>", false);
+    w.endSession();
+    const rt = () => d.querySelector(`#j-${sid} .jtext`);
+    check("after the session: the recap reads formatted, escaped, names are links",
+      !!rt() && !!rt().querySelector("ul li") && !!rt().querySelector("b .jlink") && /&lt;script&gt;/.test(rt().innerHTML) && !rt().querySelector("script") && [...rt().querySelectorAll(".jlink")].length === 2);
+    check("…and the name chips below still work", [...jv().querySelectorAll(`#j-${sid} .jchips .chip`)].some(b => /Romit/.test(b.textContent)));
+    rt().click();
+    check("tap the text → a text box with it, focused", d.activeElement === ta() && /Met \*\*Romit\*\*/.test(ta().value));
+    ta().value = "Short recap."; ta().dispatchEvent(new w.Event("change", { bubbles: true })); ta().blur();
+    await new Promise(r => setTimeout(r, 450));
+    check("leaving the text: saved, formatted again a moment later", JT().sessions[0].recap === "Short recap." && rt() && rt().textContent === "Short recap." && !ta());
+    w.jTab("people");
+    check("people: 'In: Session 1' through quick add", /In:.*Session 1/.test(d.getElementById("j-" + byName("Romit").id).textContent));
+
+    // status filter (#57) and groups (#68)
+    w.jAdd("people"); const brom = JT().people[0].id; w.jSet("people", brom, "name", "Brom", true); w.jSet("people", brom, "status", "dead", true);
+    w.jAdd("people"); const mara = JT().people[0].id; w.jSet("people", mara, "name", "Mara", true); w.jSet("people", mara, "status", "missing", true);
+    w.eval("UI.jopen = null; UI.jopened = null; renderJournal()");
+    const chips = () => [...jv().querySelectorAll(".jfilter .chip")].map(c => c.textContent.replace(/\s+/g, " ").trim());
+    const shownP = () => [...jv().querySelectorAll(".jentry")].map(e => e.querySelector("summary b").textContent);
+    check("status chips with counts (no group chips yet)", chips().join("|") === "All 3|Alive 1|Dead 1|Missing 1", chips().join("|"));
+    w.jPeopleFilter("status", "dead");
+    check("Dead: only Brom", shownP().join() === "Brom");
+    w.eval(`UI.jsearch = "innkeeper"; renderJournal()`);
+    check("search on the People tab: the filter applies to the people found", /People found:/.test(jv().textContent) && ![...jv().querySelectorAll(".jhit b")].some(h => /👤 Romit/.test(h.textContent)) && [...jv().querySelectorAll(".jhit")].some(h => /Session 1/.test(h.textContent)));
+    w.jPeopleFilter("status", "all");
+    check("…All: Romit found", [...jv().querySelectorAll(".jhit b")].some(h => /👤 Romit/.test(h.textContent)));
+    w.eval(`UI.jsearch = ""; renderJournal()`);
+    w.jSetGroup(byName("Romit").id, "Harpers");
+    check("one group: the list looks as before, the group as a tag, group chips appear",
+      !jv().querySelector(".jgroup") && /Harpers/.test(d.getElementById("j-" + byName("Romit").id).querySelector(".jgtag").textContent) && chips().includes("Harpers 1") && chips().includes("No group 2"), chips().join("|"));
+    w.jToggle(mara, true); w.jSetGroup(mara, " harpers "); w.jSetGroup(brom, "Zhentarim");
+    const secs = () => [...jv().querySelectorAll(".jgroup")].map(s => s.querySelector("summary").textContent.replace(/\s+/g, " ").trim());
+    check("two groups: sections by name with counts, the first spelling kept", secs().join("|") === "Harpers 2|Zhentarim 1" && byName("Mara").group === "Harpers", secs().join("|"));
+    check("an entry stays open while you edit its group", d.getElementById("j-" + mara).open);
+    w.jSetGroup(mara, "Zhentarim");
+    check("…moved to another section, still open", d.getElementById("j-" + mara).open && d.getElementById("j-" + mara).closest(".jgroup").dataset.g === "zhentarim");
+    w.jGroupToggle("zhentarim", false); w.renderJournal();
+    check("a folded section stays folded after a re-render", !jv().querySelector('.jgroup[data-g="zhentarim"]').open && jv().querySelector('.jgroup[data-g="harpers"]').open);
+    w.jGo("people", brom);
+    check("jumping to someone in a folded section unfolds it", jv().querySelector('.jgroup[data-g="zhentarim"]').open && d.getElementById("j-" + brom).open);
+    G(`UI.jopen = null; UI.jpgroup = "no such group"; renderJournal()`);
+    check("a filter for a group that's gone is dropped", !G("UI.jpgroup") && shownP().length === 3);
+    w.jGroupToggle("zhentarim", true); w.jPeopleFilter("group", "zhentarim"); w.jPeopleFilter("status", "dead");
+    check("group and status together: Zhentarim + Dead = Brom; chip counts follow the other filter",
+      shownP().join() === "Brom" && chips().includes("Dead 1") && chips().includes("Zhentarim 1 ✕") && chips().includes("Harpers 0"), chips().join("|"));
+    w.jPeopleFilter("status", "all");
+    w.jAdd("people");
+    check("＋ Person while a group is shown: joins it, stays visible", JT().people[0].group === "Zhentarim" && shownP().length === 3);
+    w.jPeopleFilter("group", "zhentarim");
+    check("tapping the group chip again shows everyone", shownP().length === 4 && !G("UI.jpgroup"));
+    G(`UI.jpgroup = "zhentarim"; UI.jtab = "sessions"; renderJournal()`);
+    w.startSession(); qa().value = "Vex: spy"; w.jQuickAdd(); w.endSession();
+    check("quick add during a session keeps the People group filter", byName("Vex").group === "Zhentarim");
+    G(`UI.jpgroup = ""; UI.jpfilter = "all"`);
+    w.jTab("page:" + JT().pages[0].id);
+    G(`currentChar().journal.pages[0].text = "### Childhood\\nRaised by **Brom**."; renderJournal()`);
+    check("a page reads formatted (heading, bold, link), ✎ Edit opens it", /<h4>Childhood<\/h4>/.test(jv().querySelector(".jtext.jpage").innerHTML) && !!jv().querySelector(".jtext .jlink") && /✎ Edit/.test(jv().textContent));
+    G(`DB.characters.pop(); DB.currentId = DB.characters.find(c => c.name.startsWith("Sylas")).id; saveDB(); UI.tab = "sheet"; render()`);
+
     // quick dice at the right end of the combat bar
     G(`DB.currentId = DB.characters.find(c => c.name.startsWith("Sylas")).id; UI.tab = "sheet"; render()`);
     const qd = n => d.querySelector(`#view-sheet .combatbar .qdie[data-sides="${n}"]`);
