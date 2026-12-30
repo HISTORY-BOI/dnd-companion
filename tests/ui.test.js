@@ -776,6 +776,15 @@ setTimeout(async () => {
     check("the recap links Brom", [...jv().querySelectorAll(".jchips .chip")].some(b => /Brom/.test(b.textContent)));
     w.jTab("people");
     check("Brom: foe, 'In: Session 1'", /😠 foe/.test(jv().textContent) && /Session 1/.test(jv().querySelector(".jchips").textContent));
+    // an entry tapped open must stay open when an edit re-renders the journal (hotfix)
+    w.eval(`UI.jopen = null; UI.jopened = null; renderJournal()`);
+    const pd = () => d.getElementById("j-" + pid);
+    check("person folded until tapped, tapping is remembered", pd() && !pd().open && /jToggle/.test(pd().getAttribute("ontoggle") || ""));
+    w.jToggle(pid, true); w.jSet("people", pid, "role", "Smith", true);
+    check("tapped open → stays open after an edit re-renders", pd().open && /Smith/.test(pd().textContent));
+    w.jToggle(pid, false); w.jSet("people", pid, "status", "dead", true);
+    check("…and stays folded once closed", !pd().open);
+    w.jSet("people", pid, "status", "alive", true); w.jSet("people", pid, "role", "", true);
     w.jAdd("quests"); const qid = G(`currentChar().journal.quests[0].id`); w.jSet("quests", qid, "title", "Find the Silver Key", true);
     G(`UI.tab = "sheet"; render()`);
     check("open quest on the sheet", [...d.querySelectorAll("#view-sheet .jquest")].some(b => /Silver Key/.test(b.textContent)) && !!d.querySelector("#view-sheet textarea.notes"));

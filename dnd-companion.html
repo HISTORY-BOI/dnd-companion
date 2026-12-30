@@ -8910,6 +8910,13 @@ function endSession() {
 function jList(kind) { return journalOf(currentChar())[kind]; }
 function jFind(kind, id) { return jList(kind).find(x => x.id === id); }
 // Text fields save on change without a re-render (the cursor stays); choices re-render.
+// Which journal entries are unfolded: the one the app opened (UI.jopen: just added, jumped to) plus every
+// one tapped open, so the re-render after an edit (name, status, where…) doesn't fold the entry shut.
+function jIsOpen(id) { return UI.jopen === id || !!(UI.jopened && UI.jopened.has(id)); }
+function jToggle(id, open) {
+  const s = UI.jopened || (UI.jopened = new Set());
+  if (open) s.add(id); else { s.delete(id); if (UI.jopen === id) UI.jopen = null; }
+}
 function jSet(kind, id, field, value, rerender) {
   const x = jFind(kind, id); if (!x) return;
   x[field] = value;
@@ -9029,7 +9036,7 @@ function mentionChips(ch, text) {
 function sessionHtml(ch, s) {
   const run = journalOf(ch).active === s.id, sum = sessionSummary(s);
   const mins = s.started ? Math.round(((s.ended || Date.now()) - s.started) / 60000) : 0;
-  return `<details class="jentry${run ? " running" : ""}" id="j-${s.id}" ${run || UI.jopen === s.id ? "open" : ""}>
+  return `<details class="jentry${run ? " running" : ""}" id="j-${s.id}" ${run || jIsOpen(s.id) ? "open" : ""} ontoggle="jToggle('${s.id}',this.open)">
     <summary><b>Session ${esc(String(s.n))}</b> <span class="muted">· ${esc(fmtDate(s.date))}</span>${s.title ? ` · ${esc(s.title)}` : ""}${run ? ` <span class="pill live">● running</span>` : ""}</summary>
     <div class="formrow">
       <label style="flex:1">Title <input type="text" value="${esc(s.title)}" placeholder="e.g. The Ashen Bridge" onchange="jSet('sessions','${s.id}','title',this.value,true)"></label>
@@ -9050,7 +9057,7 @@ function sessionHtml(ch, s) {
 }
 function personHtml(ch, p) {
   const seen = sessionsMentioning(ch, p.name), pl = placeById(journalOf(ch), p.placeId);
-  return `<details class="jentry" id="j-${p.id}" ${UI.jopen === p.id ? "open" : ""}>
+  return `<details class="jentry" id="j-${p.id}" ${jIsOpen(p.id) ? "open" : ""} ontoggle="jToggle('${p.id}',this.open)">
     <summary><b>${esc(p.name || "New person")}</b>${p.role ? ` <span class="muted">— ${esc(p.role)}</span>` : ""}${pl ? ` <span class="muted">· 📍 ${esc(placeName(pl))}</span>` : ""} <span class="jatt ${esc(p.attitude)}">${ATTITUDES[p.attitude] || ""}</span>${p.status === "dead" ? ` <span class="pill">✝ dead</span>` : ""}</summary>
     <div class="formrow">
       <label style="flex:1">Name <input type="text" data-jfocus="${p.id}" value="${esc(p.name)}" onchange="jSet('people','${p.id}','name',this.value,true)"></label>
@@ -9070,7 +9077,7 @@ function personHtml(ch, p) {
 function questHtml(ch, q) {
   const icon = { open: "☐", done: "✓", failed: "✗" }[q.status] || "☐";
   const giver = journalOf(ch).people.find(p => p.name && q.giver && p.name.toLowerCase() === q.giver.trim().toLowerCase());
-  return `<details class="jentry quest ${esc(q.status)}" id="j-${q.id}" ${UI.jopen === q.id ? "open" : ""}>
+  return `<details class="jentry quest ${esc(q.status)}" id="j-${q.id}" ${jIsOpen(q.id) ? "open" : ""} ontoggle="jToggle('${q.id}',this.open)">
     <summary><span class="qicon">${icon}</span> <b>${esc(q.title || "New quest")}</b>${q.giver ? ` <span class="muted">— from ${esc(q.giver)}</span>` : ""}</summary>
     <div class="formrow">
       <label style="flex:2">Quest <input type="text" data-jfocus="${q.id}" value="${esc(q.title)}" onchange="jSet('quests','${q.id}','title',this.value,true)"></label>
@@ -9107,7 +9114,7 @@ function placeHtml(ch, p, depth) {
   const parents = j.places.filter(x => x.id !== p.id && !isInside(j, x, p.id)).sort((a, b) => placePath(j, a).map(placeName).join("›").localeCompare(placePath(j, b).map(placeName).join("›")));
   const src = p.map ? MAPS.cache[p.map.id] : "", pins = (p.pins || []).filter(pn => placeById(j, pn.placeId)).length;
   const fileBtn = label => `<label class="btn small">${label}<input type="file" accept="image/*" class="hidden" onchange="setMapFile('${p.id}', this.files[0])"></label>`;
-  return `<details class="jentry place" id="j-${p.id}" style="margin-left:${Math.min(depth || 0, 4) * 16}px" ${UI.jopen === p.id ? "open" : ""}>
+  return `<details class="jentry place" id="j-${p.id}" style="margin-left:${Math.min(depth || 0, 4) * 16}px" ${jIsOpen(p.id) ? "open" : ""} ontoggle="jToggle('${p.id}',this.open)">
     <summary><b>📍 ${esc(p.name || "New place")}</b>${kids.length ? ` <span class="muted">· ${kids.length} inside</span>` : ""}${p.map ? " 🗺" : ""}${isHere ? ` <span class="pill live">● we're here</span>` : inside ? ` <span class="pill">● we're inside</span>` : ""}</summary>
     ${path.length > 1 ? `<div class="jpath">${path.slice(0, -1).map(x => `<button class="linklike" onclick="jGo('places','${x.id}')">${esc(placeName(x))}</button>`).join(" › ")} › ${esc(placeName(p))}</div>` : ""}
     <div class="formrow">

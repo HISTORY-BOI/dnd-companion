@@ -200,6 +200,8 @@ Decisions already made with the user (don't relitigate):
   `track(ch, kind, data)` counts uses, damage, healing, drops, nat 20/1, rests, level-ups, items —
   hooks sit in commitSelection, adjustHp, d20Check, doAttackRoll, spendHitDie, rests, applyLevelUp
   and the item adders; `sessionSummary` turns them into words. `mentions()` links names in texts.
+  Entries are `<details>`: open = `jIsOpen(id)` (`UI.jopen`, the one the app opened, + `UI.jopened`, filled by
+  `ontoggle="jToggle(…)"`) — without it an edit that re-renders folds the entry shut.
   The sheet's small Notes card (`ch.notes`) stays separate on purpose.
   Places (#47, docs/plan-places.md): `places[].parentId` (a tree: `placePath`, `placeTree`, `isInside`;
   loops refused), `people[]/quests[].placeId` with `where` as unlinked text (`jSetWhere`, `jMakePlace`,
