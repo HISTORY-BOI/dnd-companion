@@ -46,7 +46,7 @@
   --scrim: rgba(0,0,0,.3);
   --shadow: 0 1px 2px rgba(0,0,0,.04);
   --radius: 14px;
-  --hdr-h: calc(56px + env(safe-area-inset-top));
+  --hdr-h: calc(56px + 38px + env(safe-area-inset-top));   /* + the quick-dice row on phones */
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -105,6 +105,7 @@ header {
   height: var(--hdr-h);
   padding: env(safe-area-inset-top) 14px 0;
   display: flex; align-items: center; gap: 10px;
+  flex-wrap: wrap; align-content: center; row-gap: 4px;
   background: var(--chrome);
   -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%);
   box-shadow: 0 .5px 0 var(--line);
@@ -116,6 +117,17 @@ header h1 { font-size: 17px; font-weight: 600; letter-spacing: -.01em; white-spa
   font-weight: 600; font-size: 16px;
 }
 #menuBtn { width: 36px; height: 36px; border-radius: 50%; background: var(--bg2); font-size: 17px; flex: none; }
+/* quick dice: a second row on phones, inline from 900 px */
+.dicebar { order: 10; flex: 1 0 100%; display: flex; gap: 6px; justify-content: space-between; }
+.qdie { flex: 1; min-width: 0; height: 30px; border-radius: 9px; background: var(--bg2); font: inherit; font-size: 13px; font-weight: 600; color: var(--ink); position: relative; overflow: hidden; }
+.qdie .res { position: absolute; inset: 0; display: grid; place-items: center; background: var(--accent); color: #fff; font-size: 15px; font-weight: 700; opacity: 0; transform: scale(.6); transition: opacity 120ms, transform 160ms cubic-bezier(.2,.8,.2,1); }
+.qdie.rolled .res { opacity: 1; transform: none; }
+.qdie.max .res { background: var(--good); } .qdie.min .res { background: #555; }
+@media (min-width: 900px) {
+  :root { --hdr-h: calc(56px + env(safe-area-inset-top)); }
+  .dicebar { order: 0; flex: 0 1 auto; margin-left: 12px; }
+  .qdie { flex: none; width: 46px; }
+}
 
 nav.tabs {
   position: fixed; z-index: 20;
@@ -717,6 +729,7 @@ code { background: var(--bg2); border-radius: 5px; padding: 0 5px; font-size: 13
 
 <header>
   <h1>Party Companion</h1>
+  <div class="dicebar" aria-label="Quick dice"><button class="qdie" data-sides="4" onclick="rollQuickDie(4, this)" title="Roll a d4 — tap again within 2 s to add another"><span class="lbl">d4</span><span class="res"></span></button><button class="qdie" data-sides="6" onclick="rollQuickDie(6, this)" title="Roll a d6 — tap again within 2 s to add another"><span class="lbl">d6</span><span class="res"></span></button><button class="qdie" data-sides="8" onclick="rollQuickDie(8, this)" title="Roll a d8 — tap again within 2 s to add another"><span class="lbl">d8</span><span class="res"></span></button><button class="qdie" data-sides="10" onclick="rollQuickDie(10, this)" title="Roll a d10 — tap again within 2 s to add another"><span class="lbl">d10</span><span class="res"></span></button><button class="qdie" data-sides="12" onclick="rollQuickDie(12, this)" title="Roll a d12 — tap again within 2 s to add another"><span class="lbl">d12</span><span class="res"></span></button><button class="qdie" data-sides="20" onclick="rollQuickDie(20, this)" title="Roll a d20 — tap again within 2 s to add another"><span class="lbl">d20</span><span class="res"></span></button><button class="qdie" data-sides="100" onclick="rollQuickDie(100, this)" title="Roll a d100 — tap again within 2 s to add another"><span class="lbl">d100</span><span class="res"></span></button></div>
   <select id="charSelect"></select>
   <button id="undoBtn" class="hidden" onclick="undoLast()" aria-label="Undo">↶</button>
   <button id="menuBtn" title="Menu" aria-label="Menu">•••</button>
@@ -5850,6 +5863,50 @@ function addEquip() {
   saveDB(); render();
 }
 function updCoin(c, v) { currentChar().coins[c] = Math.max(0, parseInt(v, 10) || 0); saveDB(); renderSheet(); }
+// Quick dice (header): tap a die to roll it; the button shows the result. Tapping the same die again
+// within 2 s adds one to the pool (d6, d6 → "2d6: 3 + 5 = 8"); the pool goes into the Log (and a
+// running session) as one line when it closes. The d20 follows the roll bar's Normal / ADV / DIS.
+const DICEPOOL = { sides: 0, rolls: [], timer: 0, btn: null, note: "" };
+function rollQuickDie(sides, btn) {
+  const same = DICEPOOL.sides === sides && DICEPOOL.timer;
+  if (!same) finishDicePool();
+  let roll = 1 + Math.floor(Math.random() * sides), note = "";
+  if (sides === 20 && !DICEPOOL.rolls.length && UI.nextRoll) {          // ADV / DIS from the roll bar
+    const other = 1 + Math.floor(Math.random() * 20);
+    note = ` (${UI.nextRoll > 0 ? "ADV" : "DIS"} ${roll}/${other})`;
+    roll = UI.nextRoll > 0 ? Math.max(roll, other) : Math.min(roll, other);
+    UI.nextRoll = 0;
+  }
+  DICEPOOL.sides = sides; DICEPOOL.rolls.push(roll); DICEPOOL.btn = btn || null; DICEPOOL.note += note;
+  const total = DICEPOOL.rolls.reduce((a, b) => a + b, 0), n = DICEPOOL.rolls.length;
+  if (btn) {
+    btn.querySelector(".res").textContent = total;
+    btn.classList.add("rolled");
+    btn.classList.toggle("max", n === 1 && roll === sides);
+    btn.classList.toggle("min", n === 1 && roll === 1);
+  }
+  showToast(diceText());
+  clearTimeout(DICEPOOL.timer);
+  DICEPOOL.timer = setTimeout(finishDicePool, 2000);
+}
+function diceText() {
+  const r = DICEPOOL.rolls, n = r.length, total = r.reduce((a, b) => a + b, 0), s = DICEPOOL.sides;
+  const nat = n === 1 && s === 20 ? (r[0] === 20 ? " — natural 20!" : r[0] === 1 ? " — natural 1" : "") : "";
+  return `🎲 ${n > 1 ? n : ""}d${s}: ${n > 1 ? r.join(" + ") + " = " : ""}${total}${DICEPOOL.note}${nat}`;
+}
+function finishDicePool() {
+  clearTimeout(DICEPOOL.timer); DICEPOOL.timer = 0;
+  if (!DICEPOOL.rolls.length) return;
+  const ch = currentChar();
+  if (ch) {
+    if (DICEPOOL.sides === 20 && DICEPOOL.rolls.length === 1) { if (DICEPOOL.rolls[0] === 20) track(ch, "nat20"); if (DICEPOOL.rolls[0] === 1) track(ch, "nat1"); }
+    logEvent(ch, diceText()); saveDB();
+    if (UI.tab === "sheet") renderSheet();
+  }
+  if (DICEPOOL.btn) { const b = DICEPOOL.btn; setTimeout(() => b.classList.remove("rolled", "max", "min"), 600); }
+  DICEPOOL.sides = 0; DICEPOOL.rolls = []; DICEPOOL.btn = null; DICEPOOL.note = "";
+}
+
 // #21: free-form dice: NdX, NdXkhN / NdXklN (keep highest / lowest), + and − constants.
 function rollFreeform(expr) {
   const src = String(expr || "").toLowerCase().replace(/\s+/g, "");

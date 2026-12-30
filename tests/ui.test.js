@@ -787,6 +787,22 @@ setTimeout(() => {
     check("search finds a page", [...jv().querySelectorAll(".jhit")].some(h => /New page/.test(h.textContent) && /favour/.test(h.textContent)));
     w.eval(`UI.jsearch = ""; UI.tab = "sheet"; render()`);
 
+    // quick dice in the header
+    G(`DB.currentId = DB.characters.find(c => c.name.startsWith("Sylas")).id; UI.tab = "sheet"; render()`);
+    const qd = n => d.querySelector(`header .qdie[data-sides="${n}"]`);
+    check("seven quick dice in the header", [4, 6, 8, 10, 12, 20, 100].every(n => qd(n)) && d.querySelectorAll("header .qdie").length === 7);
+    w.rollQuickDie(20, qd(20));
+    const r20 = +qd(20).querySelector(".res").textContent;
+    check("d20: the button shows 1–20", qd(20).classList.contains("rolled") && r20 >= 1 && r20 <= 20);
+    w.rollQuickDie(6, qd(6));   // another die closes the d20 pool
+    check("the d20 lands in the Log", G(`currentChar().state.log.some(l => /^🎲 d20: \\d+/.test(l.msg))`));
+    w.rollQuickDie(6, qd(6)); w.finishDicePool();
+    check("d6 tapped twice → one '2d6: a + b = total' line", /^🎲 2d6: (\d) \+ (\d) = (\d+)$/.test(G(`currentChar().state.log[0].msg`)) && (m => +m[1] + +m[2] === +m[3])(G(`currentChar().state.log[0].msg`).match(/(\d) \+ (\d) = (\d+)/)));
+    w.eval("UI.nextRoll = 1"); w.rollQuickDie(20, qd(20)); w.finishDicePool();
+    check("d20 with ADV from the roll bar: two dice, the higher kept", (m => m && +m[1] === Math.max(+m[2], +m[3]))(G(`currentChar().state.log[0].msg`).match(/^🎲 d20: (\d+) \(ADV (\d+)\/(\d+)\)/)) && !G("UI.nextRoll"));
+    let d100ok = true; for (let k = 0; k < 50; k++) { w.rollQuickDie(100, null); const v = +G(`DICEPOOL.rolls[0]`); d100ok = d100ok && v >= 1 && v <= 100; w.finishDicePool(); }
+    check("d100 rolls 1–100", d100ok);
+
     // phase 5: dice, prepared line, audit
     w.menuAction("new"); go("abilities"); w.crPickMethod("roll"); w.crRoll();
     check("4d6: six rolls of four dice, the lowest struck", modal().querySelectorAll(".crroll").length === 6 && modal().querySelectorAll(".die.dropped").length === 6 && modal().querySelector(".crdice.fresh"));
