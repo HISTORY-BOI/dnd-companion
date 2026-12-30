@@ -81,6 +81,11 @@ refer back to them; add new ideas at the end of their section with the next free
   - **Enables later:** a shared party journal, the DM party overview (#25), handing characters over.
   - Alternatives considered: better manual file sync (newer-wins merge), share link (#18, one-way),
     GitHub Gist sync (own devices only, secret = unlisted, token per device), Supabase, Firebase.
+  - Seen in the Claude-artifact fork (section H): hosted as a Claude artifact, the app saves to the
+    Claude account and so syncs between devices: saves batched 0.4 s after a change, an offline
+    outbox in localStorage sent on the next start, a save dot in the header, and "use this browser's
+    copy instead" if the account can't be reached. Ties the app to claude.ai, so only a reference
+    for the sync UX.
 
 ## E. Bigger
 
@@ -140,6 +145,7 @@ Structural differences to the other tools rather than single features. Agreed or
 - Tidy 5e Sheets: https://github.com/kgar/foundry-vtt-tidy-5e-sheets
 - DiceCloud: https://github.com/ThaumRystra/DiceCloud
 - Foundry Automated Conditions 5e: https://foundryvtt-hub.com/package/automated-conditions-5e
+- Party Companion fork, published as a Claude artifact (ideas in section H): https://claude.ai/artifact/C3UQg11N93tzP9BMx5Un5J
 
 - [x] **39. Level-up dialog on the creation pieces** — replace the "Preview level-up" sheet with a
   guided dialog that reuses the Levels step: HP fixed or rolled, subclass at 3, the ASI/feat picker
@@ -167,3 +173,85 @@ Structural differences to the other tools rather than single features. Agreed or
   lie inside places (a tree); "📍 We're here" marks the party's place (logged, remembered per session);
   a place can hold a map with pins to the places in it (pan, pinch / wheel zoom, edit pins, drill down
   into a pinned place's own map). Plan: `docs/plan-places.md`.
+
+## H. From the Party Companion fork (Claude artifact)
+
+Source of inspiration: https://claude.ai/artifact/C3UQg11N93tzP9BMx5Un5J (looked at 2026-12-30), a
+fork of this app published as a Claude artifact. It split off before the item hub (v10) and the
+Journal (#45), then grew its own Spells, Backpack and Notes tabs. These are options, not decisions.
+Already covered here, so not listed: Weapon Mastery picks, level-up, item charges, people with a
+status, "mentioned in sessions", spell rows that open the Use dialog.
+
+Spells
+
+- [ ] **48. Prepare spells from the class list** — a Spells view lists every spell the class can
+  prepare, up to the highest slot level, with a checkbox per spell, level chips and a search. The
+  "Prepared n / m" limit stops a tick past it. Unticking keeps the action (`unprepared`), so its
+  edits survive a swap. Always-prepared spells get a pill and don't count. Today a swap means
+  deleting the action and adding it again, but Cleric, Druid and Wizard may change the whole list
+  after every Long Rest (PHB pp. 69, 79, 166).
+
+Inventory
+
+- [ ] **49. Backpack for loot and keepsakes** — a second list beside Equipment for what isn't gear:
+  letters, curios, valuables, materials, food. Quick add reads a count ("3 lamps", "potion x2") and
+  merges it with a row of the same name. Rows sort into categories by keyword, and you can change
+  the category. Each row has a note: where it came from, what it's worth. Related: #15.
+- [ ] **50. "Gone" history** — × moves an item to a folded Gone list instead of deleting it, with a
+  reason: used up, sold, lost, given away or broken. Counting down to 0 means used up, and
+  "↩ Back" puts it back. A running session could log it.
+- [ ] **51. Rations counter** — days of food with − / +, on the inventory card.
+- [ ] **52. Stats line on inventory rows** — weapons show to-hit, damage, properties and
+  "Mastery ✓"; armor shows its AC, Dex cap, STR need and Stealth DIS. Today the attack numbers are
+  only in the Weapons card.
+- [ ] **53. Equipment slots view** — Armor / Main hand / Off hand / Ring / Neck / Other pickers that
+  only offer items that fit. Our `equipped` flags already drive the rules, so this would only
+  summarize what you wear and hold. Low priority.
+
+Journal (adds to #45 / #47)
+
+- [ ] **54. "Where things stand"** — one pinned summary at the top of the Journal: where the party
+  is, the big threats, what's still open. You rewrite it after each session.
+- [ ] **55. Open threads** — a quick checklist of questions and leads, lighter than quests. Enter
+  adds one and ticking marks it solved, with the answer added to its text. Solved threads fold
+  away.
+- [ ] **56. Factions** — a fourth journal list beside people, places and quests: name, what you
+  know, where they appear. People can link to a faction.
+- [ ] **57. Status filter for people** — All / Alive / Dead / Unknown chips with counts above the
+  people list.
+- [ ] **58. Party page** — the other party members as cards, cover names (alias → who uses it) and
+  tally counters: the fork's "Book of Grudges", a name with strokes and − / +.
+- [ ] **59. Session notepad while playing** — a large text field that saves as you type and shows a
+  word count, with a "• Bullet" button. Enter continues a "- " list, and Enter on an empty bullet
+  ends it. "Finish session" files the notes as the next numbered story part and clears the page.
+- [ ] **60. Quick add during a session** — one input with a kind picker: person, place, thread or
+  backpack item. "Name: who they are" splits into name and text, and the new entry is marked as
+  appearing in this session.
+- [ ] **61. Light formatting in journal texts** — a blank line starts a paragraph, "- " makes a
+  bullet, "### " a heading, `**bold**` bold text. The fork's `mdLite` does this in about 20 lines,
+  escaping the text first.
+- [ ] **62. Write up a session with Claude** — the fork sends the raw session notes (often German)
+  and the known lists to Claude and gets JSON back. The answer holds a story chapter in the previous
+  chapter's style; new people, places and factions; new facts and status changes for known ones;
+  new and solved threads; loot gained and items gone; and a rewritten "Where things stand". The raw
+  notes stay beside the chapter. "✨ Find new names" does only the names, mid-session. **This needs
+  the claude.ai artifact runtime** (`window.claude`), which the GitHub Pages / `file://` app doesn't
+  have. A version without a server: the app builds the prompt, you paste it into any Claude chat
+  and paste the JSON answer back, and the app shows the changes before it applies them.
+
+Robustness & look
+
+- [ ] **63. Keep the field you're typing in when the page goes away** — on `pagehide`,
+  `beforeunload`, `blur` or a hidden `visibilitychange`, fire `change` on the focused input, so
+  closing the Home Screen app mid-edit doesn't lose it. The fork's `flushEdits` is about 10 lines.
+  Quick win.
+- [ ] **64. In-app dialogs instead of alert / confirm / prompt** — a small promise-based `dialog()`
+  with a title, text, an optional input and a danger button, plus Esc / Enter. The app still has 25
+  native calls. They look out of place in the Home Screen app, and embedded frames block them.
+- [ ] **65. Copy box when a file can't be saved** — where a download doesn't work, export shows the
+  JSON in a text box with a Copy button.
+- [ ] **66. Theme switch** — Light / Dark / System in the menu (`data-theme` on `<html>`). Today the
+  app only follows the system setting.
+- [ ] **67. Portraits out of localStorage** — the fork keeps portraits as separate files. Here,
+  IndexedDB (like map pictures) would keep characters small and leave room in the ~5 MB
+  localStorage limit.
