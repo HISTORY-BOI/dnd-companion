@@ -919,6 +919,25 @@ check("multiclass Rogue 1: skill, 2 Expertise, Thieves' Cant + 1 language", vm.c
   check("Detect Magic: Concentration and Ritual, no required material", dm.conc && dm.ritual && !dm.material);
 }
 
+// Places: tree, paths, links; the map viewer's maths
+{
+  const j = { people: [{ id: "p1", name: "Brom", where: "the docks" }, { id: "p2", name: "Mirt", where: "Waterdeep" }], quests: [], sessions: [],
+    places: [{ id: "a", name: "Waterdeep" }, { id: "b", name: "Docks", parentId: "a" }, { id: "c", name: "Abbey", parentId: "a" }, { id: "d", name: "Sword Coast" }, { id: "x", name: "Loop1", parentId: "y" }, { id: "y", name: "Loop2", parentId: "x" }] };
+  check("placePath: outermost first; a loop in the data stops", placePath(j, j.places[1]).map(p => p.id).join() === "a,b" && placePath(j, j.places[4]).length === 2);
+  check("placeTree: parents first, children under them by name; looped places still listed",
+    placeTree(j).map(x => x.p.id + x.depth).join() === "d0,a0,c1,b1,x0,y1");
+  linkWhere(j);
+  check("linkWhere: a 'where' that names a place links (any case); other text stays", j.people[1].placeId === "a" && !j.people[1].where && j.people[0].where === "the docks" && !j.people[0].placeId);
+  check("isInside: a place is inside itself and its parents, not its children", isInside(j, j.places[1], "a") && isInside(j, j.places[1], "b") && !isInside(j, j.places[0], "b"));
+  const v = mapFit(2000, 1000, 500, 500);
+  check("mapFit: the whole picture, centred", v.s === 0.25 && v.tx === 0 && v.ty === 125);
+  const z = mapZoom(v, 2, 250, 250);
+  check("mapZoom: the point under the finger stays put", z.s === 0.5 && JSON.stringify(mapToFrac(z, 250, 250, 2000, 1000)) === JSON.stringify(mapToFrac(v, 250, 250, 2000, 1000)));
+  check("mapZoom: limited to 0.8× … 8× the fitted size", mapZoom(v, 0.01, 0, 0).s === 0.2 && mapZoom(v, 1000, 0, 0).s === 3);
+  check("mapClamp: at least 60 px of the picture stays on screen", mapClamp(Object.assign({}, v, { tx: -5000, ty: 900 }), 2000, 1000, 500, 500).tx === 60 - 500 && mapClamp(Object.assign({}, v, { tx: -5000, ty: 900 }), 2000, 1000, 500, 500).ty === 440);
+  check("mapIdsIn: the map ids of all characters' places", mapIdsIn([{ journal: { places: [{ map: { id: "m1" } }, {}] } }, {}, { journal: { places: [{ map: { id: "m2" } }] } }]).join() === "m1,m2");
+}
+
 // Backups: when to remind, snapshot rotation
 {
   const D = 24 * 3600 * 1000, now = Date.parse("2026-12-30T12:00:00Z");

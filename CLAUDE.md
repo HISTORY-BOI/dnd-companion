@@ -201,6 +201,16 @@ Decisions already made with the user (don't relitigate):
   hooks sit in commitSelection, adjustHp, d20Check, doAttackRoll, spendHitDie, rests, applyLevelUp
   and the item adders; `sessionSummary` turns them into words. `mentions()` links names in texts.
   The sheet's small Notes card (`ch.notes`) stays separate on purpose.
+  Places (#47, docs/plan-places.md): `places[].parentId` (a tree: `placePath`, `placeTree`, `isInside`;
+  loops refused), `people[]/quests[].placeId` with `where` as unlinked text (`jSetWhere`, `jMakePlace`,
+  `linkWhere` in `journalOf` links a text that names a place), `journal.here` (`setHere`: logs, adds to
+  `session.places`). A place's `map: {id, w, h}` + `pins[{id, x, y (0–1), placeId}]` — every pin is a
+  place. **Map pictures are not in the character/localStorage**: IndexedDB `map:<id>` + `MAPS.cache`
+  (`loadMaps` at start, `putMap`, `sweepMaps` drops pictures no character or snapshot uses); backups and
+  "Export all" carry `maps`, a character export `mapImages` (`withMapImages`), restore/import take them
+  (`takeMaps`); snapshots leave them out. Viewer: `openMap` → `renderMap` (`showModal(html, {wide:true})`),
+  `MAPVIEW` = { s, tx, ty, fitS } with the pure `mapFit`/`mapZoom`/`mapClamp`/`mapToFrac`; pointer
+  handlers `mapDown`/`mapMove`/`mapUp` (pan, pinch, pin drag in edit mode, double-tap) → `mapTap`.
 - "What do I need": `d20Need(target, bonus, roll, attack)` (a total ≥ DC/AC succeeds; attacks: nat 1
   misses, nat 20 hits; saves/checks have no automatic results). The roll bar's "vs DC" (`UI.nextDC`,
   cleared after one roll like ADV/DIS) puts a need tag on every save/skill and ✓/✗ in the roll;
@@ -307,7 +317,7 @@ Decisions already made with the user (don't relitigate):
   span the top; the rest sits in `.sheetcols > .col` ×2 (abilities/saves/skills | play state),
   two columns only from 1000 px via `main.wide` (set in `render()` for the Sheet tab).
 - Escape all user strings with `esc()` when building HTML.
-- Modals go through `showModal(html)` / `closeModal()` — never write `#modalRoot` directly.
+- Modals go through `showModal(html, opts?)` (`{wide: true}` = the wide sheet of the map viewer) / `closeModal()` — never write `#modalRoot` directly.
   The sheet shell persists and only `.modal-body` is swapped, so re-renders don't restart its
   spring. Motion uses `spring()` (Apple damping/response); it jumps straight to the target
   without `requestAnimationFrame` (jsdom) or with Reduce Motion, so tests stay synchronous.

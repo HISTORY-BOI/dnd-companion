@@ -785,6 +785,84 @@ setTimeout(async () => {
     w.jAdd("pages"); const pg = G(`currentChar().journal.pages.slice(-1)[0].id`); w.jSet("pages", pg, "text", "The guild owes us a favour.");
     w.eval(`UI.jsearch = "favour"; renderJournal()`);
     check("search finds a page", [...jv().querySelectorAll(".jhit")].some(h => /New page/.test(h.textContent) && /favour/.test(h.textContent)));
+    w.eval(`UI.jsearch = ""; renderJournal()`);
+
+    // Places: where people are and quests happen, places inside places, "we're here", maps (docs/plan-places.md)
+    const J = () => G(`currentChar().journal`);
+    w.jTab("people"); w.jSetWhere("people", pid, "Waterdeep");
+    check("Where: an unknown name stays text, with '＋ Make it a place'", J().people[0].where === "Waterdeep" && !J().people[0].placeId && /Make “Waterdeep” a place/.test(jv().textContent));
+    w.jMakePlace("people", pid);
+    const wd = G(`currentChar().journal.places.find(p => p.name === "Waterdeep").id`);
+    check("… it becomes a place and Brom links to it", J().people[0].placeId === wd && !J().people[0].where && [...jv().querySelectorAll(".chip")].some(c => c.textContent === "📍 Waterdeep"));
+    const yp = G(`jAddPlace(${JSON.stringify(wd)}, "Yawning Portal")`);
+    w.jSetWhere("quests", qid, "yawning portal");
+    check("a quest's Where: a known name (any case) links", J().quests[0].placeId === yp);
+    w.jTab("places");
+    const ents = () => [...jv().querySelectorAll(".jentry.place")];
+    const ent = id => d.getElementById("j-" + id);
+    check("Places: a tree — Yawning Portal under Waterdeep, indented, with its path",
+      ents().map(e => e.id).join() === `j-${wd},j-${yp}` && ent(yp).style.marginLeft === "16px" && /Waterdeep › Yawning Portal/.test(ent(yp).querySelector(".jpath").textContent));
+    check("a place lists the places, people and quests in it", /Places here:.*Yawning Portal/.test(ent(wd).textContent) && /People here:.*Brom/.test(ent(wd).textContent) && /Quests here:.*Silver Key/.test(ent(yp).textContent));
+    w.jSetParent(wd, yp);
+    check("a place can't go inside its own sub-place", !J().places.find(p => p.id === wd).parentId);
+    w.jSet("places", wd, "name", "Waterdeep City", true); w.jTab("people");
+    check("renaming the place: Brom follows", /📍 Waterdeep City/.test(jv().querySelector(".jentry summary").textContent));
+    const durnan = G(`(() => { const c = currentChar(); c.journal.people.push({ id: "old1", name: "Durnan", role: "", where: "Yawning Portal", attitude: "ally", status: "alive", notes: "" }); return journalOf(c).people.find(p => p.id === "old1"); })()`);
+    check("old notes: a 'where' text naming a place links up by itself", durnan.placeId === yp && !durnan.where);
+    w.startSession(); w.setHere(yp);
+    check("📍 We're here: logged, the session remembers it, the Journal shows it on every tab",
+      /^📍 Now at Waterdeep City › Yawning Portal/.test(G(`currentChar().state.log[0].msg`)) && G(`activeSession(currentChar()).places`).includes(yp)
+      && /📍 Yawning Portal · Waterdeep City/.test(jv().querySelector(".jtop").textContent));
+    w.endSession(); w.jTab("places");
+    check("the place: 'we're here' / 'we're inside', 'In: Session 2'", /we're here/.test(ent(yp).querySelector("summary").textContent) && /we're inside/.test(ent(wd).querySelector("summary").textContent) && /In:.*Session 2/.test(ent(yp).textContent));
+    w.jTab("sessions");
+    check("the session: 'Were at: Yawning Portal'", /Were at:.*Yawning Portal/.test(jv().textContent));
+
+    const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+    w.jTab("places"); w.setMapImage(wd, PNG, 1000, 500);
+    const mapId = G(`currentChar().journal.places.find(p => p.id === ${JSON.stringify(wd)}).map.id`);
+    const mr = () => d.querySelector("#modalRoot");
+    check("🗺 a map on a place: the picture stays out of localStorage (IndexedDB / cache), the viewer opens wide",
+      G(`MAPS.cache[${JSON.stringify(mapId)}]`) === PNG && !G(`localStorage.getItem(STORE_KEY)`).includes("iVBORw0KGgo") && !!mr().querySelector(".modal.wide #mapStage img") && J().places.find(p => p.id === wd).map.w === 1000);
+    check("the Places tab shows a strip of maps and a thumbnail on the place", !!jv().querySelector(".jmaps .jmapcard img") && !!ent(wd).querySelector(".jmapthumb img"));
+    const stage = () => d.getElementById("mapStage");
+    const fake = () => { stage().getBoundingClientRect = () => ({ left: 0, top: 0, width: 1000, height: 500, right: 1000, bottom: 500 }); };
+    const ptr = (el, type, x, y) => el.dispatchEvent(new w.MouseEvent(type, { clientX: x, clientY: y, bubbles: true }));
+    fake(); w.mapZoomBy(0);
+    w.eval(`UI.modal.edit = true; renderMap()`); fake();
+    ptr(stage(), "pointerdown", 300, 200); ptr(stage(), "pointerup", 300, 200);
+    check("Edit pins: a tap on the map picks the spot and asks which place", G(`JSON.stringify(UI.modal.pick)`) === JSON.stringify({ x: 0.3, y: 0.4 }) && /New pin/.test(mr().textContent) && !!mr().querySelector(".mappin.pick"));
+    w.mapPinPlace(yp);
+    const pin = () => mr().querySelector(".mappin[data-pin]");
+    check("pinned: the pin sits at 30% / 40%, labelled, green because the party is there", J().places.find(p => p.id === wd).pins.length === 1 && pin().style.left === "30%" && pin().style.top === "40%" && /Yawning Portal/.test(pin().textContent) && pin().classList.contains("here"));
+    fake(); ptr(pin(), "pointerdown", 300, 200); ptr(stage(), "pointermove", 320, 210); ptr(stage(), "pointermove", 100, 100); ptr(stage(), "pointerup", 100, 100);
+    check("Edit pins: dragging a pin moves it", (pn => pn.x === 0.1 && pn.y === 0.2)(J().places.find(p => p.id === wd).pins[0]));
+    fake(); ptr(stage(), "pointerdown", 600, 300); ptr(stage(), "pointerup", 600, 300);
+    w.mapPinNew("Castle Ward");
+    const cw = G(`currentChar().journal.places.find(p => p.name === "Castle Ward")`);
+    check("a new place from a pin lies in this place", !!cw && cw.parentId === wd && J().places.find(p => p.id === wd).pins.length === 2);
+    w.eval(`UI.modal.edit = false; UI.modal.sel = null; renderMap()`); fake();
+    ptr(stage(), "pointerdown", 500, 250); ptr(stage(), "pointermove", 520, 260); ptr(stage(), "pointermove", 540, 270); ptr(stage(), "pointerup", 540, 270);
+    check("dragging the map pans it", /translate\(40px, 20px\) scale\(1\)/.test(d.querySelector("#mapStage .mapinner").style.transform));
+    w.mapZoomBy(2);
+    check("＋ zooms around the middle, pins keep their size (--inv)", G("MAPVIEW.s") === 2 && d.querySelector("#mapStage .mapinner").style.getPropertyValue("--inv") === "0.5");
+    w.mapZoomBy(0);
+    w.mapTap(G(`currentChar().journal.places.find(p => p.id === ${JSON.stringify(wd)}).pins[0].id`), { x: 0, y: 0 });
+    check("tapping a pin shows its place: open, we're here, remove", /Open in the journal/.test(mr().textContent) && /Remove pin/.test(mr().textContent));
+    w.closeModal();
+    const bp = G(`backupPayload()`), snap = G(`backupPayload(true)`);
+    check("backups carry the map pictures, snapshots don't (they're in IndexedDB)", bp.maps && bp.maps[mapId] === PNG && !snap.maps);
+    check("a character export carries its pictures as mapImages", G(`withMapImages(currentChar()).mapImages[${JSON.stringify(mapId)}]`) === PNG && !G(`currentChar().mapImages`));
+    const bpText = JSON.stringify(bp);
+    G(`MAPS.cache = {}`); G(`restoreBackup(${JSON.stringify(bpText)}, "replace")`);
+    check("restore puts the pictures back", G(`MAPS.cache[${JSON.stringify(mapId)}]`) === PNG);
+    const expText = G(`JSON.stringify(withMapImages(currentChar()))`), nChars = G("DB.characters.length");
+    G(`MAPS.cache = {}`); w.importJson(expText);
+    check("import of an exported character puts its pictures back", G("DB.characters.length") === nChars + 1 && G(`MAPS.cache[${JSON.stringify(mapId)}]`) === PNG && !G(`currentChar().mapImages`));
+    G(`DB.characters.pop(); DB.currentId = DB.characters.find(c => c.name.startsWith("Sylas")).id; saveDB(); UI.tab = "journal"; UI.jtab = "places"; render()`);
+    w.jDelete("places", yp);
+    check("deleting a place: the quest keeps its name as text, its pin and 'we're here' go",
+      J().quests[0].where === "Yawning Portal" && !J().quests[0].placeId && J().places.find(p => p.id === wd).pins.every(pn => pn.placeId !== yp) && !J().here);
     w.eval(`UI.jsearch = ""; UI.tab = "sheet"; render()`);
 
     // quick dice at the right end of the combat bar

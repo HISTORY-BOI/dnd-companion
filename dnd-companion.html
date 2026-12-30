@@ -649,6 +649,29 @@ textarea.jpage { min-height: 50vh; margin-top: 6px; }
 .jauto ul { margin: 4px 0 0 18px; }
 .jtimeline { margin-top: 6px; font-size: 13px; } .jtimeline > div { padding: 2px 0; }
 .jatt { font-size: 12px; } .jatt.foe { color: var(--accent); } .jatt.ally { color: var(--good); }
+.jpath { font-size: 13px; color: var(--ink-soft); margin: -2px 0 6px; }
+.linklike { background: none; border: none; padding: 0; color: var(--accent); font: inherit; cursor: pointer; }
+.chip.jhere { flex: none; }
+.jmaps { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 8px; margin-bottom: 6px; }
+.jmapcard { flex: none; width: 136px; border: none; padding: 0; background: var(--card); border-radius: 12px; box-shadow: var(--shadow); overflow: hidden; cursor: pointer; font: inherit; color: var(--ink); text-align: left; }
+.jmapcard img, .jmapcard .jmapnone { width: 100%; height: 86px; object-fit: cover; display: grid; place-items: center; font-size: 28px; background: var(--line); }
+.jmapcard > span:last-child { display: block; padding: 5px 9px; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.jmapthumb { display: block; width: 100%; border: none; padding: 0; border-radius: 12px; overflow: hidden; cursor: pointer; position: relative; background: var(--line); margin: 6px 0; font: inherit; }
+.jmapthumb img { width: 100%; max-height: 180px; object-fit: cover; display: block; }
+.jmapthumb .jmaplbl { position: absolute; left: 8px; bottom: 8px; background: rgba(0,0,0,.62); color: #fff; font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 8px; }
+.modal.wide { max-width: 1100px; }
+.mapbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
+.mapstage { position: relative; width: 100%; min-height: 240px; max-height: min(62vh, 760px); overflow: hidden; border-radius: 14px; background: var(--line); touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+.mapstage.edit { cursor: crosshair; }
+.mapinner { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.mapinner img { width: 100%; height: 100%; display: block; pointer-events: none; -webkit-user-drag: none; }
+.mappin { position: absolute; width: 18px; height: 18px; margin: 0; padding: 0; border: 2.5px solid #fff; border-radius: 50%; background: var(--accent); box-shadow: 0 1px 4px rgba(0,0,0,.5); transform: translate(-50%, -50%) scale(var(--inv, 1)); cursor: pointer; }
+.mappin .plbl { position: absolute; left: 19px; top: 50%; transform: translateY(-50%); background: rgba(255,255,255,.93); color: #111; font: 600 12px/1.3 var(--font); padding: 2px 7px; border-radius: 7px; white-space: nowrap; pointer-events: none; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+.mappin.sel { background: #111; }
+.mappin.here { background: var(--good); box-shadow: 0 0 0 5px rgba(52,199,89,.35), 0 1px 4px rgba(0,0,0,.5); }
+.mappin.pick { background: #fff; border-color: var(--accent); pointer-events: none; }
+.mapstage.edit .mappin { cursor: move; }
+.mappanel { margin-top: 10px; }
 .jhit { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; text-align: left; background: var(--card); border: none; border-radius: 12px; padding: 10px 14px; margin-bottom: 6px; font: inherit; color: var(--ink); cursor: pointer; box-shadow: var(--shadow); }
 .jhit span { font-size: 13px; }
 .jquest { display: block; width: 100%; text-align: left; background: none; border: none; font: inherit; color: var(--ink); padding: 6px 0; cursor: pointer; box-shadow: 0 .5px 0 var(--line); }
@@ -6600,7 +6623,7 @@ function sheetPaint(y) {
   main.style.transformOrigin = `50% ${scrollY + innerHeight / 2}px`;
   main.style.transform = open > 0.001 ? `scale(${1 - 0.035 * open})` : "";
 }
-function showModal(html) {
+function showModal(html, opts) {
   const root = $("#modalRoot");
   let body = root.querySelector(".modal-body");
   if (body) {
@@ -6617,6 +6640,7 @@ function showModal(html) {
     SHEET.el.addEventListener("pointerdown", sheetDragStart);
     document.body.style.overflow = "hidden";
   }
+  SHEET.el.classList.toggle("wide", !!(opts && opts.wide));       // the map viewer
   SHEET.y.to(0, { damping: 1, response: 0.42 });   // nothing was thrown, so no bounce
 }
 function closeModal(velocity) {
@@ -8800,8 +8824,10 @@ function renderAudit() {
 // --- Journal (docs/plan-journal.md) -------------------------------------------------------------
 // The character's own campaign journal, a page of its own (bottom bar). ch.journal = {
 //   sessions[{ id, n, title, date, started, ended, recap, next, events[{t, msg}], stats{} }], active,
-//   people[{ id, name, role, where, attitude, status, notes }], quests[{ id, title, giver, status,
-//   reward, notes }], places[{ id, name, notes }], pages[{ id, title, text }] }
+//   people[{ id, name, role, where, placeId, attitude, status, notes }], quests[{ id, title, giver,
+//   status, reward, where, placeId, notes }], places[{ id, name, notes, parentId, map: {id, w, h},
+//   pins[{id, x, y, placeId}] }], pages[{ id, title, text }], here (the party's place) }
+// Places, locations and maps: docs/plan-places.md.
 // Created on first use. While a session runs, every Log line and a few counters (track) are
 // collected into it, so its "from the app" summary writes itself. The sheet's small Notes stay.
 const ATTITUDES = { ally: "🙂 ally", neutral: "😐 neutral", foe: "😠 foe", unknown: "❔ unknown" };
@@ -8809,6 +8835,7 @@ function journalOf(ch) {
   if (!ch.journal) ch.journal = { sessions: [], active: null, people: [], quests: [], places: [], pages: [{ id: uid(), title: "Backstory", text: "" }] };
   const j = ch.journal;
   for (const k of ["sessions", "people", "quests", "places", "pages"]) j[k] = j[k] || [];
+  linkWhere(j);
   return j;
 }
 function activeSession(ch) { const j = ch.journal; return j && j.active ? j.sessions.find(s => s.id === j.active) || null : null; }
@@ -8893,7 +8920,7 @@ function jAdd(kind) {
   const ch = currentChar(), j = journalOf(ch), id = uid();
   const blank = { people: { id, name: "", role: "", where: "", attitude: "unknown", status: "alive", notes: "" },
     quests: { id, title: "", giver: "", status: "open", reward: "", notes: "" },
-    places: { id, name: "", notes: "" }, pages: { id, title: "New page", text: "" } }[kind];
+    places: { id, name: "", notes: "", parentId: null }, pages: { id, title: "New page", text: "" } }[kind];
   if (kind === "pages") { j.pages.push(blank); UI.jtab = "page:" + id; }
   else { j[kind].unshift(blank); UI.jopen = id; }
   saveDB(); renderJournal();
@@ -8904,6 +8931,11 @@ function jDelete(kind, id) {
   const label = x.name || x.title || (x.n ? `Session ${x.n}` : "this entry");
   if (!confirm(`Delete ${label}?`)) return;
   const j = journalOf(currentChar());
+  if (kind === "places") {   // people and quests keep the name as text, children move up, pins go
+    for (const y of [...j.people, ...j.quests]) if (y.placeId === id) { y.placeId = null; y.where = x.name || ""; }
+    for (const y of j.places) { if (y.parentId === id) y.parentId = x.parentId || null; if (y.pins) y.pins = y.pins.filter(pn => pn.placeId !== id); }
+    if (j.here === id) j.here = null;
+  }
   j[kind] = j[kind].filter(y => y.id !== id);
   if (kind === "sessions" && j.active === id) j.active = null;
   if (kind === "pages") UI.jtab = "sessions";
@@ -8911,6 +8943,83 @@ function jDelete(kind, id) {
 }
 function jGo(kind, id) { UI.tab = "journal"; UI.jtab = kind; UI.jopen = id; UI.jsearch = ""; render(); const el = document.getElementById("j-" + id); if (el && el.scrollIntoView) el.scrollIntoView({ block: "center" }); }
 function jTab(t) { UI.jtab = t; UI.jsearch = ""; renderJournal(); }
+
+// --- places: where things are (docs/plan-places.md) ---
+const placeById = (j, id) => id ? j.places.find(p => p.id === id) || null : null;
+const normName = s => String(s || "").trim().toLowerCase();
+function placeByName(j, name) { const n = normName(name); return n ? j.places.find(p => normName(p.name) === n) || null : null; }
+// From the outermost place down to p (a loop in the data stops it).
+function placePath(j, p) {
+  const out = [], seen = new Set();
+  for (let x = p; x && !seen.has(x.id); x = placeById(j, x.parentId)) { seen.add(x.id); out.unshift(x); }
+  return out;
+}
+const placeName = p => (p && p.name) || "Unnamed place";
+// "Yawning Portal · Waterdeep": the place and the one it lies in.
+function placeLabel(j, p) { const par = placeById(j, p.parentId); return placeName(p) + (par && par.id !== p.id ? ` · ${placeName(par)}` : ""); }
+const placeChildren = (j, id) => j.places.filter(p => p.parentId === id && p.id !== id);
+// Is p the place `id` or somewhere inside it?
+const isInside = (j, p, id) => !!p && placePath(j, p).some(x => x.id === id);
+// Places as a tree: [{ p, depth }], parents first, children under them, each level by name.
+function placeTree(j) {
+  const out = [], seen = new Set(), byName = (a, b) => (a.name || "\uffff").localeCompare(b.name || "\uffff");
+  const walk = (p, d) => { if (seen.has(p.id)) return; seen.add(p.id); out.push({ p, depth: d }); placeChildren(j, p.id).sort(byName).forEach(c => walk(c, d + 1)); };
+  j.places.filter(p => !placeById(j, p.parentId)).sort(byName).forEach(p => walk(p, 0));
+  j.places.filter(p => !seen.has(p.id)).sort(byName).forEach(p => walk(p, 0));   // only a loop gets here
+  return out;
+}
+// A "where" text that names a place links to it (old notes, a place added later). Mutates.
+function linkWhere(j) {
+  for (const x of [...j.people, ...j.quests]) if (x && !x.placeId && x.where) { const p = placeByName(j, x.where); if (p) { x.placeId = p.id; x.where = ""; } }
+}
+// The sessions that mention a place or were there (journal.here set while they ran).
+function sessionsAtPlace(ch, p) {
+  const j = journalOf(ch), named = new Set(sessionsMentioning(ch, p.name).map(s => s.id));
+  return j.sessions.filter(s => named.has(s.id) || (s.places || []).includes(p.id));
+}
+// Where a person is / a quest happens: a known place name links, anything else stays text.
+function jSetWhere(kind, id, value) {
+  const j = journalOf(currentChar()), x = jFind(kind, id); if (!x) return;
+  const p = placeByName(j, value);
+  x.placeId = p ? p.id : null; x.where = p ? "" : String(value || "").trim();
+  saveDB(); renderJournal();
+}
+function jMakePlace(kind, id) {
+  const j = journalOf(currentChar()), x = jFind(kind, id); if (!x || !x.where) return;
+  let p = placeByName(j, x.where);
+  if (!p) { p = { id: uid(), name: x.where.trim(), notes: "", parentId: null }; j.places.unshift(p); }
+  x.placeId = p.id; x.where = "";
+  saveDB(); renderJournal();
+  showToast(`📍 ${p.name} is now in Places`);
+}
+function jAddPlace(parentId, name) {
+  const j = journalOf(currentChar()), id = uid();
+  j.places.unshift({ id, name: name || "", notes: "", parentId: placeById(j, parentId) ? parentId : null });
+  if (!name) { UI.tab = "journal"; UI.jtab = "places"; UI.jopen = id; UI.jsearch = ""; }
+  saveDB();
+  if (!name) { render(); const f = document.querySelector(`[data-jfocus="${id}"]`); if (f) f.focus(); }
+  return id;
+}
+function jSetParent(id, parentId) {
+  const j = journalOf(currentChar()), p = placeById(j, id); if (!p) return;
+  const par = placeById(j, parentId);
+  if (par && isInside(j, par, p.id)) return;   // would put a place inside itself
+  p.parentId = par ? par.id : null;
+  saveDB(); renderJournal();
+}
+// The party is here now (null: nowhere known). A running session remembers it was there.
+function setHere(id) {
+  const ch = currentChar(), j = journalOf(ch), p = placeById(j, id);
+  if ((p ? p.id : null) === (j.here || null)) return;
+  j.here = p ? p.id : null;
+  if (p) {
+    logEvent(ch, `📍 Now at ${placePath(j, p).map(placeName).join(" › ")}`);
+    const s = activeSession(ch);
+    if (s) { s.places = s.places || []; if (!s.places.includes(p.id)) s.places.push(p.id); }
+  }
+  saveDB(); render();
+  if (UI.modal && UI.modal.kind === "map") renderMap();
+}
 
 // --- rendering ---
 function mentionChips(ch, text) {
@@ -8930,6 +9039,7 @@ function sessionHtml(ch, s) {
     <label class="jfield">Recap<textarea rows="4" data-jfocus="${s.id}" placeholder="What happened — in a few lines." onchange="jSet('sessions','${s.id}','recap',this.value,true)">${esc(s.recap)}</textarea></label>
     <label class="jfield">Next time<textarea rows="2" placeholder="What do I care about next session?" onchange="jSet('sessions','${s.id}','next',this.value,true)">${esc(s.next)}</textarea></label>
     ${mentionChips(ch, `${s.title} ${s.recap} ${s.next}`)}
+    ${chipRow("Were at:", (s.places || []).map(id => placeById(journalOf(ch), id)).filter(Boolean).map(p => `<button class="chip small" onclick="jGo('places','${p.id}')">📍 ${esc(placeName(p))}</button>`))}
     <div class="jauto"><b>From the app</b>${mins ? ` <span class="muted">· ${mins >= 60 ? `${Math.floor(mins / 60)} h ${mins % 60} min` : `${mins} min`}${run ? " so far" : ""}</span>` : ""}
       ${sum.length ? `<ul>${sum.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : `<div class="hint">${run ? "Nothing yet — rolls, actions, damage, rests and level-ups land here while the session runs." : "Nothing was recorded (the session wasn't running in the app)."}</div>`}
       ${(s.events || []).length ? `<details class="jtimeline"><summary>Timeline (${s.events.length})</summary>${s.events.map(e => `<div><span class="muted">${new Date(e.t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span> ${esc(e.msg)}</div>`).join("")}</details>` : ""}
@@ -8939,19 +9049,20 @@ function sessionHtml(ch, s) {
   </details>`;
 }
 function personHtml(ch, p) {
-  const seen = sessionsMentioning(ch, p.name);
+  const seen = sessionsMentioning(ch, p.name), pl = placeById(journalOf(ch), p.placeId);
   return `<details class="jentry" id="j-${p.id}" ${UI.jopen === p.id ? "open" : ""}>
-    <summary><b>${esc(p.name || "New person")}</b>${p.role ? ` <span class="muted">— ${esc(p.role)}</span>` : ""} <span class="jatt ${esc(p.attitude)}">${ATTITUDES[p.attitude] || ""}</span>${p.status === "dead" ? ` <span class="pill">✝ dead</span>` : ""}</summary>
+    <summary><b>${esc(p.name || "New person")}</b>${p.role ? ` <span class="muted">— ${esc(p.role)}</span>` : ""}${pl ? ` <span class="muted">· 📍 ${esc(placeName(pl))}</span>` : ""} <span class="jatt ${esc(p.attitude)}">${ATTITUDES[p.attitude] || ""}</span>${p.status === "dead" ? ` <span class="pill">✝ dead</span>` : ""}</summary>
     <div class="formrow">
       <label style="flex:1">Name <input type="text" data-jfocus="${p.id}" value="${esc(p.name)}" onchange="jSet('people','${p.id}','name',this.value,true)"></label>
       <label style="flex:1">Role <input type="text" value="${esc(p.role)}" placeholder="innkeeper, quest giver…" onchange="jSet('people','${p.id}','role',this.value,true)"></label>
-      <label style="flex:1">Where met <input type="text" value="${esc(p.where)}" onchange="jSet('people','${p.id}','where',this.value)"></label>
+      ${whereFieldHtml(ch, "people", p)}
     </div>
     <div class="formrow" style="align-items:center">
       <span class="seg">${Object.entries(ATTITUDES).map(([k, v]) => `<button class="${p.attitude === k ? "on" : ""}" onclick="jSet('people','${p.id}','attitude','${k}',true)">${v}</button>`).join("")}</span>
       <label>Status <select onchange="jSet('people','${p.id}','status',this.value,true)">${["alive", "dead", "missing", "unknown"].map(x => `<option ${p.status === x ? "selected" : ""}>${x}</option>`).join("")}</select></label>
     </div>
     <label class="jfield">Notes<textarea rows="3" onchange="jSet('people','${p.id}','notes',this.value)">${esc(p.notes)}</textarea></label>
+    ${whereChipHtml(ch, "people", p)}
     ${seen.length ? `<div class="jchips"><span class="muted">In:</span> ${seen.map(s => `<button class="chip small" onclick="jGo('sessions','${s.id}')">Session ${esc(String(s.n))}</button>`).join("")}</div>` : ""}
     <div class="btnrow" style="margin-top:8px"><button class="btn small danger" onclick="jDelete('people','${p.id}')">Delete</button></div>
   </details>`;
@@ -8968,22 +9079,53 @@ function questHtml(ch, q) {
     <div class="formrow" style="align-items:center">
       <span class="seg">${[["open", "☐ open"], ["done", "✓ done"], ["failed", "✗ failed"]].map(([k, v]) => `<button class="${q.status === k ? "on" : ""}" onclick="jSet('quests','${q.id}','status','${k}',true)">${v}</button>`).join("")}</span>
       <label style="flex:1">Reward <input type="text" value="${esc(q.reward)}" onchange="jSet('quests','${q.id}','reward',this.value)"></label>
+      ${whereFieldHtml(ch, "quests", q)}
     </div>
     <label class="jfield">Notes<textarea rows="3" onchange="jSet('quests','${q.id}','notes',this.value,true)">${esc(q.notes)}</textarea></label>
-    ${giver ? `<div class="jchips"><button class="chip small" onclick="jGo('people','${giver.id}')">👤 ${esc(giver.name)}</button></div>` : ""}
+    ${(c => c ? `<div class="jchips">${c}</div>` : "")((giver ? `<button class="chip small" onclick="jGo('people','${giver.id}')">👤 ${esc(giver.name)}</button>` : "") + whereChipHtml(ch, "quests", q, true))}
     ${mentionChips(ch, q.notes)}
     <div class="btnrow" style="margin-top:8px"><button class="btn small danger" onclick="jDelete('quests','${q.id}')">Delete</button></div>
   </details>`;
 }
-function placeHtml(ch, p) {
-  const seen = sessionsMentioning(ch, p.name);
-  return `<details class="jentry" id="j-${p.id}" ${UI.jopen === p.id ? "open" : ""}>
-    <summary><b>📍 ${esc(p.name || "New place")}</b></summary>
-    <div class="formrow"><label style="flex:1">Name <input type="text" data-jfocus="${p.id}" value="${esc(p.name)}" onchange="jSet('places','${p.id}','name',this.value,true)"></label></div>
+// The "Where" field of a person or quest: type or pick a place; an unknown name stays text.
+function whereFieldHtml(ch, kind, x) {
+  const p = placeById(journalOf(ch), x.placeId);
+  return `<label style="flex:1">Where <input type="text" list="jplaces" value="${esc(p ? p.name : x.where || "")}" placeholder="a place" onchange="jSetWhere('${kind}','${x.id}',this.value)"></label>`;
+}
+function whereChipHtml(ch, kind, x, bare) {
+  const j = journalOf(ch), p = placeById(j, x.placeId);
+  const chip = p ? `<button class="chip small" onclick="jGo('places','${p.id}')">📍 ${esc(placeLabel(j, p))}</button>`
+    : x.where ? `<button class="chip small" onclick="jMakePlace('${kind}','${x.id}')">＋ Make “${esc(x.where)}” a place</button>` : "";
+  return bare || !chip ? chip : `<div class="jchips">${chip}</div>`;
+}
+const chipRow = (label, chips) => chips.length ? `<div class="jchips"><span class="muted">${label}</span> ${chips.join("")}</div>` : "";
+function placeHtml(ch, p, depth) {
+  const j = journalOf(ch), path = placePath(j, p), here = placeById(j, j.here);
+  const isHere = !!here && here.id === p.id, inside = !!here && !isHere && isInside(j, here, p.id);
+  const kids = placeChildren(j, p.id), people = j.people.filter(x => x.placeId === p.id), quests = j.quests.filter(x => x.placeId === p.id);
+  const seen = sessionsAtPlace(ch, p);
+  const parents = j.places.filter(x => x.id !== p.id && !isInside(j, x, p.id)).sort((a, b) => placePath(j, a).map(placeName).join("›").localeCompare(placePath(j, b).map(placeName).join("›")));
+  const src = p.map ? MAPS.cache[p.map.id] : "", pins = (p.pins || []).filter(pn => placeById(j, pn.placeId)).length;
+  const fileBtn = label => `<label class="btn small">${label}<input type="file" accept="image/*" class="hidden" onchange="setMapFile('${p.id}', this.files[0])"></label>`;
+  return `<details class="jentry place" id="j-${p.id}" style="margin-left:${Math.min(depth || 0, 4) * 16}px" ${UI.jopen === p.id ? "open" : ""}>
+    <summary><b>📍 ${esc(p.name || "New place")}</b>${kids.length ? ` <span class="muted">· ${kids.length} inside</span>` : ""}${p.map ? " 🗺" : ""}${isHere ? ` <span class="pill live">● we're here</span>` : inside ? ` <span class="pill">● we're inside</span>` : ""}</summary>
+    ${path.length > 1 ? `<div class="jpath">${path.slice(0, -1).map(x => `<button class="linklike" onclick="jGo('places','${x.id}')">${esc(placeName(x))}</button>`).join(" › ")} › ${esc(placeName(p))}</div>` : ""}
+    <div class="formrow">
+      <label style="flex:2 1 150px">Name <input type="text" data-jfocus="${p.id}" value="${esc(p.name)}" onchange="jSet('places','${p.id}','name',this.value,true)"></label>
+      <label style="flex:1 1 140px;min-width:0">Part of <select style="width:100%" onchange="jSetParent('${p.id}',this.value)"><option value="">—</option>${parents.map(x => `<option value="${x.id}" ${x.id === p.parentId ? "selected" : ""}>${esc(placePath(j, x).map(placeName).join(" › "))}</option>`).join("")}</select></label>
+    </div>
     <label class="jfield">Notes<textarea rows="3" onchange="jSet('places','${p.id}','notes',this.value,true)">${esc(p.notes)}</textarea></label>
     ${mentionChips(ch, p.notes)}
-    ${seen.length ? `<div class="jchips"><span class="muted">In:</span> ${seen.map(s => `<button class="chip small" onclick="jGo('sessions','${s.id}')">Session ${esc(String(s.n))}</button>`).join("")}</div>` : ""}
-    <div class="btnrow" style="margin-top:8px"><button class="btn small danger" onclick="jDelete('places','${p.id}')">Delete</button></div>
+    ${p.map ? `<button class="jmapthumb" onclick="openMap('${p.id}')">${src ? `<img src="${esc(src)}" alt="Map of ${esc(placeName(p))}">` : `<span class="muted" style="display:block;padding:24px">${MAPS.loaded ? "The map picture is missing — add it again." : "Loading the map…"}</span>`}<span class="jmaplbl">🗺 Open map${pins ? ` · ${pins} pin${pins === 1 ? "" : "s"}` : ""}</span></button>` : ""}
+    ${chipRow("Places here:", kids.map(c => `<button class="chip small" onclick="jGo('places','${c.id}')">📍 ${esc(placeName(c))}</button>`))}
+    ${chipRow("People here:", people.map(x => `<button class="chip small" onclick="jGo('people','${x.id}')">👤 ${esc(x.name || "Unnamed")}${x.status === "dead" ? " ✝" : ""}</button>`))}
+    ${chipRow("Quests here:", quests.map(x => `<button class="chip small" onclick="jGo('quests','${x.id}')">${{ open: "☐", done: "✓", failed: "✗" }[x.status] || "☐"} ${esc(x.title || "Untitled")}</button>`))}
+    ${chipRow("In:", seen.map(s => `<button class="chip small" onclick="jGo('sessions','${s.id}')">Session ${esc(String(s.n))}</button>`))}
+    <div class="btnrow" style="margin-top:8px">
+      ${isHere ? `<button class="btn small" onclick="setHere(null)">We've left</button>` : `<button class="btn small" onclick="setHere('${p.id}')">📍 We're here</button>`}
+      <button class="btn small" onclick="jAddPlace('${p.id}')">＋ Place inside</button>
+      ${p.map ? `${fileBtn("Replace map")}<button class="btn small" onclick="removeMap('${p.id}')">Remove map</button>` : fileBtn("🗺 Add a map")}
+      <button class="btn small danger" onclick="jDelete('places','${p.id}')">Delete</button></div>
   </details>`;
 }
 // Search everything; a hit shows where it is and jumps there.
@@ -8992,14 +9134,15 @@ function journalSearch(ch, q) {
   const snip = text => { const s = String(text || ""), i = s.toLowerCase().indexOf(t); return i < 0 ? "" : (i > 30 ? "…" : "") + s.slice(Math.max(0, i - 30), i + t.length + 50) + "…"; };
   const look = (kind, x, label, texts) => { const hit = texts.find(v => String(v || "").toLowerCase().includes(t)); if (hit !== undefined) out.push({ kind, id: x.id, label, snip: snip(hit) }); };
   for (const s of j.sessions) look("sessions", s, `Session ${s.n}${s.title ? " · " + s.title : ""}`, [s.title, s.recap, s.next, ...(s.events || []).map(e => e.msg)]);
-  for (const p of j.people) look("people", p, `👤 ${p.name}`, [p.name, p.role, p.where, p.notes]);
-  for (const x of j.quests) look("quests", x, `📜 ${x.title}`, [x.title, x.giver, x.reward, x.notes]);
+  const at = x => (placeById(j, x.placeId) || {}).name;
+  for (const p of j.people) look("people", p, `👤 ${p.name}`, [p.name, p.role, p.where, at(p), p.notes]);
+  for (const x of j.quests) look("quests", x, `📜 ${x.title}`, [x.title, x.giver, x.reward, x.where, at(x), x.notes]);
   for (const x of j.places) look("places", x, `📍 ${x.name}`, [x.name, x.notes]);
   for (const x of j.pages) look("page:" + x.id, x, `📄 ${x.title}`, [x.title, x.text]);
   return out;
 }
 function renderJournal() {
-  const ch = currentChar(), j = journalOf(ch), tab = UI.jtab || "sessions", run = activeSession(ch);
+  const ch = currentChar(), j = journalOf(ch), tab = UI.jtab || "sessions", run = activeSession(ch), here = placeById(j, j.here);
   const openQ = j.quests.filter(q => q.status === "open").length;
   const tabs = [["sessions", `Sessions${j.sessions.length ? " " + j.sessions.length : ""}`], ["people", `People${j.people.length ? " " + j.people.length : ""}`],
     ["quests", `Quests${openQ ? " " + openQ : ""}`], ["places", "Places"], ...j.pages.map(p => ["page:" + p.id, "📄 " + (p.title || "Page")])];
@@ -9024,8 +9167,11 @@ function renderJournal() {
         <span class="seg">${[["open", "Open"], ["done", "Done"], ["failed", "Failed"], ["all", "All"]].map(([k, v]) => `<button class="${f === k ? "on" : ""}" onclick="UI.jqfilter='${k}';renderJournal()">${v}</button>`).join("")}</span></div>
       ${list.map(x => questHtml(ch, x)).join("") || `<div class="hint">No ${f === "all" ? "" : f + " "}quests.</div>`}`;
   } else if (tab === "places") {
-    body = `<div class="btnrow" style="margin-bottom:10px"><button class="btn" onclick="jAdd('places')">＋ Place</button></div>
-      ${j.places.slice().sort((a, b) => (a.name || "￿").localeCompare(b.name || "￿")).map(p => placeHtml(ch, p)).join("") || `<div class="hint">No places yet — towns, dungeons, the inn you always return to.</div>`}`;
+    const maps = placeTree(j).map(x => x.p).filter(p => p.map);
+    body = `${maps.length ? `<div class="jmaps">${maps.map(p => { const src = MAPS.cache[p.map.id]; return `<button class="jmapcard" onclick="openMap('${p.id}')">${src ? `<img src="${esc(src)}" alt="">` : `<span class="jmapnone">🗺</span>`}<span>${esc(placeName(p))}</span></button>`; }).join("")}</div>` : ""}
+      <div class="btnrow" style="margin-bottom:10px;align-items:center"><button class="btn" onclick="jAddPlace(null)">＋ Place</button>
+        <span class="hint">Towns, dungeons, the inn you always return to — a place can lie in another and hold a map.</span></div>
+      ${placeTree(j).map(x => placeHtml(ch, x.p, x.depth)).join("") || `<div class="hint">No places yet.</div>`}`;
   } else if (tab.startsWith("page:")) {
     const pg = j.pages.find(p => "page:" + p.id === tab);
     if (!pg) { UI.jtab = "sessions"; return renderJournal(); }
@@ -9036,11 +9182,12 @@ function renderJournal() {
   }
   const active = document.activeElement && document.activeElement.id === "jsearch" ? document.activeElement.selectionStart : null;
   $("#view-journal").innerHTML = `
-    <div class="jtop"><h2>Journal</h2>
+    <div class="jtop"><h2>Journal</h2>${here ? `<button class="chip small jhere" onclick="jGo('places','${here.id}')" title="Where the party is">📍 ${esc(placeLabel(j, here))}</button>` : ""}
       <input type="search" id="jsearch" placeholder="Search the journal…" value="${esc(UI.jsearch || "")}" oninput="UI.jsearch=this.value;renderJournal()"></div>
     <div class="crsteps jtabs">${tabs.map(([k, l]) => `<button class="crstep${!q && tab === k ? " cur" : ""}" onclick="jTab('${k}')">${esc(l)}</button>`).join("")}
       <button class="crstep" onclick="jAdd('pages')" title="New page">＋ Page</button></div>
     <datalist id="jpeople">${j.people.map(p => `<option value="${esc(p.name)}">`).join("")}</datalist>
+    <datalist id="jplaces">${j.places.filter(p => p.name).map(p => `<option value="${esc(p.name)}">`).join("")}</datalist>
     <div class="jbody">${body}</div>`;
   if (active !== null) { const inp = $("#jsearch"); inp.focus(); inp.setSelectionRange(active, active); }
 }
@@ -9049,6 +9196,271 @@ function questsCardHtml(ch) {
   const open = ((ch.journal || {}).quests || []).filter(q => q.status === "open");
   if (!open.length) return "";
   return `<div class="card"><h3>Open quests</h3>${open.map(q => `<button class="jquest" onclick="jGo('quests','${q.id}')">☐ ${esc(q.title || "Untitled")}${q.giver ? ` <span class="muted">— ${esc(q.giver)}</span>` : ""}</button>`).join("")}</div>`;
+}
+
+// --- Map pictures and the map viewer (docs/plan-places.md) -----------------------------------
+// A place may hold one map. The picture is too big for localStorage (≈5 MB for everything), so it
+// lives in IndexedDB under "map:<id>" and in MAPS.cache while the app runs; the place keeps only
+// { id, w, h }. Backups and "Export all" carry `maps: {id: dataURL}`, a character export `mapImages`.
+const MAPS = { cache: {}, loaded: true, ready: Promise.resolve() };
+const MAP_MAX = 2048;                 // longest side in pixels after scaling down
+function mapIdsIn(chars) {
+  const ids = new Set();
+  for (const c of chars || []) for (const p of ((c && c.journal) || {}).places || []) if (p.map && p.map.id) ids.add(p.map.id);
+  return [...ids];
+}
+function loadMaps() {
+  const want = mapIdsIn(DB.characters).filter(id => !MAPS.cache[id]);
+  MAPS.loaded = !want.length;
+  MAPS.ready = Promise.all(want.map(id => idbGet("map:" + id).then(v => { if (v) MAPS.cache[id] = v; }, () => {}))).then(() => { MAPS.loaded = true; });
+  return MAPS.ready;
+}
+function putMap(id, data) { MAPS.cache[id] = data; idbSet("map:" + id, data).catch(() => {}); }
+function mapsOf(chars) { const out = {}; for (const id of mapIdsIn(chars)) if (MAPS.cache[id]) out[id] = MAPS.cache[id]; return out; }
+// Pictures from a backup / export into the store (only image data URLs).
+function takeMaps(maps) {
+  if (!maps || typeof maps !== "object") return 0;
+  let n = 0;
+  for (const [id, data] of Object.entries(maps)) if (typeof data === "string" && /^data:image\/(png|jpe?g|webp|gif);base64,/.test(data)) { putMap(id, data); n++; }
+  return n;
+}
+// A character as exported: with its map pictures.
+function withMapImages(ch) { const m = mapsOf([ch]); return Object.keys(m).length ? Object.assign({}, ch, { mapImages: m }) : ch; }
+// Delete pictures nobody refers to any more — not a character, not a snapshot.
+async function sweepMaps() {
+  try {
+    const db = await idb();
+    const keys = await new Promise(ok => { const r = db.transaction("kv").objectStore("kv").getAllKeys(); r.onsuccess = () => ok(r.result || []); r.onerror = () => ok([]); });
+    const snaps = (await idbGet("snapshots")) || [];
+    const keep = new Set([...mapIdsIn(DB.characters), ...snaps.flatMap(s => mapIdsIn(s.characters))]);
+    const gone = keys.filter(k => typeof k === "string" && k.startsWith("map:") && !keep.has(k.slice(4)));
+    if (gone.length) await new Promise(ok => { const tx = db.transaction("kv", "readwrite"); gone.forEach(k => tx.objectStore("kv").delete(k)); tx.oncomplete = tx.onerror = () => ok(); });
+    return gone.length;
+  } catch (e) { return 0; }
+}
+// A picked image file → scaled down to MAP_MAX, JPEG.
+function setMapFile(placeId, file) {
+  if (!file) return;
+  const img = new Image();
+  img.onload = () => {
+    const scale = Math.min(1, MAP_MAX / Math.max(img.width, img.height));
+    const c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round(img.width * scale)); c.height = Math.max(1, Math.round(img.height * scale));
+    const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+    URL.revokeObjectURL(img.src);
+    setMapImage(placeId, c.toDataURL("image/jpeg", 0.82), c.width, c.height);
+  };
+  img.onerror = () => { alert("Couldn't read that image."); URL.revokeObjectURL(img.src); };
+  img.src = URL.createObjectURL(file);
+}
+function setMapImage(placeId, data, w, h) {
+  const p = jFind("places", placeId); if (!p) return;
+  const id = uid(); putMap(id, data);
+  p.map = { id, w, h }; p.pins = p.pins || [];
+  saveDB(); if (UI.tab === "journal") renderJournal();
+  if (UI.modal && UI.modal.kind === "map" && UI.modal.placeId === placeId) { MAPVIEW.key = null; renderMap(); }
+  else openMap(placeId);
+}
+function removeMap(placeId) {
+  const p = jFind("places", placeId); if (!p || !p.map) return;
+  if (!confirm(`Remove the map of ${placeName(p)}?${(p.pins || []).length ? " Its pins go too (the places stay)." : ""}`)) return;
+  delete p.map; p.pins = [];
+  saveDB(); if (UI.tab === "journal") renderJournal();
+  if (UI.modal && UI.modal.kind === "map") closeModal();
+}
+
+// --- the viewer: pan, pinch / wheel zoom, pins ---
+// View = { s (scale), tx, ty (offset of the picture in the stage, px), fitS }. Pure helpers:
+function mapFit(W, H, vw, vh) {
+  if (!vw || !vh || !W || !H) return { s: 1, tx: 0, ty: 0, fitS: 1 };
+  const s = Math.min(vw / W, vh / H);
+  return { s, tx: (vw - W * s) / 2, ty: (vh - H * s) / 2, fitS: s };
+}
+// Zoom by `factor` keeping the stage point (cx, cy) still; between 0.8× and 8× the fitted size (at least 3× pixels).
+function mapZoom(v, factor, cx, cy) {
+  const s = Math.min(Math.max(v.fitS * 8, 3), Math.max(v.fitS * 0.8, v.s * factor)), k = s / v.s;
+  return Object.assign({}, v, { s, tx: cx - (cx - v.tx) * k, ty: cy - (cy - v.ty) * k });
+}
+// Keep at least 60 px of the picture on screen.
+function mapClamp(v, W, H, vw, vh) {
+  const m = 60, w = W * v.s, h = H * v.s;
+  return Object.assign({}, v, { tx: Math.min(vw - m, Math.max(m - w, v.tx)), ty: Math.min(vh - m, Math.max(m - h, v.ty)) });
+}
+// A stage point as a fraction of the picture (0–1 inside it).
+const mapToFrac = (v, px, py, W, H) => ({ x: (px - v.tx) / v.s / W, y: (py - v.ty) / v.s / H });
+
+const MAPVIEW = { s: 1, tx: 0, ty: 0, fitS: 1, key: null, pts: new Map(), g: null, pinch: null, lastTap: 0 };
+function openMap(placeId, pinId) {
+  UI.modal = { kind: "map", placeId, edit: false, sel: pinId || null, pick: null };
+  MAPVIEW.key = null; renderMap();
+}
+function mapPlace() { const m = UI.modal; return m && m.kind === "map" ? jFind("places", m.placeId) : null; }
+function renderMap() {
+  const m = UI.modal; if (!m || m.kind !== "map") return;
+  const ch = currentChar(), j = journalOf(ch), p = mapPlace();
+  if (!p || !p.map) { closeModal(); return; }
+  const src = MAPS.cache[p.map.id] || "", path = placePath(j, p), here = placeById(j, j.here);
+  const pins = (p.pins || []).filter(pn => placeById(j, pn.placeId));
+  const up = path.slice(0, -1).reverse().find(x => x.map);           // the nearest place around it with a map
+  const sel = pins.find(pn => pn.id === m.sel), sp = sel && placeById(j, sel.placeId);
+  let panel;
+  if (m.pick) {
+    const pinned = new Set(pins.map(pn => pn.placeId));
+    const cands = j.places.filter(x => x.id !== p.id && !pinned.has(x.id) && !isInside(j, p, x.id));
+    cands.sort((a, b) => (b.parentId === p.id) - (a.parentId === p.id) || placeName(a).localeCompare(placeName(b)));
+    panel = `<div class="mappanel"><b>New pin</b>
+      <div class="formrow" style="align-items:flex-end">
+        <label style="flex:1">A new place in ${esc(placeName(p))} <input type="text" id="mapNewName" placeholder="name" onkeydown="if(event.key==='Enter')mapPinNew(this.value)"></label>
+        <button class="btn small primary" onclick="mapPinNew(document.getElementById('mapNewName').value)">Add</button></div>
+      ${cands.length ? `<div class="formrow" style="align-items:flex-end"><label style="flex:1">or a place you have <select id="mapPinSel">${cands.map(x => `<option value="${x.id}">${esc(placePath(j, x).map(placeName).join(" › "))}</option>`).join("")}</select></label>
+        <button class="btn small" onclick="mapPinPlace(document.getElementById('mapPinSel').value)">Pin it</button></div>` : ""}
+      <button class="btn small" onclick="UI.modal.pick=null;renderMap()">Cancel</button></div>`;
+  } else if (sp) {
+    const people = j.people.filter(x => x.placeId && isInside(j, placeById(j, x.placeId), sp.id));
+    const isHere = here && here.id === sp.id;
+    panel = `<div class="mappanel"><b>📍 ${esc(placeName(sp))}</b>${here && isInside(j, here, sp.id) ? ` <span class="pill live">● ${isHere ? "we're here" : "we're inside"}</span>` : ""}
+      ${sp.notes ? `<div class="hint" style="margin:4px 0">${esc(sp.notes.length > 180 ? sp.notes.slice(0, 180) + "…" : sp.notes)}</div>` : ""}
+      ${chipRow("People:", people.map(x => `<button class="chip small" onclick="closeModal();jGo('people','${x.id}')">👤 ${esc(x.name || "Unnamed")}</button>`))}
+      <div class="btnrow" style="margin-top:6px"><button class="btn small primary" onclick="closeModal();jGo('places','${sp.id}')">Open in the journal</button>
+        ${sp.map ? `<button class="btn small" onclick="openMap('${sp.id}')">🗺 Its map</button>` : ""}
+        ${isHere ? "" : `<button class="btn small" onclick="setHere('${sp.id}')">📍 We're here</button>`}
+        <button class="btn small danger" onclick="mapRemovePin('${sel.id}')">Remove pin</button></div></div>`;
+  } else {
+    panel = `<div class="hint mappanel">${m.edit ? "Tap the map to drop a pin · drag a pin to move it." : "Drag to move · pinch, scroll or double-tap to zoom · tap a pin."}</div>`;
+  }
+  showModal(`
+    <div class="closebar"><div><h2>🗺 ${esc(placeName(p))}</h2>${path.length > 1 ? `<span class="muted">${esc(path.slice(0, -1).map(placeName).join(" › "))}</span>` : ""}</div>
+      <button onclick="closeModal()">✕</button></div>
+    <div class="mapbar">
+      ${up ? `<button class="btn small" onclick="openMap('${up.id}')">‹ ${esc(placeName(up))}</button>` : ""}
+      <button class="btn small${m.edit ? " primary" : ""}" onclick="UI.modal.edit=!UI.modal.edit;UI.modal.pick=null;renderMap()">${m.edit ? "✓ Done" : "✎ Edit pins"}</button>
+      <span style="flex:1"></span>
+      <button class="btn small" onclick="mapZoomBy(1/1.5)" aria-label="Zoom out">−</button>
+      <button class="btn small" onclick="mapZoomBy(1.5)" aria-label="Zoom in">＋</button>
+      <button class="btn small" onclick="mapZoomBy(0)">Fit</button>
+    </div>
+    <div class="mapstage${m.edit ? " edit" : ""}" id="mapStage" style="aspect-ratio:${p.map.w} / ${p.map.h}">
+      <div class="mapinner" style="width:${p.map.w}px;height:${p.map.h}px">
+        ${src ? `<img src="${esc(src)}" alt="Map of ${esc(placeName(p))}" draggable="false">` : `<div class="hint" style="padding:30px">${MAPS.loaded ? "The map picture is missing — add it again from the place." : "Loading the map…"}</div>`}
+        ${pins.map(pn => { const q = placeById(j, pn.placeId), hot = here && isInside(j, here, q.id);
+          return `<button class="mappin${hot ? " here" : ""}${pn.id === m.sel ? " sel" : ""}" data-pin="${pn.id}" style="left:${(pn.x * 100).toFixed(3)}%;top:${(pn.y * 100).toFixed(3)}%" aria-label="${esc(placeName(q))}"><span class="plbl">${esc(placeName(q))}</span></button>`; }).join("")}
+        ${m.pick ? `<span class="mappin pick" style="left:${(m.pick.x * 100).toFixed(3)}%;top:${(m.pick.y * 100).toFixed(3)}%"></span>` : ""}
+      </div>
+    </div>
+    ${panel}`, { wide: true });
+  mapAttach(p);
+  if (m.pick) { const f = document.getElementById("mapNewName"); if (f) f.focus({ preventScroll: true }); }
+}
+function mapStageSize() { const st = document.getElementById("mapStage"), r = st ? st.getBoundingClientRect() : null; return r && r.width ? { w: r.width, h: r.height, left: r.left, top: r.top } : { w: 0, h: 0, left: 0, top: 0 }; }
+function mapApply() {
+  const inner = document.querySelector("#mapStage .mapinner"), p = mapPlace(); if (!inner || !p) return;
+  const sz = mapStageSize();
+  if (sz.w) Object.assign(MAPVIEW, mapClamp(MAPVIEW, p.map.w, p.map.h, sz.w, sz.h));
+  inner.style.transform = `translate(${MAPVIEW.tx}px, ${MAPVIEW.ty}px) scale(${MAPVIEW.s})`;
+  inner.style.setProperty("--inv", String(1 / MAPVIEW.s));
+}
+function mapAttach(p) {
+  const st = document.getElementById("mapStage"); if (!st) return;
+  const sz = mapStageSize(), key = p.map.id + ":" + Math.round(sz.w) + "x" + Math.round(sz.h);
+  if (MAPVIEW.key !== key) {
+    const keep = MAPVIEW.key && MAPVIEW.key.split(":")[0] === p.map.id && sz.w;   // same map, the sheet resized: keep the zoom
+    if (!keep) Object.assign(MAPVIEW, mapFit(p.map.w, p.map.h, sz.w, sz.h));
+    MAPVIEW.key = key;
+  }
+  mapApply();
+  st.addEventListener("pointerdown", mapDown);
+  st.addEventListener("pointermove", mapMove);
+  st.addEventListener("pointerup", mapUp);
+  st.addEventListener("pointercancel", mapUp);
+  st.addEventListener("wheel", e => {
+    e.preventDefault();
+    const sz2 = mapStageSize();
+    Object.assign(MAPVIEW, mapZoom(MAPVIEW, Math.exp(-e.deltaY * 0.0015), e.clientX - sz2.left, e.clientY - sz2.top)); mapApply();
+  }, { passive: false });
+}
+function mapZoomBy(f) {
+  const p = mapPlace(), sz = mapStageSize(); if (!p) return;
+  Object.assign(MAPVIEW, f ? mapZoom(MAPVIEW, f, sz.w / 2, sz.h / 2) : mapFit(p.map.w, p.map.h, sz.w, sz.h));
+  mapApply();
+}
+function mapDown(e) {
+  const st = e.currentTarget;
+  if (st.setPointerCapture) try { st.setPointerCapture(e.pointerId); } catch (err) { /* jsdom */ }
+  MAPVIEW.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (MAPVIEW.pts.size === 1) {
+    const pin = e.target.closest && e.target.closest(".mappin[data-pin]");
+    MAPVIEW.g = { x0: e.clientX, y0: e.clientY, moved: false, dragged: false, pin: pin ? pin.dataset.pin : null };
+  } else {                                                        // a second finger: the pinch starts here
+    if (MAPVIEW.g) MAPVIEW.g.moved = true;
+    const [a, b] = [...MAPVIEW.pts.values()], sz = mapStageSize();
+    MAPVIEW.pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, mx: (a.x + b.x) / 2 - sz.left, my: (a.y + b.y) / 2 - sz.top };
+  }
+}
+function mapMove(e) {
+  const pt = MAPVIEW.pts.get(e.pointerId); if (!pt) return;
+  const prev = { x: pt.x, y: pt.y }; pt.x = e.clientX; pt.y = e.clientY;
+  const sz = mapStageSize(), p = mapPlace(); if (!p) return;
+  if (MAPVIEW.pts.size >= 2) {                                    // pinch: zoom around the fingers, follow them
+    const [a, b] = [...MAPVIEW.pts.values()];
+    const d = Math.hypot(a.x - b.x, a.y - b.y) || 1, mx = (a.x + b.x) / 2 - sz.left, my = (a.y + b.y) / 2 - sz.top;
+    const P = MAPVIEW.pinch;
+    if (P) { Object.assign(MAPVIEW, mapZoom(MAPVIEW, d / P.d, mx, my)); MAPVIEW.tx += mx - P.mx; MAPVIEW.ty += my - P.my; mapApply(); }
+    MAPVIEW.pinch = { d, mx, my }; return;
+  }
+  const g = MAPVIEW.g; if (!g) return;
+  if (!g.moved && Math.hypot(e.clientX - g.x0, e.clientY - g.y0) < 6) return;
+  g.moved = true;
+  if (UI.modal.edit && g.pin) {                                   // edit: drag the pin
+    const pn = (p.pins || []).find(x => x.id === g.pin); if (!pn) return;
+    const f = mapToFrac(MAPVIEW, e.clientX - sz.left, e.clientY - sz.top, p.map.w, p.map.h);
+    pn.x = +Math.min(1, Math.max(0, f.x)).toFixed(4); pn.y = +Math.min(1, Math.max(0, f.y)).toFixed(4); g.dragged = true;
+    const el = document.querySelector(`#mapStage .mappin[data-pin="${pn.id}"]`);
+    if (el) { el.style.left = pn.x * 100 + "%"; el.style.top = pn.y * 100 + "%"; }
+    return;
+  }
+  MAPVIEW.tx += e.clientX - prev.x; MAPVIEW.ty += e.clientY - prev.y; mapApply();
+}
+function mapUp(e) {
+  if (!MAPVIEW.pts.has(e.pointerId)) return;
+  MAPVIEW.pts.delete(e.pointerId); MAPVIEW.pinch = null;
+  if (MAPVIEW.pts.size) return;
+  const g = MAPVIEW.g; MAPVIEW.g = null;
+  if (!g || e.type === "pointercancel") return;
+  if (g.dragged) { saveDB(); return; }
+  if (g.moved) return;
+  const sz = mapStageSize(), px = e.clientX - sz.left, py = e.clientY - sz.top, p = mapPlace(); if (!p) return;
+  if (!g.pin && !UI.modal.edit && e.timeStamp - MAPVIEW.lastTap < 320) {   // double-tap zooms in
+    MAPVIEW.lastTap = 0; Object.assign(MAPVIEW, mapZoom(MAPVIEW, 2, px, py)); mapApply(); return;
+  }
+  MAPVIEW.lastTap = e.timeStamp;
+  mapTap(g.pin, mapToFrac(MAPVIEW, px, py, p.map.w, p.map.h));
+}
+// A tap: on a pin selects it; on the map drops a pin (editing) or clears the selection.
+function mapTap(pinId, f) {
+  const m = UI.modal; if (!m || m.kind !== "map") return;
+  if (pinId) { m.sel = m.sel === pinId ? null : pinId; m.pick = null; renderMap(); return; }
+  if (m.edit) { if (f.x < 0 || f.x > 1 || f.y < 0 || f.y > 1) return; m.pick = { x: f.x, y: f.y }; m.sel = null; renderMap(); return; }
+  if (m.sel || m.pick) { m.sel = null; m.pick = null; renderMap(); }
+}
+// Pin a place at the picked spot. A place without a parent is taken to lie in this one.
+function mapPinPlace(placeId) {
+  const m = UI.modal, p = mapPlace(), j = journalOf(currentChar()), q = placeById(j, placeId);
+  if (!p || !q || !m.pick || q.id === p.id) return;
+  const pn = { id: uid(), x: +m.pick.x.toFixed(4), y: +m.pick.y.toFixed(4), placeId: q.id };
+  (p.pins = p.pins || []).push(pn);
+  if (!placeById(j, q.parentId) && !isInside(j, p, q.id)) q.parentId = p.id;
+  m.pick = null; m.sel = pn.id;
+  saveDB(); if (UI.tab === "journal") renderJournal(); renderMap();
+}
+function mapPinNew(name) {
+  const p = mapPlace(), n = String(name || "").trim(); if (!p || !n) return;
+  const j = journalOf(currentChar()), have = placeByName(j, n);
+  mapPinPlace(have && have.id !== p.id ? have.id : jAddPlace(p.id, n));
+}
+function mapRemovePin(pinId) {
+  const p = mapPlace(); if (!p) return;
+  p.pins = (p.pins || []).filter(pn => pn.id !== pinId); UI.modal.sel = null;
+  saveDB(); if (UI.tab === "journal") renderJournal(); renderMap();
 }
 
 // --- Backups (#19, and against a cleared browser) ----------------------------------------------
@@ -9061,8 +9473,11 @@ function questsCardHtml(ch) {
 //  · navigator.storage.persist() asks the browser not to evict the data on its own.
 const BACKUP = { timer: 0, handle: null, status: "", lastWrite: 0 };
 const SNAPSHOT_KEEP = 10;
-function backupPayload() {
-  return { app: "dnd-companion", version: DB.version, savedAt: new Date().toISOString(), characters: DB.characters, settings: DB.settings };
+// With the map pictures (a file); snapshots inside the browser leave them out — they are in IndexedDB already.
+function backupPayload(noMaps) {
+  const out = { app: "dnd-companion", version: DB.version, savedAt: new Date().toISOString(), characters: DB.characters, settings: DB.settings };
+  if (!noMaps) { const m = mapsOf(DB.characters); if (Object.keys(m).length) out.maps = m; }
+  return out;
 }
 function backupFileName() { const d = new Date(); return `dnd-companion-backup-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}.json`; }
 // Is a backup reminder due? Pure: settings (lastBackup, backupSnooze), the newest session end, now.
@@ -9077,6 +9492,7 @@ function lastSessionEnd() {
   return DB.characters.reduce((m, c) => Math.max(m, ...((c.journal || {}).sessions || []).map(s => s.ended || 0)), 0);
 }
 function saveBackupNow() {
+  if (!MAPS.loaded) { MAPS.ready.then(saveBackupNow); return; }   // wait for the map pictures
   download(backupFileName(), JSON.stringify(backupPayload(), null, 1));
   DB.settings.lastBackup = Date.now(); delete DB.settings.backupSnooze;
   saveDB(); render();
@@ -9090,12 +9506,16 @@ function backupBannerHtml() {
   return `<div class="backupbar">💾 ${last ? `Last backup ${ago} day${ago === 1 ? "" : "s"} ago` : "No backup yet"}${lastSessionEnd() > (last || 0) ? " — you played since" : ""}.
     <span class="btnrow" style="display:inline-flex;margin-left:6px"><button class="btn small primary" onclick="saveBackupNow()">Save backup</button><button class="btn small" onclick="snoozeBackup()">Later</button></span></div>`;
 }
+// Pictures a restored snapshot refers to are still in IndexedDB: load them, then redraw.
+function afterMapsChange() { loadMaps().then(() => { if (UI.tab === "journal") renderJournal(); }); }
 // Restore: replace everything, or only add the characters this browser doesn't have.
 function restoreBackup(text, mode) {
   let data;
   try { data = JSON.parse(text); } catch (e) { return { error: "That isn't a backup file (not JSON)." }; }
   const list = Array.isArray(data) ? data : data.characters;
   if (!Array.isArray(list) || !list.length) return { error: "No characters in that file." };
+  takeMaps(data.maps);
+  for (const c of list) if (c && c.mapImages) { takeMaps(c.mapImages); delete c.mapImages; }
   for (const c of list) [migrateCharacterV5, migrateCharacterV6, migrateCharacterV7, migrateCharacterV8, migrateCharacterV9, migrateCharacterV10, migrateCharacterV11].forEach(f => f(c));
   if (mode === "replace") {
     DB.characters = list; DB.currentId = list[0].id;
@@ -9105,10 +9525,10 @@ function restoreBackup(text, mode) {
     const add = list.filter(c => !have.has(c.id));
     DB.characters.push(...add);
     if (add.length) DB.currentId = add[0].id;
-    saveDB(); render();
+    saveDB(); render(); afterMapsChange();
     return { added: add.length, skipped: list.length - add.length };
   }
-  saveDB(); render();
+  saveDB(); render(); afterMapsChange();
   return { replaced: list.length };
 }
 function restoreFromFile(file, mode) {
@@ -9140,7 +9560,7 @@ function rotateSnapshots(list, snap) {
   return [snap, ...(list || []).filter(s => s.savedAt.slice(0, 10) !== day)].slice(0, SNAPSHOT_KEEP);
 }
 async function takeSnapshot() {
-  try { await idbSet("snapshots", rotateSnapshots(await idbGet("snapshots"), backupPayload())); } catch (e) { /* no IndexedDB */ }
+  try { await idbSet("snapshots", rotateSnapshots(await idbGet("snapshots"), backupPayload(true))); } catch (e) { /* no IndexedDB */ }
 }
 async function restoreSnapshot(i) {
   const list = await idbGet("snapshots").catch(() => null);
@@ -9168,6 +9588,7 @@ async function resumeBackupFile() {
 function stopBackupFile() { delete DB.settings.autoBackupFile; delete DB.settings.autoBackupOk; BACKUP.handle = null; idbSet("backupHandle", null).catch(() => {}); saveDB(); renderBackups(); }
 async function writeBackupFile() {
   if (!BACKUP.handle) return;
+  await MAPS.ready;
   try {
     if ((await BACKUP.handle.queryPermission({ mode: "readwrite" })) !== "granted") { DB.settings.autoBackupOk = false; return; }
     const w = await BACKUP.handle.createWritable();
@@ -9237,10 +9658,13 @@ function menuAction(what) {
   } else if (what === "duplicate") {
     const c = JSON.parse(JSON.stringify(ch)); c.id = uid(); c.name += " (copy)";
     DB.characters.push(c); DB.currentId = c.id; saveDB(); render();
+  } else if ((what === "export" || what === "exportAll") && !MAPS.loaded) {
+    MAPS.ready.then(() => menuAction(what));                      // wait for the map pictures
   } else if (what === "export") {
-    download(ch.name.replace(/[^\w-]+/g, "_") + ".json", JSON.stringify(ch, null, 2));
+    download(ch.name.replace(/[^\w-]+/g, "_") + ".json", JSON.stringify(withMapImages(ch), null, 2));
   } else if (what === "exportAll") {
-    download("dnd-party.json", JSON.stringify({ characters: DB.characters }, null, 2));
+    const maps = mapsOf(DB.characters);
+    download("dnd-party.json", JSON.stringify(Object.keys(maps).length ? { characters: DB.characters, maps } : { characters: DB.characters }, null, 2));
   } else if (what === "import") {
     $("#importFile").click();
   } else if (what === "delete") {
@@ -9256,8 +9680,10 @@ function importJson(text) {
   try { data = JSON.parse(text); } catch (e) { alert("Not a valid JSON file."); return; }
   let list = Array.isArray(data) ? data : (data.characters ? data.characters : [data]);
   let count = 0;
+  if (data && !Array.isArray(data)) takeMaps(data.maps);
   for (const c of list) {
     if (!c || !c.name || !Array.isArray(c.actions)) continue;
+    if (c.mapImages) { takeMaps(c.mapImages); delete c.mapImages; }
     if (DB.characters.some(x => x.id === c.id)) c.id = uid();
     migrateCharacterV5(c);
     migrateCharacterV6(c);
@@ -9297,7 +9723,8 @@ function init() {
   });
   render();
   placeTabLens(true);
-  initBackups().then(() => { if (UI.tab === "sheet") renderSheet(); }).catch(() => {});   // persistent storage, automatic file
+  initBackups().then(() => { if (UI.tab === "sheet") renderSheet(); }).catch(() => {});
+  loadMaps().then(() => { if (UI.tab === "journal") renderJournal(); return sweepMaps(); }).catch(() => {});   // map pictures   // persistent storage, automatic file
 }
 if (typeof document !== "undefined" && document.readyState !== "loading") init();
 else if (typeof document !== "undefined") document.addEventListener("DOMContentLoaded", init);

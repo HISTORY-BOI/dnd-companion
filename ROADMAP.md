@@ -163,3 +163,7 @@ Structural differences to the other tools rather than single features. Agreed or
 - [x] **45. Journal** — a page of its own: sessions that collect what happens while you play (recap,
   "next time", the app's summary and timeline), people, quests (open ones on the sheet), places, free
   pages, search, name links. Plan: `docs/plan-journal.md`.
+- [x] **47. Places, locations and maps** — people and quests have a "Where" that links to a place; places
+  lie inside places (a tree); "📍 We're here" marks the party's place (logged, remembered per session);
+  a place can hold a map with pins to the places in it (pan, pinch / wheel zoom, edit pins, drill down
+  into a pinned place's own map). Plan: `docs/plan-places.md`.
