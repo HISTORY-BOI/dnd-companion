@@ -1194,6 +1194,28 @@ check("level-1 AC: Fighter 16, Cleric 14, Barbarian 14, Monk 15, Wizard 11, Pala
   delete PORTRAITS.cache.p1;
 }
 
+// ---------- #31 edit in place: where each part of a computed number is changed (statWhere) ----------
+{
+  const c = seedRogue(); [migrateCharacterV7, migrateCharacterV8, migrateCharacterV9, migrateCharacterV10, migrateCharacterV11, migrateCharacterV12].forEach(f => f(c));
+  const where = (t, label) => (statWhere(c, t).find(w => w.label === label) || {}).where || "";
+  const armor = wornArmorRow(c);
+  check("statWhere AC: the worn armor (WORN in the Equipment card) and the DEX score", armor && /WORN in the Equipment card/.test(where("ac", armor.name)) && /DEX box/.test(where("ac", "DEX score")));
+  check("statWhere AC without armor: tick WORN on an armor", (armor.equipped = false, /no armor worn/.test(statWhere(c, "ac")[0].where)) && (armor.equipped = true));
+  const ring = makeOption({ name: "Ring of Protection", applies: { mode: "none", tags: [], actionIds: [] }, modifiers: [{ target: "ac", op: "add", value: 1 }], source: { type: "custom", name: "" } });
+  c.options.push(ring);
+  check("statWhere: a sheet option is changed in Edit → Options", where("ac", "Ring of Protection") === "an option: Edit → Options");
+  ring.source = { type: "item", name: armor.name, itemId: armor.id };
+  check("statWhere: an item's option points at that item's ⚙", new RegExp(`belongs to ${armor.name}`).test(where("ac", "Ring of Protection")));
+  c.options.pop();
+  check("statWhere skill: score, expertise dot (Stealth)", /DEX box/.test(where("skill.Stealth", "DEX score")) && /tap Stealth in the Skills card/.test(where("skill.Stealth", "Proficiency")));
+  check("statWhere save: score and the save dot", /CON box/.test(where("save.con", "CON score")) && /Saving Throws card/.test(where("save.con", "Proficiency")));
+  c.state.conditions = ["Poisoned"]; c.state.exhaustion = 1;
+  check("statWhere: conditions and Exhaustion → the Conditions card", where("skill.Stealth", "Poisoned") === "the Conditions card" && where("skill.Stealth", "Exhaustion 1") === "the Conditions card");
+  c.state.effects = [{ id: "fx", name: "Longstrider", modifiers: [{ target: "speed", op: "add", value: 10 }], until: "manual" }];
+  check("statWhere speed: base speed box and a temporary effect", /Speed box/.test(where("speed", "Base speed")) && /✕ End/.test(where("speed", "Longstrider")));
+  check("statWhere init / passive: DEX and WIS scores", /DEX box/.test(where("init", "DEX score")) && /WIS box/.test(where("passive.Perception", "WIS score")));
+}
+
 // --- share by link (#18): async (CompressionStream), so it runs before the summary ---
 const shareChecks = (async () => {
   const syl = seedCharacters()[0];

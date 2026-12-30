@@ -115,8 +115,15 @@ Structural differences to the other tools rather than single features. Agreed or
 - [x] **29. Slot pips in the spell-level headings** *(2026-12-22)* of the Actions list ("Level 1 ●●○○").
 - [x] **30. Two-column layout on wide screens** *(2026-12-22)* — abilities / saves / skills left, the rest right
   (Tidy 5e, D&D Beyond desktop). CSS only.
-- [ ] **31. Edit-in-place lock** — unlock the sheet to edit ability scores, AC, max HP, coins where
+- [x] **31. Edit-in-place lock** *(2026-12-30)* — unlock the sheet to edit ability scores, AC, max HP, coins where
   they are; the Edit tab stays for building (Tidy 5e).
+  *Shipped:* a floating "🔒 Edit" pill above the tab bar (bottom right on a computer). Unlocked, the sheet
+  is tinted and an "Editing the sheet · Done" bar replaces the pill: name, portrait (📷), Size, ability
+  scores, base Speed and base max HP become fields where they stand; a tap on a skill cycles ○ → ● → ★,
+  on a save switches its proficiency; languages get × and an add box. Taps edit instead of rolling; AC,
+  Initiative and Passive Perception open their breakdown with "Where to change it" (the worn armor, the
+  score box, an option in Edit → Options, an item's ⚙, the Conditions card). Each change is one undo
+  step; coins and HP stay as they were. The lock lasts for the session.
 - [x] **32. Generic effects model** *(2026-12-22, schema v7 — see docs/plan-effects.md)* — replace `acBonus` / `saveBonus` / `skills[]` with one list of
   `{target, op, value}` (add / advantage / disadvantage / set / min), read by one function
   (Foundry Active Effects, DiceCloud). Conditions, Exhaustion, Aura of Protection and
@@ -293,8 +300,13 @@ Robustness & look
   JSON in a text box with a Copy button. *Shipped:* also on request (menu "📋 Copy character as text",
   Backups "Copy as text") with "📋 Import pasted text" as the way back; the iPhone Home Screen app saves
   files through the share sheet (Save to Files, AirDrop), and a cancelled share doesn't count as a backup.
-- [ ] **66. Theme switch** — Light / Dark / System in the menu (`data-theme` on `<html>`). Today the
-  app only follows the system setting.
-- [ ] **67. Portraits out of localStorage** — the fork keeps portraits as separate files. Here,
+- [x] **66. Theme switch** *(2026-12-30)* — Light / Dark / System in the menu (`data-theme` on `<html>`). Today the
+  app only follows the system setting. *Shipped:* ☰ → Appearance: System / Light / Dark (System is the default and
+  follows the phone). Set before the first paint, so no flash; the browser bar colour follows; one set of dark
+  styles serves both Dark and System-at-night.
+- [x] **67. Portraits out of localStorage** *(2026-12-30)* — the fork keeps portraits as separate files. Here,
   IndexedDB (like map pictures) would keep characters small and leave room in the ~5 MB
-  localStorage limit.
+  localStorage limit. *Shipped:* portraits move into the browser's picture store (IndexedDB) after the next save;
+  the character keeps a reference. Exports, backups and "copy as text" still carry the picture inline (older app
+  versions can read them); a browser without IndexedDB keeps it inline as before. Transparent pictures stay
+  transparent (WebP / PNG instead of JPEG). Backups → Storage says how much of the ~5 MB the characters use.
