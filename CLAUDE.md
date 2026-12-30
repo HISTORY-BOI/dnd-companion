@@ -177,6 +177,12 @@ Decisions already made with the user (don't relitigate):
   between slide aside). Used by the inventory (≡ handle → `moveEquip`, one undo step) and the Edit
   lists (⠿ handle → `moveItemTo`; each group is its own sibling list, so rows stay in their group;
   rows hidden by the search are skipped). No HTML5 drag and drop left.
+- Official-sheet sections: `sizeOf(ch)` (`ch.size` set in Edit → Character, else `origin.size`, else the
+  species' only size; `SPECIES_CHOICES[*].heights` holds the rough feet per size for the creation
+  dialog), `identityLine` (lineage/species · size · background) on the name card; cards
+  "Weapons & Damage Cantrips" (`attacksCardHtml`: attack bonus or DC and damage with default-on options)
+  and "Equipment Training & Proficiencies" (`trainingCardHtml`: `armorTraining`, `weaponTrainingText`,
+  PROF items as tools).
 - Journal (#45, docs/plan-journal.md): its own page (`renderJournal`, `UI.jtab`, bottom bar). `ch.journal`
   (`journalOf` creates it) holds sessions / people / quests / places / pages. While a session runs
   (`startSession`/`endSession`, `activeSession`), `logEvent` also writes into it (`journalEvent`) and

@@ -653,6 +653,17 @@ textarea.jpage { min-height: 50vh; margin-top: 6px; }
 .jhit span { font-size: 13px; }
 .jquest { display: block; width: 100%; text-align: left; background: none; border: none; font: inherit; color: var(--ink); padding: 6px 0; cursor: pointer; box-shadow: 0 .5px 0 var(--line); }
 .cb-tag.sess { background: rgba(52,168,83,.14); color: var(--good); cursor: pointer; }
+.identity { font-size: 13px; }
+.trainrow { display: flex; gap: 10px; align-items: baseline; padding: 5px 0; box-shadow: 0 .5px 0 var(--line); font-size: 14px; flex-wrap: wrap; }
+.trainrow:last-child { box-shadow: none; }
+.tlabel { width: 70px; flex: none; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; color: var(--ink-soft); }
+.tcheck { color: var(--ink-soft); } .tcheck.on { color: var(--ink); font-weight: 600; }
+.atkhead, .atkrow { display: grid; grid-template-columns: minmax(0, 1.6fr) 72px minmax(0, 1.8fr) minmax(0, 1fr); gap: 8px; align-items: baseline; }
+.atkhead { font-size: 11px; text-transform: uppercase; letter-spacing: .03em; padding-bottom: 4px; box-shadow: 0 .5px 0 var(--line); }
+.atkrow { width: 100%; text-align: left; background: none; border: none; font: inherit; font-size: 14px; color: var(--ink); padding: 7px 0; cursor: pointer; box-shadow: 0 .5px 0 var(--line); }
+.atkrow.inactive { opacity: .5; }
+.atkrow .atk-n { font-weight: 600; } .atkrow .atk-x, .atkhead .atk-x { font-size: 12px; }
+@media (max-width: 480px) { .atkhead .atk-x, .atkrow .atk-x { display: none; } .atkhead, .atkrow { grid-template-columns: minmax(0, 1.4fr) 64px minmax(0, 1.6fr); } }
 .needline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; margin: 10px 0 4px; }
 .needline input { width: 60px; }
 .rollout b.hit { color: var(--good); } .rollout b.miss { color: var(--accent); }
@@ -2482,34 +2493,35 @@ const SPECIES_LIBRARY = [
 //  spellAbility: the lineage's spells use INT, WIS or CHA, chosen with the lineage.
 //  cantrips: known from the species itself (Aasimar Light, Tiefling Thaumaturgy).
 //  skill: { choose, from } (from "any" = every skill); originFeat: Human Versatile.
+//  heights: the rough height in feet per size, from each species' "Size" line (pp. 186–197).
 const SPECIES_CHOICES = {
-  "Aasimar": { sizes: ["Medium", "Small"], cantrips: ["Light"], cantripAbility: "cha" },
-  "Dragonborn": { lineage: { label: "Draconic Ancestry", page: 187, options: [
+  "Aasimar": { heights: { Medium: "4–7", Small: "2–4" }, sizes: ["Medium", "Small"], cantrips: ["Light"], cantripAbility: "cha" },
+  "Dragonborn": { heights: { Medium: "5–7" }, lineage: { label: "Draconic Ancestry", page: 187, options: [
     { name: "Black", damage: "acid" }, { name: "Blue", damage: "lightning" }, { name: "Brass", damage: "fire" },
     { name: "Bronze", damage: "lightning" }, { name: "Copper", damage: "acid" }, { name: "Gold", damage: "fire" },
     { name: "Green", damage: "poison" }, { name: "Red", damage: "fire" }, { name: "Silver", damage: "cold" },
     { name: "White", damage: "cold" }] } },
-  "Dwarf": {},
-  "Elf": { spellAbility: ["int", "wis", "cha"],
+  "Dwarf": { heights: { Medium: "4–5" },},
+  "Elf": { heights: { Medium: "5–6" }, spellAbility: ["int", "wis", "cha"],
     skill: { choose: 1, from: ["Insight", "Perception", "Survival"] },
     lineage: { label: "Elven Lineage", page: 190, options: [
       { name: "Drow", darkvision: 120, cantrips: ["Dancing Lights"], spells: { 3: "Faerie Fire", 5: "Darkness" } },
       { name: "High Elf", cantrips: ["Prestidigitation"], spells: { 3: "Detect Magic", 5: "Misty Step" },
         text: "You can swap Prestidigitation for another Wizard cantrip on a Long Rest." },
       { name: "Wood Elf", speed: 35, cantrips: ["Druidcraft"], spells: { 3: "Longstrider", 5: "Pass without Trace" } }] } },
-  "Gnome": { spellAbility: ["int", "wis", "cha"],
+  "Gnome": { heights: { Small: "3–4" }, spellAbility: ["int", "wis", "cha"],
     lineage: { label: "Gnomish Lineage", page: 191, options: [
       { name: "Forest Gnome", cantrips: ["Minor Illusion"], freeSpells: [{ name: "Speak with Animals", uses: "PB" }] },
       { name: "Rock Gnome", cantrips: ["Mending", "Prestidigitation"],
         text: "10 minutes of Prestidigitation make a Tiny clockwork device (AC 5, 1 HP)." }] } },
-  "Goliath": { lineage: { label: "Giant Ancestry", page: 192, options: [
+  "Goliath": { heights: { Medium: "7–8" }, lineage: { label: "Giant Ancestry", page: 192, options: [
     { name: "Cloud Giant", boon: "Cloud's Jaunt" }, { name: "Fire Giant", boon: "Fire's Burn" },
     { name: "Frost Giant", boon: "Frost's Chill" }, { name: "Hill Giant", boon: "Hill's Tumble" },
     { name: "Stone Giant", boon: "Stone's Endurance" }, { name: "Storm Giant", boon: "Storm's Thunder" }] } },
-  "Halfling": {},
-  "Human": { sizes: ["Medium", "Small"], skill: { choose: 1, from: "any" }, originFeat: true },
-  "Orc": {},
-  "Tiefling": { sizes: ["Medium", "Small"], spellAbility: ["int", "wis", "cha"], cantrips: ["Thaumaturgy"],
+  "Halfling": { heights: { Small: "2–3" },},
+  "Human": { heights: { Medium: "4–7", Small: "2–4" }, sizes: ["Medium", "Small"], skill: { choose: 1, from: "any" }, originFeat: true },
+  "Orc": { heights: { Medium: "6–7" },},
+  "Tiefling": { heights: { Medium: "4–7", Small: "3–4" }, sizes: ["Medium", "Small"], spellAbility: ["int", "wis", "cha"], cantrips: ["Thaumaturgy"],
     lineage: { label: "Fiendish Legacy", page: 197, options: [
       { name: "Abyssal", resistance: "poison", cantrips: ["Poison Spray"], spells: { 3: "Ray of Sickness", 5: "Hold Person" } },
       { name: "Chthonic", resistance: "necrotic", cantrips: ["Chill Touch"], spells: { 3: "False Life", 5: "Ray of Enfeeblement" } },
@@ -5386,6 +5398,7 @@ function renderSheet() {
       <div style="flex:1;min-width:140px">
         <b class="charname">${esc(ch.name)}</b>
         <div class="muted">${esc(clsLine)} · Level ${totalLevel(ch)}</div>
+        ${identityLine(ch) ? `<div class="muted identity">${esc(identityLine(ch))}</div>` : ""}
       </div>
       <div class="muted" style="text-align:right">Spell DC <b>${ctx.dc}</b><br>Spell atk <b>${fmtMod(ctx.spellMod + ctx.pb)}</b></div>
       <label class="inspo ${ch.state.inspiration ? "on" : ""}" title="Heroic Inspiration: reroll any die once, then it's gone">
@@ -5439,7 +5452,9 @@ function renderSheet() {
       <div class="langline"><b>Languages</b> ${ch.languages.length ? esc(ch.languages.join(", ")) : `<span class="muted">none — add in Edit → Character</span>`}</div>
     </div>
 
+    ${trainingCardHtml(ch)}
     </div><div class="col">
+    ${attacksCardHtml(ch)}
     ${featuresCardHtml(ch)}
 
     <div class="card">
@@ -6347,6 +6362,65 @@ function actionBlocked(ch, a) {
   if (+a.itemCharges > 0 && it && it.charges && chargesLeft(ch, it) < +a.itemCharges) return "no charges";
   return "";
 }
+// --- Official-sheet sections: size, identity, attacks table, training & proficiencies ---
+const SIZES = ["Tiny", "Small", "Medium", "Large", "Huge", "Gargantuan"];
+// Size: set by hand (Edit → Character), else chosen at creation, else the species' only size.
+function sizeOf(ch) {
+  if (ch.size) return ch.size;
+  if (ch.origin && ch.origin.size && SIZES.includes(ch.origin.size)) return ch.origin.size;
+  const sp = SPECIES_LIBRARY.find(x => x.name === sheetSpecies(ch));
+  return sp && SIZES.includes(sp.size) ? sp.size : "";
+}
+// "Wood Elf · Medium · Criminal" — what the sheet knows about who the character is.
+function identityLine(ch) {
+  const sp = sheetSpecies(ch), lin = sheetLineage(ch);
+  return [lin && sp ? `${lin.name}${/Elf|Gnome/.test(lin.name) ? "" : " " + sp}` : sp, sizeOf(ch), (ch.origin || {}).background].filter(Boolean).join(" · ");
+}
+// Weapon proficiencies in words: the first class's, the multiclass ones, Protector/Warden, feats.
+function weaponTrainingText(ch) {
+  const out = new Set(), oc = (ch.origin || {}).choices || {}, first = (ch.classes || [])[0];
+  const core = first && CLASS_CORE[first.cls];
+  if (core) {
+    if (core.weapons.simple) out.add("Simple weapons");
+    if (core.weapons.martial === true) out.add("Martial weapons");
+    else if (Array.isArray(core.weapons.martial)) out.add(`Martial weapons with ${core.weapons.martial.map(cap).join(" or ")}`);
+  }
+  for (const c of (ch.classes || []).slice(1)) if (/Martial weapons/.test((CLASS_INFO[c.cls] || {}).multiProfs || "")) out.add("Martial weapons");
+  if (oc["Divine Order"] === "Protector" || oc["Primal Order"] === "Warden") out.add("Martial weapons");
+  if ([...ch.actions, ...ch.options].some(x => featBaseName(x.name) === "Martial Weapon Training")) out.add("Martial weapons");
+  if (out.has("Martial weapons")) for (const x of [...out]) if (x.startsWith("Martial weapons with")) out.delete(x);
+  return [...out].join("; ");
+}
+function trainingCardHtml(ch) {
+  const t = armorTraining(ch);
+  if (!t && !(ch.classes || []).length) return "";
+  const has = k => !t || t.has(k);
+  const tools = (ch.equipment || []).filter(e => e.prof && !isArmorItem(e) && !libraryWeapon(itemKind(e))).map(e => e.name);
+  return `<div class="card"><h3>Equipment Training &amp; Proficiencies</h3>
+    <div class="trainrow"><span class="tlabel">Armor</span>${[["light", "Light"], ["medium", "Medium"], ["heavy", "Heavy"], ["shield", "Shields"]].map(([k, l]) =>
+      `<span class="tcheck ${has(k) ? "on" : ""}">${has(k) ? "◆" : "◇"} ${l}</span>`).join("")}</div>
+    <div class="trainrow"><span class="tlabel">Weapons</span><span>${esc(weaponTrainingText(ch) || "—")}</span></div>
+    <div class="trainrow"><span class="tlabel">Tools</span><span>${tools.length ? esc(tools.join(", ")) : `<span class="muted">none marked — tick "Proficient" on a tool in Equipment</span>`}</span></div>
+  </div>`;
+}
+// The official sheet's "Weapons & Damage Cantrips": attack bonus or DC and damage, with the
+// always-on options (a +1, a flaming weapon) included. Tap a row to use it.
+function attacksCardHtml(ch) {
+  const list = ch.actions.filter(a => (a.kind === "weapon" || (a.kind === "spell" && !a.spellLevel)) && (a.damage || []).length);
+  if (!list.length) return "";
+  const row = a => {
+    const sel = { opts: new Set(ch.options.filter(o => o.defaultOn && optionApplies(o, a) && partActive(ch, o)).map(o => o.id)), slotLevel: null, optSlots: {}, useFree: false };
+    const r = resolveSelection(ch, a, sel), ist = itemState(ch, itemOf(ch, a));
+    const hit = r.attackBonus !== null ? fmtMod(r.attackBonus) : r.save ? `DC ${r.save.dc} ${(r.save.ability || "").toUpperCase()}` : "—";
+    const dmg = r.damage.map(g => `${fmtTerms(g.terms)} ${g.type}`).join(" + ") || "—";
+    const w = a.kind === "weapon" ? weaponBaseOf(ch, a) : null;
+    const note = [w && hasMastery(ch, a) ? w.mastery : "", w ? (w.props.match(/\((\d+\/\d+)\)/) || [])[1] && `${w.props.match(/\((\d+\/\d+)\)/)[1]} ft` : "", ist.active ? "" : ist.why].filter(Boolean).join(" · ");
+    return `<button class="atkrow${ist.active ? "" : " inactive"}" onclick="openAction('${a.id}')"><span class="atk-n">${esc(a.name)}</span><b class="atk-b">${esc(hit)}</b><span class="atk-d">${esc(dmg)}</span><span class="atk-x muted">${esc(note)}</span></button>`;
+  };
+  return `<div class="card"><h3>Weapons &amp; Damage Cantrips</h3>
+    <div class="atkhead muted"><span class="atk-n">Name</span><span class="atk-b">Atk / DC</span><span class="atk-d">Damage &amp; type</span><span class="atk-x">Notes</span></div>
+    ${list.map(row).join("")}</div>`;
+}
 // #20: favorite actions as a strip on the sheet (★ in the Use dialog), in the actions' own order.
 function favoritesHtml(ch) {
   const favs = ch.actions.filter(a => a.favorite);
@@ -7198,6 +7272,7 @@ function editCharacterHtml(ch) {
       <label>Name <input type="text" class="wide" style="width:220px" value="${esc(ch.name)}" onchange="updChar('name',this.value)"></label>
       <label>Max HP <input type="number" value="${ch.maxHp}" onchange="updChar('maxHp',parseInt(this.value)||1)"></label>
       <label>Speed <input type="number" value="${ch.speed}" onchange="updChar('speed',parseInt(this.value)||30)"></label>
+      <label>Size <select onchange="updChar('size', this.value || undefined)"><option value="">${ch.size ? "— from species —" : `from species${sizeOf(ch) ? ": " + sizeOf(ch) : ""}`}</option>${SIZES.map(z => `<option ${ch.size === z ? "selected" : ""}>${z}</option>`).join("")}</select></label>
       ${multi ? "" : `<label>Hit die <select onchange="updChar('hitDie',this.value)">${["d6","d8","d10","d12"].map(d => `<option ${ch.hitDie === d ? "selected" : ""}>${d}</option>`).join("")}</select></label>`}
     </div>
     <div class="formrow">
@@ -8227,8 +8302,9 @@ function crSpecies(d) {
   let out = `<h3>Species</h3>${crChips(SPECIES_LIBRARY.map(s => s.name), d.species, "crPickSpecies")}`;
   const sp = SPECIES_LIBRARY.find(s => s.name === d.species), sc = SPECIES_CHOICES[d.species];
   if (!sp) return out;
-  out += `<div class="hint">${esc(sp.size)} · Speed ${sp.speed} ft · traits: ${esc(sp.traits.map(t => t.name).join(", "))} · PHB p. ${sp.page}</div>`;
-  if (sc.sizes) out += `<h3>Size</h3>${crSeg(sc.sizes.map(s => [s, s]), d.size, "crPickSize")}`;
+  const hgt = sc.heights || {}, sizeText = Object.entries(hgt).map(([z, h]) => `${z} (about ${h} feet tall)`).join(" or ") || sp.size;
+  out += `<div class="hint">${esc(sizeText)} · Speed ${sp.speed} ft · traits: ${esc(sp.traits.map(t => t.name).join(", "))} · PHB p. ${sp.page}</div>`;
+  if (sc.sizes) out += `<h3>Size</h3>${crSeg(sc.sizes.map(s => [s, hgt[s] ? `${s} · ${hgt[s]} ft` : s]), d.size, "crPickSize")}`;
   if (sc.lineage) {
     out += `<h3>${esc(sc.lineage.label)} <span class="muted">p. ${sc.lineage.page}</span></h3><div class="crlist">${sc.lineage.options.map(o => {
       const bits = [o.speed && `Speed ${o.speed} ft`, o.darkvision && `Darkvision ${o.darkvision} ft`, o.resistance && `Resistance to ${o.resistance}`,

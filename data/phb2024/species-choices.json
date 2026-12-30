@@ -1,5 +1,9 @@
 {
   "Aasimar": {
+    "heights": {
+      "Medium": "4–7",
+      "Small": "2–4"
+    },
     "sizes": [
       "Medium",
       "Small"
@@ -10,6 +14,9 @@
     "cantripAbility": "cha"
   },
   "Dragonborn": {
+    "heights": {
+      "Medium": "5–7"
+    },
     "lineage": {
       "label": "Draconic Ancestry",
       "page": 187,
@@ -57,8 +64,15 @@
       ]
     }
   },
-  "Dwarf": {},
+  "Dwarf": {
+    "heights": {
+      "Medium": "4–5"
+    }
+  },
   "Elf": {
+    "heights": {
+      "Medium": "5–6"
+    },
     "spellAbility": [
       "int",
       "wis",
@@ -113,6 +127,9 @@
     }
   },
   "Gnome": {
+    "heights": {
+      "Small": "3–4"
+    },
     "spellAbility": [
       "int",
       "wis",
@@ -146,6 +163,9 @@
     }
   },
   "Goliath": {
+    "heights": {
+      "Medium": "7–8"
+    },
     "lineage": {
       "label": "Giant Ancestry",
       "page": 192,
@@ -177,8 +197,16 @@
       ]
     }
   },
-  "Halfling": {},
+  "Halfling": {
+    "heights": {
+      "Small": "2–3"
+    }
+  },
   "Human": {
+    "heights": {
+      "Medium": "4–7",
+      "Small": "2–4"
+    },
     "sizes": [
       "Medium",
       "Small"
@@ -189,8 +217,16 @@
     },
     "originFeat": true
   },
-  "Orc": {},
+  "Orc": {
+    "heights": {
+      "Medium": "6–7"
+    }
+  },
   "Tiefling": {
+    "heights": {
+      "Medium": "4–7",
+      "Small": "3–4"
+    },
     "sizes": [
       "Medium",
       "Small"

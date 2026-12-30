@@ -803,6 +803,26 @@ setTimeout(() => {
     let d100ok = true; for (let k = 0; k < 50; k++) { w.rollQuickDie(100, null); const v = +G(`DICEPOOL.rolls[0]`); d100ok = d100ok && v >= 1 && v <= 100; w.finishDicePool(); }
     check("d100 rolls 1–100", d100ok);
 
+    // creation: the species' rough height
+    w.menuAction("new"); w.crGo(G(`CR_STEPS.findIndex(s => s.key === "species")`)); w.crPickSpecies("Tiefling");
+    check("creation: Tiefling 'Medium (about 4–7 feet tall) or Small (about 3–4 feet tall)', size buttons with feet",
+      /Medium \(about 4–7 feet tall\) or Small \(about 3–4 feet tall\)/.test(d.querySelector("#modalRoot").textContent) && [...d.querySelectorAll("#modalRoot .seg button")].some(b => b.textContent === "Small · 3–4 ft"));
+    w.closeModal();
+
+    // official-sheet sections on the sheet
+    G(`DB.currentId = DB.characters.find(c => c.name.startsWith("Sylas")).id; UI.tab = "sheet"; render()`);
+    const card = title => [...d.querySelectorAll("#view-sheet .card")].find(c => (c.querySelector("h3") || {}).textContent === title);
+    const atk = card("Weapons & Damage Cantrips");
+    const bowRowEl = atk && [...atk.querySelectorAll(".atkrow")].find(r => /Shortbow/.test(r.textContent));
+    check("Weapons & Damage Cantrips: Shortbow +7, 1d6 + 4 piercing", !!bowRowEl && bowRowEl.querySelector(".atk-b").textContent === "+7" && /1d6 \+ 4 piercing/.test(bowRowEl.querySelector(".atk-d").textContent), bowRowEl && bowRowEl.textContent);
+    const tr = card("Equipment Training & Proficiencies");
+    check("Training: Light ◆, Heavy ◇, Rogue weapons, tools from PROF items", !!tr && /◆ Light/.test(tr.textContent) && /◇ Heavy/.test(tr.textContent) && /Martial weapons with Finesse or Light/.test(tr.textContent));
+    bowRowEl.click();
+    check("tapping an attack row opens it", G("UI.modal && UI.modal.actionId") === G(`currentChar().actions.find(a => a.name === "Shortbow").id`)); w.closeModal();
+    G(`UI.tab = "edit"; UI.editTab = "character"; render()`); w.updChar("size", "Small"); G(`UI.tab = "sheet"; render()`);
+    check("Edit → Character: Size → shown on the name card", /Small/.test(d.querySelector("#view-sheet .namecard").textContent));
+    G(`delete currentChar().size; saveDB(); render()`);
+
     // phase 5: dice, prepared line, audit
     w.menuAction("new"); go("abilities"); w.crPickMethod("roll"); w.crRoll();
     check("4d6: six rolls of four dice, the lowest struck", modal().querySelectorAll(".crroll").length === 6 && modal().querySelectorAll(".die.dropped").length === 6 && modal().querySelector(".crdice.fresh"));

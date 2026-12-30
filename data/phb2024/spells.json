@@ -587,7 +587,18 @@
     "description": "Up to three creatures add 1d4 to attack rolls and saving throws.",
     "procedure": "No roll to cast. Each blessed creature adds 1d4 to every attack roll and saving throw until the spell ends.",
     "effect": {
-      "modifiers": [],
+      "modifiers": [
+        {
+          "target": "attack.all",
+          "op": "dice",
+          "value": "1d4"
+        },
+        {
+          "target": "save.all",
+          "op": "dice",
+          "value": "1d4"
+        }
+      ],
       "note": "Add 1d4 to your attack rolls and saving throws."
     }
   },

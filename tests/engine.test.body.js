@@ -681,6 +681,7 @@ const lineageSpells = Object.values(SPECIES_CHOICES).flatMap(ch => [
 const noSpell = lineageSpells.filter(n => !spellNames.has(n));
 check("every species/lineage spell is in SPELL_LIBRARY", noSpell.length === 0, JSON.stringify(noSpell));
 check("every species has a choices entry", SPECIES_LIBRARY.every(s => SPECIES_CHOICES[s.name]));
+check("every species has a height for each size it offers", SPECIES_LIBRARY.every(s => (SPECIES_CHOICES[s.name].sizes || [s.size]).every(z => /^\d–\d$/.test((SPECIES_CHOICES[s.name].heights || {})[z] || ""))));
 check("Dragonborn ancestry: 10 dragons", SPECIES_CHOICES.Dragonborn.lineage.options.length === 10 && SPECIES_CHOICES.Dragonborn.lineage.options.every(o => DAMAGE_TYPES.includes(o.damage)));
 check("Wood Elf: Speed 35, Druidcraft, Longstrider at 3", (o => o.speed === 35 && o.cantrips[0] === "Druidcraft" && o.spells[3] === "Longstrider")(SPECIES_CHOICES.Elf.lineage.options.find(o => o.name === "Wood Elf")));
 check("Faerie Fire and Hellish Rebuke added", spellNames.has("Faerie Fire") && spellNames.has("Hellish Rebuke"));
@@ -904,6 +905,17 @@ check("multiclass Rogue 1: skill, 2 Expertise, Thieves' Cant + 1 language", vm.c
   const f3 = mk("Fighter", 3); f3.masteries = ["Longsword", "Shortbow", "Greatsword"];
   check("level-up Fighter 4: one more mastery", validateLevelUp(f3, "Fighter", Object.assign(emptyLevelUp(), { feat: "Ability Score Improvement", abilities: { str: 2 } })).ctx.masteryNeed === 1);
   check("audit: masteries not chosen → warning", auditCharacter(mk("Rogue", 3)).some(x => x.area === "Weapon Mastery" && x.level === "warn"));
+}
+
+// Official-sheet sections: size, identity, weapon training
+{
+  const e = buildCharacter(elf());
+  check("size: the Wood Elf is Medium; identity line 'Wood Elf · Medium · Criminal'", sizeOf(e) === "Medium" && identityLine(e) === "Wood Elf · Medium · Criminal", identityLine(e));
+  const h = buildCharacter(Object.assign(emptyDraft(), { name: "H", cls: "Fighter", species: "Human", size: "Small", background: "Soldier" }));
+  check("size: chosen at creation (Small Human), set by hand wins", sizeOf(h) === "Small" && (h.size = "Medium", sizeOf(h) === "Medium"));
+  check("weapon training: Rogue 'Simple weapons; Martial weapons with Finesse or Light'", weaponTrainingText(e) === "Simple weapons; Martial weapons with Finesse or Light", weaponTrainingText(e));
+  const mc = JSON.parse(JSON.stringify(e)); mc.classes.push({ cls: "Ranger", subclass: "", level: 1 });
+  check("…plus a Ranger level: 'Simple weapons; Martial weapons'", weaponTrainingText(mc) === "Simple weapons; Martial weapons");
 }
 
 // Every class at level 1: standard array by class, option A, a Dwarf Soldier.
