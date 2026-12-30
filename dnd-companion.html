@@ -8,6 +8,23 @@
      browser just ignores the manifest and the app works exactly as before. -->
 <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<script data-boot>
+/* Theme before the first paint (#66). The choice ("system", "light" or "dark", DB.settings.theme) is
+   mirrored in its own small localStorage key so this needn't parse the whole store; applyTheme() in the
+   main script keeps both in step. Keep the attribute on this tag: tests/run.sh extracts the bare one. */
+(function () {
+  var t = "system";
+  try { t = localStorage.getItem("dnd-companion-theme") || "system"; } catch (e) {}
+  var os = !!(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+  var scheme = t === "dark" || (t !== "light" && os) ? "dark" : "light";
+  document.documentElement.setAttribute("data-theme", scheme);
+  document.documentElement.classList.add("theme-switching");   // no transitions until the app has drawn once
+  if (t === "light" || t === "dark") {
+    var bars = document.querySelectorAll('meta[name="theme-color"]');
+    for (var i = 0; i < bars.length; i++) bars[i].setAttribute("content", scheme === "dark" ? "#000000" : "#f2f2f7");
+  }
+})();
+</script>
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -22,7 +39,7 @@
    Variable names are shared with inline styles in §7 — keep them.
    ============================================================ */
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --font: system-ui, -apple-system, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
   --display: var(--font);           /* swap for a serif here to bring the fantasy feel back to titles */
   --serif: var(--font);             /* legacy name, still referenced below */
@@ -48,28 +65,33 @@
   --radius: 14px;
   --hdr-h: calc(56px + env(safe-area-inset-top));
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #000000;
-    --bg2: rgba(118,118,128,.24);
-    --card: #1c1c1e;
-    --ink: #f2f2f7;
-    --ink-soft: rgba(235,235,245,.6);
-    --line: rgba(84,84,88,.55);
-    --line-strong: rgba(120,120,128,.6);
-    --accent: #ff6b63;
-    --accent-soft: rgba(255,107,99,.16);
-    --gold: #e3b341;
-    --gold-bright: #f0c75e;
-    --good: #30d158;
-    --warn: #ff9f0a;
-    --pip-empty: rgba(120,120,128,.4);
-    --chrome: rgba(30,30,32,.72);
-    --chrome-edge: rgba(255,255,255,.08);
-    --scrim: rgba(0,0,0,.5);
-    --shadow: none;
-  }
+/* Dark (#66): one set of rules. <html data-theme> holds the resolved scheme — "dark" for the Dark choice,
+   or for System while the OS is dark (set before the first paint by the boot script in <head>, kept up
+   to date by applyTheme). Every dark override in this file keys on [data-theme=dark], never on the media query. */
+:root[data-theme=dark] {
+  color-scheme: dark;
+  --bg: #000000;
+  --bg2: rgba(118,118,128,.24);
+  --card: #1c1c1e;
+  --ink: #f2f2f7;
+  --ink-soft: rgba(235,235,245,.6);
+  --line: rgba(84,84,88,.55);
+  --line-strong: rgba(120,120,128,.6);
+  --accent: #ff6b63;
+  --accent-soft: rgba(255,107,99,.16);
+  --gold: #e3b341;
+  --gold-bright: #f0c75e;
+  --good: #30d158;
+  --warn: #ff9f0a;
+  --pip-empty: rgba(120,120,128,.4);
+  --chrome: rgba(30,30,32,.72);
+  --chrome-edge: rgba(255,255,255,.08);
+  --scrim: rgba(0,0,0,.5);
+  --shadow: none;
 }
+/* while the scheme is being applied (start-up, a switch in the menu) nothing fades: buttons and bars would
+   lag behind the rest, and Reduce Motion's 1 ms transitions would briefly show the old colours */
+:root.theme-switching *, :root.theme-switching *::before, :root.theme-switching *::after { transition: none !important; }
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 html { -webkit-text-size-adjust: 100%; }
 body {
@@ -185,7 +207,7 @@ main { max-width: 860px; margin: 0 auto; padding: 16px; transform-origin: 50% 0;
 .pill.action   { background: var(--accent-soft); color: var(--accent); }
 .pill.bonus    { background: rgba(52,168,83,.14); color: var(--good); }
 .pill.reaction { background: rgba(10,132,255,.13); color: #0a6bd6; }
-@media (prefers-color-scheme: dark) { .pill.reaction { color: #64b5ff; } }
+[data-theme=dark] .pill.reaction { color: #64b5ff; }
 
 /* press feedback lands on pointer-down and is instant; release eases back */
 .btn, .chip, .econ, .stepper button, .pip, .actionitem, nav.tabs button, #menuBtn, .eqdel, .rowmove button {
@@ -201,7 +223,7 @@ main { max-width: 860px; margin: 0 auto; padding: 16px; transform-origin: 50% 0;
   font-weight: 600; font-size: 16px; letter-spacing: -.01em;
 }
 .btn.primary { background: var(--accent); color: #fff; }
-@media (prefers-color-scheme: dark) { .btn.primary { color: #1c0705; } }
+[data-theme=dark] .btn.primary { color: #1c0705; }
 .btn.small { padding: 5px 12px; min-height: 32px; font-size: 14px; border-radius: 9px; }
 .btn.danger { color: var(--accent); background: var(--accent-soft); }
 .btn:disabled { opacity: .4; cursor: not-allowed; }
@@ -581,7 +603,7 @@ details.editgroup > summary .count { font-weight: 500; opacity: .7; }
 .dlg-btns.stacked .dlg-btn.cancel { order: 9; }
 .dlg-btn.bold { font-weight: 600; }
 .dlg-btn.danger { color: #ff3b30; }
-@media (prefers-color-scheme: dark) { .dlg-btn.danger { color: #ff453a; } }
+[data-theme=dark] .dlg-btn.danger { color: #ff453a; }
 .dlg-btn:active { background: var(--bg2); }
 .dlg-btn:focus-visible { outline: none; background: var(--accent-soft); }
 .dlg-btns.hasdanger .dlg-btn.cancel { color: var(--ink); }   /* safe = neutral, destructive = red */
@@ -779,7 +801,7 @@ label.btn input[type=file] { display: none; }
 .itempart .grow { flex: 1; }
 .cb-tag.fx { background: rgba(10,132,255,.12); color: #0a6bd6; }
 .cb-tag.fx button { font: inherit; font-size: 11px; margin-left: 4px; padding: 0 2px; color: inherit; opacity: .7; }
-@media (prefers-color-scheme: dark) { .cb-tag.fx { color: #64b5ff; } }
+[data-theme=dark] .cb-tag.fx { color: #64b5ff; }
 .fxrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; box-shadow: 0 .5px 0 var(--line); }
 .fxadd summary { cursor: pointer; font-size: 14px; font-weight: 600; color: var(--accent); margin-top: 8px; }
 .crabil td { text-align: center; } .crabil td:first-child { text-align: left; }
@@ -813,6 +835,9 @@ code { background: var(--bg2); border-radius: 5px; padding: 0 5px; font-size: 13
 #menuPanel button + button { box-shadow: inset 0 .5px 0 var(--line); }
 #menuPanel button:active { background: var(--bg2); }
 #menuPanel button[data-menu=delete] { color: var(--accent); }
+#menuPanel .menutheme { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 10px 9px 16px; box-shadow: inset 0 .5px 0 var(--line); }
+#menuPanel .seg button { display: inline-block; width: auto; padding: 5px 10px; font-size: 14px; box-shadow: none; }
+#menuPanel .seg button.on { box-shadow: 0 1px 3px rgba(0,0,0,.12); }
 .hidden { display: none !important; }
 
 /* ============================================================
@@ -850,6 +875,9 @@ code { background: var(--bg2); border-radius: 5px; padding: 0 5px; font-size: 13
     <button data-menu="import">⬆ Import file</button>
     <button data-menu="paste">📋 Import pasted text</button>
     <button data-menu="delete">✕ Delete character</button>
+    <div class="menutheme"><span>Appearance</span><div class="seg" id="themeSeg" role="group" aria-label="Appearance">
+      <button data-theme-pick="system" onclick="setTheme('system')">System</button><button data-theme-pick="light" onclick="setTheme('light')">Light</button><button data-theme-pick="dark" onclick="setTheme('dark')">Dark</button>
+    </div></div>
   </div>
 </header>
 
@@ -3910,7 +3938,11 @@ function passivePerception(ch) {
   return 10 + st.total + 5 * st.roll;
 }
 
-function saveDB() { localStorage.setItem(STORE_KEY, JSON.stringify(DB)); if (typeof scheduleBackup === "function") scheduleBackup(); }
+function saveDB() {
+  localStorage.setItem(STORE_KEY, JSON.stringify(DB));
+  if (typeof scheduleBackup === "function") scheduleBackup();
+  if (typeof schedulePortraitMove === "function") schedulePortraitMove();   // #67: inline portraits → IndexedDB
+}
 
 function loadDB() {
   try {
@@ -5668,7 +5700,7 @@ function renderSheet() {
     ${backupBannerHtml()}
     ${combatBarHtml(ch)}
     <div class="card namecard">
-      ${ch.portrait ? `<img class="portrait" src="${ch.portrait}" alt="Portrait of ${esc(ch.name)}">` : `<div class="portrait placeholder">⚔️</div>`}
+      ${portraitHtml(ch, "portrait") || `<div class="portrait placeholder">⚔️</div>`}
       <div style="flex:1;min-width:140px">
         <b class="charname">${esc(ch.name)}</b>
         <div class="muted">${esc(clsLine)} · Level ${totalLevel(ch)}</div>
@@ -7936,11 +7968,11 @@ function editCharacterHtml(ch) {
     <div class="hint">Armor Class ${computeStat(ch, "ac").total} comes from what you wear: tick <b>WORN</b> on an armor or Shield in the sheet's Equipment card.
       Magic armor bonuses, rings and house rules go in as Options (target "Armor Class").${armorNotes(ch).length ? " " + armorNotes(ch).map(esc).join(" ") : ""}</div>
     <div class="formrow" style="align-items:center">
-      ${ch.portrait ? `<img class="portrait editpreview" src="${ch.portrait}" alt="Portrait">` : ""}
+      ${portraitHtml(ch, "portrait editpreview")}
       <label>Portrait <input type="file" accept="image/*" onchange="setPortraitFile(this.files[0])"></label>
       ${ch.portrait ? `<button class="btn small danger" onclick="updChar('portrait',null)">remove</button>` : ""}
     </div>
-    <div class="hint">Images are shrunk and stored inside the character (they travel along on export).</div>
+    <div class="hint">Pictures are shrunk and kept in this browser's picture store, not in the character data (so they don't fill its storage); exports and backups carry them along.</div>
   </fieldset>
   <fieldset><legend>Classes</legend>
     ${ch.classes.map((c, i) => `<div class="formrow">
@@ -8039,6 +8071,15 @@ function addLanguage(name) {
 }
 function removeLanguage(i) { currentChar().languages.splice(i, 1); saveDB(); renderEdit(); }
 function updChar(f, v) { currentChar()[f] = v; saveDB(); if (f === "name") render(); else renderEdit(); }
+// The shrunk picture as a data URI: JPEG (small), unless it has see-through pixels — JPEG would turn
+// them black — then WebP, or PNG where the browser can't write WebP (Safari).
+function portraitDataUrl(canvas, g) {
+  let alpha = false;
+  try { const px = g.getImageData(0, 0, canvas.width, canvas.height).data; for (let i = 3; i < px.length; i += 4) if (px[i] < 250) { alpha = true; break; } } catch (e) { /* tainted: treat as opaque */ }
+  if (!alpha) return canvas.toDataURL("image/jpeg", 0.8);
+  const webp = canvas.toDataURL("image/webp", 0.85);
+  return /^data:image\/webp/.test(webp) ? webp : canvas.toDataURL("image/png");
+}
 function setPortraitFile(file) {
   if (!file) return;
   const img = new Image();
@@ -8048,10 +8089,11 @@ function setPortraitFile(file) {
     const canvas = document.createElement("canvas");
     canvas.width = Math.round(img.width * scale);
     canvas.height = Math.round(img.height * scale);
-    canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
-    currentChar().portrait = canvas.toDataURL("image/jpeg", 0.78);
+    const g = canvas.getContext("2d");
+    g.drawImage(img, 0, 0, canvas.width, canvas.height);
+    currentChar().portrait = portraitDataUrl(canvas, g);
     URL.revokeObjectURL(img.src);
-    saveDB(); renderEdit();
+    saveDB(); renderEdit();                                       // saveDB moves it into IndexedDB (#67)
   };
   img.onerror = () => { showToast("Couldn't read that image."); URL.revokeObjectURL(img.src); };
   img.src = URL.createObjectURL(file);
@@ -10127,16 +10169,78 @@ function takeMaps(maps) {
 // A character as exported: with its map pictures.
 function withMapImages(ch) { const m = mapsOf([ch]); return Object.keys(m).length ? Object.assign({}, ch, { mapImages: m }) : ch; }
 // Delete pictures nobody refers to any more — not a character, not a snapshot.
-async function sweepMaps() {
+// Pure: the "map:" / "portrait:" keys nobody uses — not a character, not a snapshot, not a portrait stored
+// this session (`fresh`: the mover may have written it a moment before the character points at it).
+function picturesToSweep(keys, chars, snaps, fresh) {
+  const all = [...(chars || []), ...(snaps || []).flatMap(s => (s && s.characters) || [])];
+  const maps = new Set(mapIdsIn(all)), pics = new Set([...portraitIdsIn(all), ...(fresh || [])]);
+  return (keys || []).filter(k => typeof k === "string" && (k.startsWith("map:") ? !maps.has(k.slice(4)) : k.startsWith("portrait:") && !pics.has(k.slice(9))));
+}
+async function sweepPictures() {
   try {
     const db = await idb();
     const keys = await new Promise(ok => { const r = db.transaction("kv").objectStore("kv").getAllKeys(); r.onsuccess = () => ok(r.result || []); r.onerror = () => ok([]); });
     const snaps = (await idbGet("snapshots")) || [];
-    const keep = new Set([...mapIdsIn(DB.characters), ...snaps.flatMap(s => mapIdsIn(s.characters))]);
-    const gone = keys.filter(k => typeof k === "string" && k.startsWith("map:") && !keep.has(k.slice(4)));
+    const gone = picturesToSweep(keys, DB.characters, snaps, PORTRAITS.fresh);
     if (gone.length) await new Promise(ok => { const tx = db.transaction("kv", "readwrite"); gone.forEach(k => tx.objectStore("kv").delete(k)); tx.oncomplete = tx.onerror = () => ok(); });
     return gone.length;
   } catch (e) { return 0; }
+}
+
+// --- Portraits (#67) ---------------------------------------------------------------------------
+// Like map pictures, a portrait lives in IndexedDB ("portrait:<id>") and in PORTRAITS.cache while the app
+// runs; the character keeps "pic:<id>" in ch.portrait. A data URI there is still valid — old data, imports,
+// a fresh upload, or a browser without IndexedDB: after each save, movePortraits() moves it over, but only
+// once IndexedDB has taken it (no IndexedDB = it stays inline, as before). Everything that leaves the device
+// carries the picture inline again (withPortrait), so files stay readable by older versions of the app;
+// daily snapshots keep the reference (the sweep keeps what they use). No schema bump: both forms are valid.
+const PORTRAITS = { cache: {}, loaded: true, ready: Promise.resolve(0), moving: false, noIdb: false, fresh: new Set() };
+const PIC_REF = /^pic:([A-Za-z0-9_-]{1,40})$/;
+const isImageData = v => typeof v === "string" && /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(v);
+function portraitId(ch) { const m = PIC_REF.exec(typeof (ch && ch.portrait) === "string" ? ch.portrait : ""); return m ? m[1] : null; }
+function portraitIdsIn(chars) { const ids = new Set(); for (const c of chars || []) { const id = portraitId(c); if (id) ids.add(id); } return [...ids]; }
+// What an <img src> may show: an image data URI (inline or from the store), else "" (no portrait / not loaded).
+function portraitSrc(ch) {
+  const p = ch && ch.portrait;
+  if (isImageData(p)) return p;
+  const id = portraitId(ch);
+  return (id && PORTRAITS.cache[id]) || "";
+}
+function portraitHtml(ch, cls) {
+  const src = portraitSrc(ch);
+  if (src) return `<img class="${cls}" src="${esc(src)}" alt="Portrait of ${esc(ch.name)}">`;
+  return portraitId(ch) && !PORTRAITS.loaded ? `<div class="${cls} placeholder"></div>` : "";   // still loading: no ⚔️ flash
+}
+function loadPortraits() {
+  const want = portraitIdsIn(DB.characters).filter(id => !PORTRAITS.cache[id]);
+  PORTRAITS.loaded = !want.length;
+  PORTRAITS.ready = Promise.all(want.map(id => idbGet("portrait:" + id).then(v => { if (isImageData(v)) PORTRAITS.cache[id] = v; }, () => {})))
+    .then(() => { PORTRAITS.loaded = true; return want.length; });
+  return PORTRAITS.ready;
+}
+// A character as it leaves the device (export, copy as text, backup file): the picture inline.
+function withPortrait(ch) { const id = portraitId(ch); return id && PORTRAITS.cache[id] ? Object.assign({}, ch, { portrait: PORTRAITS.cache[id] }) : ch; }
+// After a save: inline pictures into IndexedDB (soon, once; nothing to do = nothing scheduled).
+function schedulePortraitMove() {
+  if (PORTRAITS.moving || PORTRAITS.noIdb || !DB || !DB.characters.some(c => isImageData(c.portrait))) return;
+  PORTRAITS.moving = true;
+  setTimeout(() => movePortraits().catch(() => 0).then(() => { PORTRAITS.moving = false; }), 0);
+}
+async function movePortraits() {
+  const refs = new Map(); let moved = 0;
+  for (const ch of DB.characters) {
+    const data = ch.portrait;
+    if (!isImageData(data)) continue;
+    let ref = refs.get(data);                                     // the same picture twice (a duplicate) = one entry
+    if (!ref) {
+      const id = uid();
+      if ((await idbSet("portrait:" + id, data).catch(() => false)) !== true) { PORTRAITS.noIdb = true; break; }   // stays inline
+      PORTRAITS.cache[id] = data; PORTRAITS.fresh.add(id); ref = "pic:" + id; refs.set(data, ref);
+    }
+    if (ch.portrait === data) { ch.portrait = ref; moved++; }      // unless it changed meanwhile
+  }
+  if (moved) saveDB();
+  return moved;
 }
 // A picked image file → scaled down to MAP_MAX, JPEG.
 function setMapFile(placeId, file) {
@@ -10374,8 +10478,10 @@ function mapRemovePin(pinId) {
 const BACKUP = { timer: 0, handle: null, status: "", lastWrite: 0 };
 const SNAPSHOT_KEEP = 10;
 // With the map pictures (a file); snapshots inside the browser leave them out — they are in IndexedDB already.
-function backupPayload(noMaps) {
-  const out = { app: "dnd-companion", version: DB.version, savedAt: new Date().toISOString(), characters: DB.characters, settings: DB.settings };
+// noMaps: without the map pictures (snapshots, copy as text); snapshot: keep portraits as references (#67),
+// everything else carries them inline.
+function backupPayload(noMaps, snapshot) {
+  const out = { app: "dnd-companion", version: DB.version, savedAt: new Date().toISOString(), characters: snapshot ? DB.characters : DB.characters.map(withPortrait), settings: DB.settings };
   if (!noMaps) { const m = mapsOf(DB.characters); if (Object.keys(m).length) out.maps = m; }
   return out;
 }
@@ -10415,7 +10521,7 @@ function backupBannerHtml() {
     <span class="btnrow" style="display:inline-flex;margin-left:6px"><button class="btn small primary" onclick="saveBackupNow()">Save backup</button><button class="btn small" onclick="snoozeBackup()">Later</button></span></div>`;
 }
 // Pictures a restored snapshot refers to are still in IndexedDB: load them, then redraw.
-function afterMapsChange() { loadMaps().then(() => { if (UI.tab === "journal") renderJournal(); }); }
+function afterMapsChange() { loadMaps().then(() => { if (UI.tab === "journal") renderJournal(); }); loadPortraits().then(n => { if (n) render(); }); }
 // Restore: replace everything, or only add the characters this browser doesn't have.
 function restoreBackup(text, mode) {
   let data;
@@ -10428,6 +10534,7 @@ function restoreBackup(text, mode) {
   if (mode === "replace") {
     DB.characters = list; DB.currentId = list[0].id;
     if (data.settings) DB.settings = Object.assign({}, DB.settings, data.settings, { lastBackup: DB.settings.lastBackup });
+    applyTheme();
   } else {
     const have = new Set(DB.characters.map(c => c.id));
     const add = list.filter(c => !have.has(c.id));
@@ -10468,7 +10575,7 @@ function rotateSnapshots(list, snap) {
   return [snap, ...(list || []).filter(s => s.savedAt.slice(0, 10) !== day)].slice(0, SNAPSHOT_KEEP);
 }
 async function takeSnapshot() {
-  try { await idbSet("snapshots", rotateSnapshots(await idbGet("snapshots"), backupPayload(true))); } catch (e) { /* no IndexedDB */ }
+  try { await idbSet("snapshots", rotateSnapshots(await idbGet("snapshots"), backupPayload(true, true))); } catch (e) { /* no IndexedDB */ }
 }
 async function restoreSnapshot(i) {
   const list = await idbGet("snapshots").catch(() => null);
@@ -10520,6 +10627,14 @@ async function initBackups() {
 }
 
 function openBackups() { UI.modal = { kind: "backups" }; renderBackups(); }
+// Where things are kept (#67): the characters in localStorage (about 5 MB for everything), pictures apart.
+function storageLine() {
+  let kb = 0; try { kb = Math.max(1, Math.round((localStorage.getItem(STORE_KEY) || "").length / 1024)); } catch (e) {}
+  const pics = portraitIdsIn(DB.characters).length, inline = DB.characters.filter(c => isImageData(c.portrait)).length, maps = mapIdsIn(DB.characters).length;
+  const sep = [pics && `${pics} portrait${pics === 1 ? "" : "s"}`, maps && `${maps} map picture${maps === 1 ? "" : "s"}`].filter(Boolean).join(" and ");
+  return `Characters and journals take ${kb} KB of the browser's roughly 5 MB${sep ? `; ${sep} ${pics + maps === 1 ? "is" : "are"} stored separately (IndexedDB)` : ""}.`
+    + (inline ? ` ${inline} portrait${inline === 1 ? " is" : "s are"} still inside the character data${PORTRAITS.noIdb ? " — this browser doesn't offer a separate picture store" : ""}.` : "");
+}
 async function renderBackups() {
   if (!UI.modal || UI.modal.kind !== "backups") return;
   const snaps = await idbGet("snapshots").catch(() => null) || [];
@@ -10540,7 +10655,7 @@ async function renderBackups() {
          <div class="btnrow"><button class="btn" onclick="chooseBackupFile()">Choose a backup file…</button></div>`)
       : `<div class="hint">Not possible in this browser${iphone ? " (iPhone and iPad don't let web apps write files on their own)" : ""} — Chrome or Edge on a computer can. Here, save a backup after each session; the app reminds you.</div>`}
     ${iphone ? `<div class="hint">📱 <b>iPhone tip:</b> add the app to the Home Screen (Share → Add to Home Screen). Safari deletes the data of websites you haven't opened for 7 days; Home Screen apps are spared.</div>` : ""}
-    <div class="hint">Storage: ${BACKUP.persisted ? "✓ the browser keeps this data (persistent)" : "the browser may clear this data when space runs low"}.</div>
+    <div class="hint">Storage: ${BACKUP.persisted ? "✓ the browser keeps this data (persistent)" : "the browser may clear this data when space runs low"}. ${storageLine()}</div>
     <h3 style="margin-top:12px">Snapshots in this browser</h3>
     <div class="hint">One per day, the last ${SNAPSHOT_KEEP} days — to undo a mistake (a deleted character). They're gone too if the browser data is cleared.</div>
     ${snaps.length ? snaps.map((s, i) => `<div class="itempart"><span class="grow">${esc(new Date(s.savedAt).toLocaleString())} · ${s.characters.length} character${s.characters.length === 1 ? "" : "s"}</span><button class="btn small" onclick="restoreSnapshot(${i})">Go back to this</button></div>`).join("") : `<div class="hint">None yet.</div>`}
@@ -10551,6 +10666,30 @@ async function renderBackups() {
     </div>
     <div class="btnrow" style="margin-top:14px"><button class="btn" onclick="closeModal()">Close</button></div>`);
 }
+
+/* ---------------- THEME (#66) ---------------- */
+// DB.settings.theme = "system" (default: follow the OS) | "light" | "dark". The resolved scheme sits on
+// <html data-theme> — CSS keys every dark rule on [data-theme=dark] — and THEME_KEY mirrors the choice for
+// the boot script in <head>, which sets it before the first paint.
+const THEME_KEY = "dnd-companion-theme";
+const THEME_BAR = { light: "#f2f2f7", dark: "#000000" };      // theme-color = the page background (--bg)
+function themeChoice(settings) { const t = (settings || {}).theme; return t === "light" || t === "dark" ? t : "system"; }
+function resolveTheme(choice, osDark) { return choice === "dark" || (choice === "system" && !!osDark) ? "dark" : "light"; }   // pure
+const osPrefersDark = () => typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: dark)").matches;
+function applyTheme() {
+  if (typeof document === "undefined" || !DB) return;
+  const choice = themeChoice(DB.settings), scheme = resolveTheme(choice, osPrefersDark()), root = document.documentElement;
+  root.classList.add("theme-switching");                        // switch without transitions …
+  root.setAttribute("data-theme", scheme);
+  void getComputedStyle(root).color;                            // … applied now
+  setTimeout(() => root.classList.remove("theme-switching"), 50);
+  // the browser picks a theme-color by its media query: with a fixed choice both say the same colour
+  document.querySelectorAll('meta[name="theme-color"]').forEach(m =>
+    m.setAttribute("content", THEME_BAR[choice === "system" ? (/dark/.test(m.getAttribute("media") || "") ? "dark" : "light") : scheme]));
+  document.querySelectorAll("#themeSeg button").forEach(b => { const on = b.dataset.themePick === choice; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
+  try { if (localStorage.getItem(THEME_KEY) !== choice) localStorage.setItem(THEME_KEY, choice); } catch (e) { /* private mode: the boot script falls back to System */ }
+}
+function setTheme(t) { DB.settings.theme = themeChoice({ theme: t }); saveDB(); applyTheme(); }
 
 async function menuAction(what) {
   $("#menuPanel").classList.add("hidden");
@@ -10566,15 +10705,15 @@ async function menuAction(what) {
   } else if (what === "duplicate") {
     const c = JSON.parse(JSON.stringify(ch)); c.id = uid(); c.name += " (copy)";
     DB.characters.push(c); DB.currentId = c.id; saveDB(); render();
-  } else if ((what === "export" || what === "exportAll") && !MAPS.loaded) {
-    MAPS.ready.then(() => menuAction(what));                      // wait for the map pictures
+  } else if ((what === "export" || what === "exportAll" || what === "copy") && (!MAPS.loaded || !PORTRAITS.loaded)) {
+    Promise.all([MAPS.ready, PORTRAITS.ready]).then(() => menuAction(what));   // wait for the pictures
   } else if (what === "export") {
-    download(ch.name.replace(/[^\w-]+/g, "_") + ".json", JSON.stringify(withMapImages(ch), null, 2));
+    download(ch.name.replace(/[^\w-]+/g, "_") + ".json", JSON.stringify(withMapImages(withPortrait(ch)), null, 2));
   } else if (what === "exportAll") {
-    const maps = mapsOf(DB.characters);
-    download("dnd-party.json", JSON.stringify(Object.keys(maps).length ? { characters: DB.characters, maps } : { characters: DB.characters }, null, 2));
+    const maps = mapsOf(DB.characters), characters = DB.characters.map(withPortrait);
+    download("dnd-party.json", JSON.stringify(Object.keys(maps).length ? { characters, maps } : { characters }, null, 2));
   } else if (what === "copy") {
-    showCopyBox(Object.keys(mapsOf([ch])).length ? `${ch.name} (without map pictures)` : ch.name, JSON.stringify(ch, null, 2));
+    showCopyBox(Object.keys(mapsOf([ch])).length ? `${ch.name} (without map pictures)` : ch.name, JSON.stringify(withPortrait(ch), null, 2));
   } else if (what === "paste") {
     importPasted();
   } else if (what === "import") {
@@ -10658,7 +10797,9 @@ function init() {
   $("#charSelect").addEventListener("change", e => { DB.currentId = e.target.value; UI.editActionId = UI.editOptionId = null; saveDB(); render(); });
   $("#menuBtn").addEventListener("click", e => { e.stopPropagation(); $("#menuPanel").classList.toggle("hidden"); });
   document.addEventListener("click", e => { if (!$("#menuPanel").contains(e.target) && e.target !== $("#menuBtn")) $("#menuPanel").classList.add("hidden"); });
-  $$("#menuPanel button").forEach(b => b.addEventListener("click", () => menuAction(b.dataset.menu)));
+  $$("#menuPanel button[data-menu]").forEach(b => b.addEventListener("click", () => menuAction(b.dataset.menu)));
+  applyTheme();                                                    // #66: the menu's Appearance switch, theme-color
+  if (typeof matchMedia === "function") { const mq = matchMedia("(prefers-color-scheme: dark)"); if (mq.addEventListener) mq.addEventListener("change", applyTheme); else if (mq.addListener) mq.addListener(applyTheme); }
   $("#importFile").addEventListener("change", e => {
     const f = e.target.files[0];
     if (f) f.text().then(importJson);
@@ -10667,7 +10808,8 @@ function init() {
   render();
   placeTabLens(true);
   initBackups().then(() => { if (UI.tab === "sheet") renderSheet(); }).catch(() => {});
-  loadMaps().then(() => { if (UI.tab === "journal") renderJournal(); return sweepMaps(); }).catch(() => {});   // map pictures   // persistent storage, automatic file
+  Promise.all([loadMaps().then(() => { if (UI.tab === "journal") renderJournal(); }), loadPortraits().then(n => { if (n) render(); })])
+    .then(() => sweepPictures()).catch(() => {});   // map pictures and portraits (#67), then drop unused ones;   // map pictures   // persistent storage, automatic file
 }
 if (typeof document !== "undefined" && document.readyState !== "loading") init();
 else if (typeof document !== "undefined") document.addEventListener("DOMContentLoaded", init);

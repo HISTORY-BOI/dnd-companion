@@ -1175,5 +1175,24 @@ check("level-1 AC: Fighter 16, Cleric 14, Barbarian 14, Monk 15, Wizard 11, Pala
     c.equipment.push(extra); const ok = !auditCharacter(c).some(f => /More than one armor/.test(f.text)); c.equipment.pop(); return ok; })());
 }
 
+// Theme (#66) and portraits (#67): the pure parts
+{
+  check("theme: System follows the OS, Light / Dark don't; anything else = System",
+    resolveTheme("system", true) === "dark" && resolveTheme("system", false) === "light" && resolveTheme("light", true) === "light" && resolveTheme("dark", false) === "dark"
+    && themeChoice({}) === "system" && themeChoice({ theme: "sepia" }) === "system" && themeChoice({ theme: "dark" }) === "dark" && themeChoice(undefined) === "system");
+  const PNG = "data:image/png;base64,iVBORw0KGgo=";
+  PORTRAITS.cache.p1 = PNG;
+  check("portraitSrc: inline picture, a stored one, a missing one, never anything else",
+    portraitSrc({ portrait: PNG }) === PNG && portraitSrc({ portrait: "pic:p1" }) === PNG && portraitSrc({ portrait: "pic:zz" }) === ""
+    && portraitSrc({ portrait: null }) === "" && portraitSrc({ portrait: "data:text/html;base64,PHNjcmlwdD4=" }) === "" && portraitSrc({}) === "");
+  const ref = { name: "R", portrait: "pic:p1" }, out = withPortrait(ref);
+  check("withPortrait: the picture inline in a copy; the character keeps its reference", out.portrait === PNG && ref.portrait === "pic:p1" && withPortrait({ portrait: PNG }).portrait === PNG
+    && withPortrait({ portrait: "pic:zz" }).portrait === "pic:zz");
+  check("portraitIdsIn: references only, each once", JSON.stringify(portraitIdsIn([ref, { portrait: "pic:p1" }, { portrait: PNG }, { portrait: "pic:p2" }, null])) === JSON.stringify(["p1", "p2"]));
+  check("picturesToSweep: unused map and portrait keys only (other keys stay)",
+    JSON.stringify(picturesToSweep(["portrait:p1", "portrait:p9", "map:m9", "snapshots", "backupHandle"], [ref], [], [])) === JSON.stringify(["portrait:p9", "map:m9"]));
+  delete PORTRAITS.cache.p1;
+}
+
 console.log(fails ? `\n${fails} FAILURES` : "\nALL TESTS PASSED");
 process.exit(fails ? 1 : 0);
