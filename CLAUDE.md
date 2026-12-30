@@ -194,6 +194,10 @@ Decisions already made with the user (don't relitigate):
   snapshot a day into IndexedDB (`rotateSnapshots`, pure, keeps `SNAPSHOT_KEEP`), and with a chosen
   file (Chrome/Edge, `showSaveFilePicker`, handle kept in IDB) a rewrite 5 s after the last change.
   Snapshots live in the same browser storage, so only the file protects against cleared data.
+  `download()` (#65): in the iPhone/iPad Home Screen app (`navigator.standalone`) the share sheet takes
+  the file and it returns a promise (false = cancelled → `saveBackupNow` doesn't count it); a failing
+  download → `showCopyBox(title, text, failed)`. Text round trip without map pictures: "📋 Copy character
+  as text" / Backups "Copy as text" (`copyBackupText`) ↔ "📋 Import pasted text" (`importPasted` → `importJson`).
 - Journal (#45, docs/plan-journal.md): its own page (`renderJournal`, `UI.jtab`, bottom bar). `ch.journal`
   (`journalOf` creates it) holds sessions / people / quests / places / pages. While a session runs
   (`startSession`/`endSession`, `activeSession`), `logEvent` also writes into it (`journalEvent`) and
@@ -311,6 +315,9 @@ Decisions already made with the user (don't relitigate):
 - UI = global render functions + inline `onclick` strings; top-level `const/let` are
   in global lexical scope (NOT on `window`) — from tests, reach them via `window.eval`.
 - All mutations call `saveDB()` and re-render the affected view.
+  Text fields mostly save on `change`; `flushEdits` (#63, `watchEdits` in init) fires it on pagehide /
+  beforeunload / window blur / hidden when the focused field differs from its value at focus or last
+  change (`_saved`), puts the cursor back if the save re-drew it, and writes a pending backup file.
 - `resolveSelection(ch, action, sel)` is pure (no state writes) — costs/warnings are
   computed there, applied only in `commitSelection`.
 - Sheet layout: `combatBarHtml()` (sticky HP/AC/economy/status strip) and the namecard + stat row
@@ -321,6 +328,12 @@ Decisions already made with the user (don't relitigate):
   The sheet shell persists and only `.modal-body` is swapped, so re-renders don't restart its
   spring. Motion uses `spring()` (Apple damping/response); it jumps straight to the target
   without `requestAnimationFrame` (jsdom) or with Reduce Motion, so tests stay synchronous.
+- Asking goes through `uiConfirm(title, text, {ok, cancel, danger})` / `uiPrompt(title, value, {ok, type,
+  multiline, text})` / `uiAlert(title, text)` (all on `ask()`, #64): promises, on their own layer
+  `#dialogRoot` above the sheet (one at a time, Esc = Cancel, Enter = the bold button — Cancel when
+  `danger`). **No native alert / confirm / prompt** (ui.test.js fails on one). A function that asks
+  becomes `async` and `await`s, so its paths that don't ask stay synchronous; short notices are
+  `showToast` (long ones wrap and stay longer). Tests answer with `await answer(true | false | "text")`.
 - Keep the file openable from `file://` — nothing that requires a server or remote
   fetch; images embedded as data URIs.
 
