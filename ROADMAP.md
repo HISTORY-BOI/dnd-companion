@@ -314,8 +314,13 @@ Robustness & look
   JSON in a text box with a Copy button. *Shipped:* also on request (menu "📋 Copy character as text",
   Backups "Copy as text") with "📋 Import pasted text" as the way back; the iPhone Home Screen app saves
   files through the share sheet (Save to Files, AirDrop), and a cancelled share doesn't count as a backup.
-- [ ] **66. Theme switch** — Light / Dark / System in the menu (`data-theme` on `<html>`). Today the
-  app only follows the system setting.
-- [ ] **67. Portraits out of localStorage** — the fork keeps portraits as separate files. Here,
+- [x] **66. Theme switch** *(2026-12-30)* — Light / Dark / System in the menu (`data-theme` on `<html>`). Today the
+  app only follows the system setting. *Shipped:* ☰ → Appearance: System / Light / Dark (System is the default and
+  follows the phone). Set before the first paint, so no flash; the browser bar colour follows; one set of dark
+  styles serves both Dark and System-at-night.
+- [x] **67. Portraits out of localStorage** *(2026-12-30)* — the fork keeps portraits as separate files. Here,
   IndexedDB (like map pictures) would keep characters small and leave room in the ~5 MB
-  localStorage limit.
+  localStorage limit. *Shipped:* portraits move into the browser's picture store (IndexedDB) after the next save;
+  the character keeps a reference. Exports, backups and "copy as text" still carry the picture inline (older app
+  versions can read them); a browser without IndexedDB keeps it inline as before. Transparent pictures stay
+  transparent (WebP / PNG instead of JPEG). Backups → Storage says how much of the ~5 MB the characters use.

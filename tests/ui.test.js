@@ -1330,6 +1330,74 @@ setTimeout(async () => {
 
     }
 
+    // Theme switch (#66): System / Light / Dark in the menu → <html data-theme>, theme-color, the boot key
+    {
+      const html = d.documentElement, bars = () => [...d.querySelectorAll('meta[name="theme-color"]')].map(m => m.getAttribute("content")).join(" ");
+      check("theme: the boot script set a scheme before the app ran (jsdom: no OS dark → light)", html.getAttribute("data-theme") === "light");
+      check("theme: the menu offers System / Light / Dark, System marked", d.querySelectorAll("#themeSeg button").length === 3 && d.querySelector('#themeSeg [data-theme-pick="system"]').classList.contains("on"));
+      d.querySelector('#themeSeg [data-theme-pick="dark"]').click();
+      check("Dark: data-theme dark, saved, mirrored for the boot script, both theme-colors black, segment on",
+        html.getAttribute("data-theme") === "dark" && G("DB.settings.theme") === "dark" && w.localStorage.getItem("dnd-companion-theme") === "dark"
+        && bars() === "#000000 #000000" && d.querySelector('#themeSeg [data-theme-pick="dark"]').classList.contains("on") && !d.querySelector('#themeSeg [data-theme-pick="system"]').classList.contains("on"));
+      check("choosing a theme doesn't run a menu action", G("DB.characters.length") > 0 && !nativeDialogs.length);
+      w.setTheme("light");
+      check("Light: data-theme light, both theme-colors light", html.getAttribute("data-theme") === "light" && bars() === "#f2f2f7 #f2f2f7");
+      w.setTheme("system");
+      check("System: back to the OS (light here), theme-colors per media query again", html.getAttribute("data-theme") === "light" && bars() === "#f2f2f7 #000000" && G("DB.settings.theme") === "system");
+      w.setTheme("dark"); G(`restoreBackup(JSON.stringify(Object.assign(backupPayload(), { settings: Object.assign({}, DB.settings, { theme: "light" }) })), "replace")`);
+      check("restoring a backup brings its theme along", html.getAttribute("data-theme") === "light");
+      w.setTheme("system");
+    }
+
+    // Portraits out of localStorage (#67) — with an in-memory stand-in for IndexedDB (jsdom has none)
+    {
+      const realGet = w.idbGet, realSet = w.idbSet, mem = new Map();
+      w.idbSet = async (k, v) => { mem.set(k, v); return true; };
+      w.idbGet = async k => mem.get(k);
+      const settle = async () => { for (let n = 0; n < 6; n++) await tick(); };
+      G(`DB.currentId = DB.characters.find(c => c.name.startsWith("Sylas")).id; UI.tab = "sheet"; PORTRAITS.noIdb = false; render()`);
+      const sylas = () => G(`currentChar()`), SYL = G("SYLAS_PORTRAIT");
+      check("before: Sylas' portrait is inside the character (old data)", sylas().portrait === SYL);
+      G("saveDB()"); await settle();
+      const ref = sylas().portrait, pid = ref.slice(4);
+      check("after a save it moves to the picture store; the character keeps a reference", /^pic:/.test(ref) && mem.get("portrait:" + pid) === SYL
+        && !w.localStorage.getItem("dnd-companion-v1").includes("data:image"));
+      G("renderSheet()");
+      check("the sheet still shows it", d.querySelector("#view-sheet img.portrait") && d.querySelector("#view-sheet img.portrait").getAttribute("src") === SYL);
+      d.querySelector("#sheetLock .lockpill").click();
+      check("unlocked (edit in place, #31): the 📷 portrait shows the stored picture", G("UI.sheetEdit") === true
+        && !!d.querySelector("#view-sheet .ipportrait img.portrait") && d.querySelector("#view-sheet .ipportrait img.portrait").getAttribute("src") === SYL
+        && !!d.querySelector('#view-sheet .ipportrait input[type="file"]'));
+      d.querySelector("#sheetLock .lockdone").click();
+      check("locked again: plain portrait", !G("UI.sheetEdit") && !d.querySelector("#view-sheet .ipportrait") && d.querySelector("#view-sheet img.portrait").getAttribute("src") === SYL);
+      check("exports carry the picture inline (files stay readable by older versions)", G("withMapImages(withPortrait(currentChar())).portrait") === SYL
+        && G(`backupPayload().characters.find(c => c.id === currentChar().id).portrait`) === SYL && G(`backupPayload(true).characters.find(c => c.id === currentChar().id).portrait`) === SYL);
+      check("daily snapshots keep the reference", G(`backupPayload(true, true).characters.find(c => c.id === currentChar().id).portrait`) === ref);
+      G(`PORTRAITS.cache = {}`); await G("loadPortraits()");
+      check("next start: loaded back from the store", G("portraitSrc(currentChar())") === SYL);
+      // export → import round trip
+      const text = G("JSON.stringify(withMapImages(withPortrait(currentChar())))"), n = G("DB.characters.length");
+      w.importJson(text); await settle();
+      const imp = G("currentChar()");
+      check("import: a new character, its picture moved into the store as well", G("DB.characters.length") === n + 1 && /^pic:/.test(imp.portrait)
+        && imp.portrait !== ref && mem.get("portrait:" + imp.portrait.slice(4)) === SYL);
+      check("sweep keeps used pictures (characters, snapshots, just stored), drops the rest",
+        JSON.stringify(G(`picturesToSweep(["portrait:${pid}", "portrait:gone1", "map:x", "snapshots"], DB.characters, [], [])`)) === JSON.stringify(["portrait:gone1", "map:x"])
+        && G(`picturesToSweep(["portrait:old"], [], [{ characters: [{ portrait: "pic:old" }] }], [])`).length === 0
+        && G(`picturesToSweep(["portrait:new"], [], [], ["new"])`).length === 0);
+      G(`DB.characters.pop(); DB.currentId = DB.characters.find(c => c.name.startsWith("Sylas")).id; saveDB()`);
+      // a browser without IndexedDB: the picture stays inline, as before
+      w.idbSet = async () => { throw new Error("no IndexedDB"); };
+      G(`currentChar().portrait = SYLAS_PORTRAIT; PORTRAITS.noIdb = false; saveDB()`); await settle();
+      check("no IndexedDB: the portrait stays inside the character, nothing lost", sylas().portrait === SYL && G("PORTRAITS.noIdb") === true);
+      G(`openBackups()`); await settle();
+      check("Backups: the storage line says where things are", /KB of the browser's roughly 5 MB/.test(d.querySelector(".modal-body").textContent)
+        && /still inside the character data/.test(d.querySelector(".modal-body").textContent));
+      w.closeModal();
+      check("a portrait that isn't a picture is never put into the page", G(`portraitSrc({ portrait: 'x" onerror="alert(1)' })`) === "" && G(`portraitSrc({ portrait: "javascript:alert(1)" })`) === "");
+      w.idbSet = realSet; w.idbGet = realGet;
+    }
+
     // #18 share by link: the menu makes a link; opening one asks first, then adds or replaces
     {
       G(`closeModal(); UI.tab = "sheet"; render()`);

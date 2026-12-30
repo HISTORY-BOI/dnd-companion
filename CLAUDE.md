@@ -64,7 +64,10 @@ Decisions already made with the user (don't relitigate):
 
 ## Key model facts (schema is implicit, keep it consistent)
 
-- `DB = { version, characters[], currentId, settings:{useResources} }`
+- `DB = { version, characters[], currentId, settings:{useResources, theme?} }` — `theme` = system (default) | light | dark
+  (#66): `applyTheme()` puts the resolved scheme on `<html data-theme>`; **every dark CSS rule keys on `[data-theme=dark]`,
+  never on `prefers-color-scheme`**; the `<script data-boot>` in `<head>` sets it before the first paint from the
+  `THEME_KEY` mirror (keep that attribute: tests/run.sh extracts the bare `<script>`); `.theme-switching` stops transitions meanwhile.
 - Character: `classes[{cls,subclass,level}]`, `casterType:"auto"|none|full|half|third|pact`,
   no stored AC (v9): armor is an inventory row (`ARMOR_LIBRARY` name or "Shield") with
   `equipped: true` = worn, one armor at a time (`wornArmor`, `shieldWorn`, `toggleWorn`);
@@ -104,7 +107,10 @@ Decisions already made with the user (don't relitigate):
   Edit → Character, the creation dialog (Class step) and the level-up dialog, `coins{pp,gp,ep,sp,cp}`, `languages[]` (strings; quick-pick from
   `LANGUAGES`, any custom name allowed), `notes` (free text, saved on input without re-render),
   `resources[{id,name,max,reset,style}]`, `actions[]`, `options[]`,
-  `portrait` (data-URI or null), `saveProfs` (optional ability list; unset = first class's
+  `portrait` (null, `"pic:<id>"` = IndexedDB `portrait:<id>` + `PORTRAITS.cache`, or an inline data URI — old data,
+  imports, a fresh upload, no IndexedDB; `movePortraits` after each save moves it over once IndexedDB took it; read it
+  only through `portraitSrc`/`portraitHtml`; `withPortrait` inlines it for exports / backups / copy as text, snapshots
+  keep the reference; #67, no schema bump), `saveProfs` (optional ability list; unset = first class's
   `CLASS_INFO.saves`), `state` (hp, hdUsed{d8:n…}, slotsUsed[9], pactUsed, res{},
   econ{}, flags[], perTurnUsed{}, log[], inspiration, death{s,f}, concCheck{damage}|null — all
   optional on old data, read through `deathState()` etc.). Migration v3 backfills skills/equipment/coins.
@@ -258,7 +264,8 @@ Decisions already made with the user (don't relitigate):
   `linkWhere` in `journalOf` links a text that names a place), `journal.here` (`setHere`: logs, adds to
   `session.places`). A place's `map: {id, w, h}` + `pins[{id, x, y (0–1), placeId}]` — every pin is a
   place. **Map pictures are not in the character/localStorage**: IndexedDB `map:<id>` + `MAPS.cache`
-  (`loadMaps` at start, `putMap`, `sweepMaps` drops pictures no character or snapshot uses); backups and
+  (`loadMaps` at start, `putMap`, `sweepPictures` / pure `picturesToSweep` drop map and portrait pictures no character or
+  snapshot uses); backups and
   "Export all" carry `maps`, a character export `mapImages` (`withMapImages`), restore/import take them
   (`takeMaps`); snapshots leave them out. Viewer: `openMap` → `renderMap` (`showModal(html, {wide:true})`),
   `MAPVIEW` = { s, tx, ty, fitS } with the pure `mapFit`/`mapZoom`/`mapClamp`/`mapToFrac`; pointer
