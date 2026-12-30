@@ -72,10 +72,19 @@ Decisions already made with the user (don't relitigate):
   (0 without Shield training); untrained armor adds DIS on STR/DEX tests (`armorModifiers`,
   `armorTraining` — Cleric/Druid with no recorded order get the benefit of the doubt),
   `abilities`, `skills{name:0|1|2}` (1 = proficient, 2 = expertise; list in `SKILLS`),
-  `equipment[{id,name,qty,prof?,equipped?,base?,attunement?,attuned?}]` — an inventory row is a
+  `equipment[{id,name,qty,prof?,equipped?,base?,attunement?,attuned?,notes?,gone?}]` — an inventory row is a
   *hub* (v10, docs/plan-items.md): actions/options with `source:{type:"item",itemId}` belong to it and
   count only while it's active (`itemState`: equipped, and attuned if it needs it; max 3 attuned);
-  an inactive item's attacks stay in Actions greyed out (`partActive`). Weapons are created as
+  an inactive item's attacks stay in Actions greyed out (`partActive`). `gone` (#50, a `GONE_REASONS` key:
+  gone/used/sold/lost/given/broken) = the row sits in the folded Gone list (`goneListHtml`), not the
+  sorted one: inactive (`itemState.why` = the reason), not worn (`wornArmorRow`/`shieldWorn` skip it),
+  not counted as attuned; its flags stay, so ↩ Back (`returnItem`: one armor, one Shield, 3 attunements)
+  restores them. × = `goneEquip` (− on the last one = "used", except a `prof` tool, which stays at 0);
+  🗑 there = `deleteGone` (with parts); `removeEquip` still deletes (item panel "Delete item"). Gone rows
+  still give tool proficiency. The add field: `parseItemInput` ("3 torches", "torch x3") → `findItemRow`
+  (same `itemNameKey`, `itemMergeable` — plain rows and library weapons with only their attack; a gone
+  row comes back) adds to it. `itemStatsLine` (#52) = the muted line under the name (`attackNumbers`, which
+  the attacks card shares, on a copy where the row counts as equipped). Weapons are created as
   row + linked attack (`addWeaponItem`); `applies.mode:"item"` = every attack of that item; the
   item panel (`openItem`, ⚙ on a row / "＋ Magic item") builds parts. `base` = the library
   weapon/armor a renamed item is (`itemKind`). **One place per thing** (v11): a magic +N is the item's

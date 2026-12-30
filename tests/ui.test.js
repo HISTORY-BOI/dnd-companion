@@ -757,6 +757,59 @@ setTimeout(async () => {
       weap1[0] === weap0[2] && JSON.stringify(G(`currentChar().actions.filter(a => a.kind !== "weapon").map(a => a.name)`)) === JSON.stringify(acts0.filter(n => !weap0.includes(n))), JSON.stringify([weap0, weap1]));
     G(`UI.tab = "sheet"; render()`);
 
+    // Inventory (#49/#50/#52): quick add with a count, stats lines, × → Gone, ↩ Back, 🗑, used up at 0
+    G(`DB.currentId = DB.characters.find(c => c.name.startsWith("Sylas")).id; UI.tab = "sheet"; UI.goneOpen = false; render()`);
+    const inv0 = G(`JSON.stringify({ e: currentChar().equipment, a: currentChar().actions, o: currentChar().options, m: currentChar().masteries })`);
+    const rowOf = n => [...d.querySelectorAll("#view-sheet .eqlist .equiprow")].find(r => r.querySelector(".eqname").childNodes[0].textContent.trim() === n);
+    const eqOf = n => G(`currentChar().equipment.find(e => e.name === ${JSON.stringify(n)})`);
+    const idxOf = n => G(`currentChar().equipment.findIndex(e => e.name === ${JSON.stringify(n)})`);
+    const goneRow = n => [...d.querySelectorAll("#view-sheet .gonerow")].find(r => r.querySelector(".gonename").textContent.startsWith(n));
+    d.querySelector("#newEquip").value = "3 torches"; w.addEquip();
+    check("quick add '3 torches': one row 'Torches' ×3", eqOf("Torches") && eqOf("Torches").qty === 3 && rowOf("Torches").querySelector(".eqqty").textContent === "3");
+    const inp = d.querySelector("#newEquip"); inp.value = "torch x2";
+    inp.dispatchEvent(new w.KeyboardEvent("keydown", { key: "Enter" }));
+    check("'torch x2' + Enter adds to the row (no second one), says so, the field keeps focus", eqOf("Torches").qty === 5
+      && G(`currentChar().equipment.filter(e => itemNameKey(e.name) === "torch").length`) === 1 && /Torches: now 5/.test(d.querySelector("#toast").textContent) && d.activeElement === d.querySelector("#newEquip"));
+    w.undoLast();
+    check("↶ undoes one add", eqOf("Torches").qty === 3);
+    const atkRow = () => [...d.querySelectorAll("#view-sheet .atkrow")].find(r => /Shortbow/.test(r.querySelector(".atk-n").textContent));
+    const bowHit = atkRow().querySelector(".atk-b").textContent;
+    check("stats line: the Shortbow's to-hit as in the attacks card, Leather's AC; none on plain items",
+      rowOf("Shortbow").querySelector(".eqstats").textContent.startsWith(`${bowHit} to hit · 1d6`) && /AC 11 \+ DEX · Light armor/.test(rowOf("Leather Armor").querySelector(".eqstats").textContent)
+      && !rowOf("Torches").querySelector(".eqstats"), rowOf("Shortbow").querySelector(".eqstats").textContent);
+    w.goneEquip(idxOf("Torches"));
+    check("× moves Torches to the open Gone list (kept, out of the sorted list), logged", !rowOf("Torches") && eqOf("Torches").gone === "gone"
+      && d.querySelector("#view-sheet details.gonebox").open && /Torches ×3/.test(goneRow("Torches").textContent) && G(`currentChar().state.log[0].msg`) === "Gone: Torches");
+    const why = goneRow("Torches").querySelector("select"); why.value = "sold"; why.dispatchEvent(new w.Event("change"));
+    check("the reason is picked there", eqOf("Torches").gone === "sold" && goneRow("Torches").querySelector("select").value === "sold");
+    goneRow("Torches").querySelector("button").click();
+    check("↩ Back: in the list again with its count, Gone list gone", rowOf("Torches") && !eqOf("Torches").gone && eqOf("Torches").qty === 3 && !d.querySelector("#view-sheet .gonebox"));
+    const acBefore = G(`computeStat(currentChar(), "ac").total`);
+    w.goneEquip(idxOf("Leather Armor"));
+    check("worn armor gone: not worn, AC lower", G(`computeStat(currentChar(), "ac").total`) < acBefore && !G("wornArmor(currentChar())"));
+    w.goneEquip(idxOf("Shortbow"));
+    check("gone weapon: its attack greyed out with the reason", atkRow().classList.contains("inactive") && /gone/.test(atkRow().textContent));
+    w.setGoneReason(idxOf("Shortbow"), "lost");
+    check("… which follows the reason (lost)", /lost/.test(atkRow().textContent));
+    w.goneBack(idxOf("Leather Armor")); w.goneBack(idxOf("Shortbow"));
+    check("both back: AC and the attack as before", G(`computeStat(currentChar(), "ac").total`) === acBefore && !atkRow().classList.contains("inactive"));
+    d.querySelector("#newEquip").value = "Lantern"; w.addEquip();
+    w.updEquipQty(idxOf("Lantern"), -1);
+    check("stepping the last one down: used up, in Gone", eqOf("Lantern").gone === "used" && eqOf("Lantern").qty === 0 && goneRow("Lantern").querySelector("select").value === "used");
+    d.querySelector("#newEquip").value = "2 lanterns"; w.addEquip();
+    check("adding it again brings the row back from Gone with the new count", !eqOf("Lantern").gone && eqOf("Lantern").qty === 2 && G(`currentChar().equipment.filter(e => e.name === "Lantern").length`) === 1);
+    w.goneEquip(idxOf("Lantern"));
+    goneRow("Lantern").querySelector(".eqdel").click();
+    check("🗑 in Gone deletes it for good (after a confirmation)", !eqOf("Lantern"));
+    G(`currentChar().equipment.push({ id: "tooltest", name: "Tinker's Tools", qty: 1, prof: true }); renderSheet()`);
+    w.updEquipQty(idxOf("Tinker's Tools"), -1);
+    check("a tool you're proficient with stays at 0 (the proficiency stays)", eqOf("Tinker's Tools").qty === 0 && !eqOf("Tinker's Tools").gone);
+    G(`delete currentChar().journal; startSession()`);
+    w.goneEquip(idxOf("Torches"), "sold");
+    check("a running session counts it: 'gone: Torches (sold)'", /gone: Torches \(sold\)/.test(G(`sessionSummary(activeSession(currentChar())).join(" | ")`)));
+    G(`endSession(); delete currentChar().journal`);
+    G(`(() => { const c = currentChar(), s = ${inv0}; c.equipment = s.e; c.actions = s.a; c.options = s.o; if (s.m === undefined) delete c.masteries; else c.masteries = s.m; UI.goneOpen = false; UI.tab = "sheet"; render(); })()`);
+
     // Journal: a page of its own; a session collects what happens; people, quests, pages, search
     G(`DB.currentId = DB.characters.find(c => c.name.startsWith("Sylas")).id; delete currentChar().journal; const c = currentChar(); c.state.hp = c.maxHp; c.state.econ = { action: false, bonus: false, reaction: false }; UI.tab = "journal"; render()`);
     const jv = () => d.querySelector("#view-journal");
