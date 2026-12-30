@@ -168,8 +168,7 @@ Decisions already made with the user (don't relitigate):
 - QoL: `actionBlocked(ch, a)` (no slot, economy used, once per turn, no charges, Incapacitated) greys
   out Actions rows and favorites; `action.favorite` → `favoritesHtml` strip on the sheet (★ in the Use
   dialog); `decorateCards()` (end of `renderSheet`) makes every card whose first child is an h3
-  foldable, remembered in `DB.settings.closedCards`; the header's quick dice (d4–d100, `rollQuickDie`,
-  a second header row on phones — `--hdr-h` includes it below 900 px) pool repeated taps of one die
+  foldable, remembered in `DB.settings.closedCards`; the combat bar's quick dice (d4–d100 at its right end, `rollQuickDie`) pool repeated taps of one die
   within 2 s (`DICEPOOL`, `finishDicePool` logs one line; the d20 follows `UI.nextRoll`); "⇅ Arrange the sheet" (`UI.arrange`, `moveCard`) stores
   `DB.settings.cardLayout` = [[col-1 card keys], [col-2 keys]] (`cardKey` = the card's h3), applied
   by `applyCardLayout()` on every render — non-card items (abilities, roll bar) stay on top; `rollFreeform()` (Log card) reads NdX, khN/klN, ±N.

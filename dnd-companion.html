@@ -46,7 +46,7 @@
   --scrim: rgba(0,0,0,.3);
   --shadow: 0 1px 2px rgba(0,0,0,.04);
   --radius: 14px;
-  --hdr-h: calc(56px + 38px + env(safe-area-inset-top));   /* + the quick-dice row on phones */
+  --hdr-h: calc(56px + env(safe-area-inset-top));
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -105,7 +105,6 @@ header {
   height: var(--hdr-h);
   padding: env(safe-area-inset-top) 14px 0;
   display: flex; align-items: center; gap: 10px;
-  flex-wrap: wrap; align-content: center; row-gap: 4px;
   background: var(--chrome);
   -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%);
   box-shadow: 0 .5px 0 var(--line);
@@ -117,17 +116,12 @@ header h1 { font-size: 17px; font-weight: 600; letter-spacing: -.01em; white-spa
   font-weight: 600; font-size: 16px;
 }
 #menuBtn { width: 36px; height: 36px; border-radius: 50%; background: var(--bg2); font-size: 17px; flex: none; }
-/* quick dice: a second row on phones, inline from 900 px */
-.dicebar { order: 10; flex: 1 0 100%; display: flex; gap: 6px; justify-content: space-between; }
-.qdie { flex: 1; min-width: 0; height: 30px; border-radius: 9px; background: var(--bg2); font: inherit; font-size: 13px; font-weight: 600; color: var(--ink); position: relative; overflow: hidden; }
-.qdie .res { position: absolute; inset: 0; display: grid; place-items: center; background: var(--accent); color: #fff; font-size: 15px; font-weight: 700; opacity: 0; transform: scale(.6); transition: opacity 120ms, transform 160ms cubic-bezier(.2,.8,.2,1); }
+/* quick dice: right-aligned in the sheet's combat bar */
+.dicebar { display: inline-flex; gap: 4px; margin-left: auto; }
+.qdie { min-width: 34px; height: 30px; padding: 0 6px; border-radius: 8px; background: var(--bg2); font: inherit; font-size: 12px; font-weight: 600; color: var(--ink); position: relative; overflow: hidden; }
+.qdie .res { position: absolute; inset: 0; display: grid; place-items: center; background: var(--accent); color: #fff; font-size: 14px; font-weight: 700; opacity: 0; transform: scale(.6); transition: opacity 120ms, transform 160ms cubic-bezier(.2,.8,.2,1); }
 .qdie.rolled .res { opacity: 1; transform: none; }
 .qdie.max .res { background: var(--good); } .qdie.min .res { background: #555; }
-@media (min-width: 900px) {
-  :root { --hdr-h: calc(56px + env(safe-area-inset-top)); }
-  .dicebar { order: 0; flex: 0 1 auto; margin-left: 12px; }
-  .qdie { flex: none; width: 46px; }
-}
 
 nav.tabs {
   position: fixed; z-index: 20;
@@ -729,7 +723,6 @@ code { background: var(--bg2); border-radius: 5px; padding: 0 5px; font-size: 13
 
 <header>
   <h1>Party Companion</h1>
-  <div class="dicebar" aria-label="Quick dice"><button class="qdie" data-sides="4" onclick="rollQuickDie(4, this)" title="Roll a d4 — tap again within 2 s to add another"><span class="lbl">d4</span><span class="res"></span></button><button class="qdie" data-sides="6" onclick="rollQuickDie(6, this)" title="Roll a d6 — tap again within 2 s to add another"><span class="lbl">d6</span><span class="res"></span></button><button class="qdie" data-sides="8" onclick="rollQuickDie(8, this)" title="Roll a d8 — tap again within 2 s to add another"><span class="lbl">d8</span><span class="res"></span></button><button class="qdie" data-sides="10" onclick="rollQuickDie(10, this)" title="Roll a d10 — tap again within 2 s to add another"><span class="lbl">d10</span><span class="res"></span></button><button class="qdie" data-sides="12" onclick="rollQuickDie(12, this)" title="Roll a d12 — tap again within 2 s to add another"><span class="lbl">d12</span><span class="res"></span></button><button class="qdie" data-sides="20" onclick="rollQuickDie(20, this)" title="Roll a d20 — tap again within 2 s to add another"><span class="lbl">d20</span><span class="res"></span></button><button class="qdie" data-sides="100" onclick="rollQuickDie(100, this)" title="Roll a d100 — tap again within 2 s to add another"><span class="lbl">d100</span><span class="res"></span></button></div>
   <select id="charSelect"></select>
   <button id="undoBtn" class="hidden" onclick="undoLast()" aria-label="Undo">↶</button>
   <button id="menuBtn" title="Menu" aria-label="Menu">•••</button>
@@ -5633,6 +5626,7 @@ function combatBarHtml(ch) {
       <span class="cb-econ">${[["action", "A"], ["bonus", "B"], ["reaction", "R"]].map(([t, l]) =>
         `<button class="${econ[t] ? "used" : ""}" onclick="toggleEcon('${t}')" title="${cap(t)}${econ[t] ? " (used)" : ""}">${l}</button>`).join("")}</span>
       ${status}
+      <span class="dicebar" aria-label="Quick dice">${[4, 6, 8, 10, 12, 20, 100].map(n => `<button class="qdie" data-sides="${n}" onclick="rollQuickDie(${n}, this)" title="Roll a d${n} — tap again within 2 s to add another"><span class="lbl">d${n}</span><span class="res"></span></button>`).join("")}</span>
     </div>`;
 }
 function conditionsCardHtml(ch) {
@@ -5863,7 +5857,7 @@ function addEquip() {
   saveDB(); render();
 }
 function updCoin(c, v) { currentChar().coins[c] = Math.max(0, parseInt(v, 10) || 0); saveDB(); renderSheet(); }
-// Quick dice (header): tap a die to roll it; the button shows the result. Tapping the same die again
+// Quick dice (right end of the sheet's combat bar): tap a die to roll it; the button shows the result. Tapping the same die again
 // within 2 s adds one to the pool (d6, d6 → "2d6: 3 + 5 = 8"); the pool goes into the Log (and a
 // running session) as one line when it closes. The d20 follows the roll bar's Normal / ADV / DIS.
 const DICEPOOL = { sides: 0, rolls: [], timer: 0, btn: null, note: "" };

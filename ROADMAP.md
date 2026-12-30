@@ -41,7 +41,7 @@ refer back to them; add new ideas at the end of their section with the next free
   Favored Enemy's Hunter's Mark: N × per Long/Short Rest, chosen in the Use dialog, pips on
   the sheet. *(2026-12-22 — found in the Finarfin coherency check)*
 - [x] **20. Favorites** — pin the 3–5 most-used actions to the top of the sheet (Tidy 5e "Favorites").
-- [x] **21. Free-form dice roller** — "4d6kh3", "2d20+5" from a small input, into the Log. *(plus quick dice d4–d100 in the header: tap to roll, tap again within 2 s to add a die; the d20 follows ADV/DIS)*
+- [x] **21. Free-form dice roller** — "4d6kh3", "2d20+5" from a small input, into the Log. *(plus quick dice d4–d100 at the right end of the sheet's combat bar: tap to roll, tap again within 2 s to add a die; the d20 follows ADV/DIS)*
 - [x] **22. "Where does this number come from?"** *(2026-12-22)* — hold any number on the sheet (right-click on a computer; tap AC / Speed / Passive) for its parts; hover shows it as a tooltip.
 
 ## C. Inventory

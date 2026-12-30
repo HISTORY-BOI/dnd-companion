@@ -787,10 +787,10 @@ setTimeout(() => {
     check("search finds a page", [...jv().querySelectorAll(".jhit")].some(h => /New page/.test(h.textContent) && /favour/.test(h.textContent)));
     w.eval(`UI.jsearch = ""; UI.tab = "sheet"; render()`);
 
-    // quick dice in the header
+    // quick dice at the right end of the combat bar
     G(`DB.currentId = DB.characters.find(c => c.name.startsWith("Sylas")).id; UI.tab = "sheet"; render()`);
-    const qd = n => d.querySelector(`header .qdie[data-sides="${n}"]`);
-    check("seven quick dice in the header", [4, 6, 8, 10, 12, 20, 100].every(n => qd(n)) && d.querySelectorAll("header .qdie").length === 7);
+    const qd = n => d.querySelector(`#view-sheet .combatbar .qdie[data-sides="${n}"]`);
+    check("seven quick dice at the right end of the combat bar, none in the header", [4, 6, 8, 10, 12, 20, 100].every(n => qd(n)) && d.querySelectorAll("#view-sheet .combatbar .qdie").length === 7 && !d.querySelector("header .qdie"));
     w.rollQuickDie(20, qd(20));
     const r20 = +qd(20).querySelector(".res").textContent;
     check("d20: the button shows 1–20", qd(20).classList.contains("rolled") && r20 >= 1 && r20 <= 20);
