@@ -431,6 +431,75 @@ check("sheet-only option never on an action", !optionApplies(cloak, ibow));
   check("formatting: one line break stays, no text → nothing, no links → plain", richText("a\nb") === "<p>a<br>b</p>" && richText("") === "" && richText("**x**", []) === "<p><b>x</b></p>");
   check("mentions still find names in formatted text", mentions(ch, "- **Romit** lied\n### Yawning Portal").length === 2);
 
+  // open threads (#55) and the write-up with Claude (#62)
+  {
+    const ch = blankCharacter("Sylas Vane"), j = journalOf(ch), th = re => j.threads.find(t => re.test(t.text));
+    check("threads: added, the same text again is the same one, empty = none; no session → nothing noted",
+      addThread(ch, "Who sent the letter?").created && !addThread(ch, " who sent  the letter? ").created && j.threads.length === 1 && !addThread(ch, "  ") && !j.threads[0].sessionId);
+    j.sessions.push({ id: "s1", n: 1, title: "", date: "2026-12-30", recap: "", next: "", events: [], stats: {} }); j.active = "s1";
+    const t2 = addThread(ch, "Why is the bridge guarded?").x;
+    solveThread(ch, th(/letter/).id, true, "Brom did");
+    check("threads in a session: from it, solved with an answer, counted, in the timeline",
+      t2.sessionId === "s1" && th(/letter/).answer === "Brom did" && th(/letter/).solvedIn === "s1" && sessionSummary(j.sessions[0]).includes("1 new thread, 1 thread solved")
+      && j.sessions[0].events.some(e => e.msg === "❓ New thread: Why is the bridge guarded?") && j.sessions[0].events.some(e => e.msg === "✓ Solved: Who sent the letter? — Brom did"));
+    solveThread(ch, th(/letter/).id, false);
+    check("unticking reopens it, the answer stays", !th(/letter/).done && !th(/letter/).solvedIn && th(/letter/).answer === "Brom did");
+    check("quick add: the Thread kind", quickAdd(ch, "threads", "Who is the masked man?").created && j.threads[0].text === "Who is the masked man?" && /already/.test(quickAdd(ch, "threads", "who is the masked man?").msg));
+
+    j.people.push({ id: "p1", name: "Brom", role: "smith", status: "alive", notes: "Owes us.", group: "Harpers" });
+    j.places.push({ id: "pl1", name: "Waterdeep", notes: "", parentId: null });
+    j.quests.push({ id: "q1", title: "Find the ring", status: "open", giver: "", notes: "" });
+    ch.equipment.push({ id: "e1", name: "Rope", qty: 1 }, { id: "e2", name: "Potion of Healing", qty: 2 });
+    const s = j.sessions[0]; s.recap = "Brom hat uns verraten. Wir trafen Romit im Yawning Portal."; j.overview = "We're in Waterdeep.";
+    const pr = buildWriteupPrompt(ch, "s1");
+    check("prompt: the session's notes, the known lists, the inventory, the overview, the schema and rules",
+      /Brom hat uns verraten/.test(pr) && /- Brom \(alive, Harpers, smith\) — Owes us\./.test(pr) && /\n- Waterdeep\n/.test(pr) && /- Find the ring \(open\)/.test(pr) && /- Why is the bridge guarded\?/.test(pr)
+      && /- Potion of Healing ×2/.test(pr) && /"threadsSolved"/.test(pr) && /We're in Waterdeep\./.test(pr) && /"you" is Sylas Vane/.test(pr) && /JSON only/.test(pr) && !/Previous chapter/.test(pr));
+    const ans = "Sure! Here it is:\n```json\n" + JSON.stringify({
+      chapter: { title: "Session 1: Betrayal at the Bridge", body: "Brom betrayed you.\n\nYou met **Romit** at the Yawning Portal." },
+      people: [{ name: "Romit", notes: "Innkeeper of the Yawning Portal.", status: "alive", group: "harpers", role: "innkeeper" }, { name: "brom", notes: "Sold you out at the bridge.", status: "dead" }, { name: "Sylas" }],
+      places: [{ name: "Yawning Portal", notes: "A tavern.", in: "Waterdeep" }],
+      quests: [{ title: "Stop the cult", notes: "", giver: "Romit" }],
+      updates: [{ kind: "quest", name: "Find the ring", add: "", status: "done" }, { kind: "person", name: "Nobody", add: "x" }, { kind: "place", name: "Waterdeep", add: "The guard is bribed." }, { kind: "person", name: "Brom", status: "done" }],
+      threadsNew: ["Who pays Brom?", "why is the bridge guarded?"],
+      threadsSolved: [{ old: "Why is the bridge guarded? (Session 1)", answer: "The cult watches it." }, { old: "Who stole the moon?", answer: "?" }],
+      itemsGained: [{ name: "Potions of Healing", qty: 2, note: "From Romit" }, { name: "Dagger", qty: 1 }, { name: "Silver Key", qty: 1, note: "Opens the crypt" }],
+      itemsGone: [{ name: "rope", reason: "lost" }, { name: "Lantern", reason: "used" }],
+      overview: "The cult watches the bridge.", junk: 42 }, null, 1).replace(/\n}$/, ",\n}") + "\n```\nLet me know!";
+    const pa = parseWriteupAnswer(ans);
+    check("answer: code fence, text around it and a trailing comma forgiven; unknown fields dropped",
+      pa.ok && pa.data.people.length === 3 && pa.data.updates.length === 4 && !("junk" in pa.data) && pa.data.itemsGained[0].qty === 2 && pa.data.updates[0].kind === "quests", pa.error);
+    check("answer errors: empty, no JSON, broken JSON, nothing in it",
+      /first/.test(parseWriteupAnswer("  ").error) && /no JSON/.test(parseWriteupAnswer("Sorry, I can't.").error) && /isn't complete JSON/.test(parseWriteupAnswer('{"chapter": {"title": "x"}, "people": [ }').error)
+      && /nothing in it/.test(parseWriteupAnswer('{"people": [], "overview": ""}').error) && !parseWriteupAnswer("[1, 2]").ok);
+    const plan = planWriteup(ch, "s1", pa.data), L = plan.changes.map(c => c.label);
+    check("plan: the chapter (no 'Session 1:', it'll be the session title too); a new person in the group's spelling; a known 'new' person → its fact and status",
+      /^Chapter “Betrayal at the Bridge” · \d+ words \(also the session's title\)$/.test(L[0]) && L.includes("New person: Romit (alive, Harpers)") && L.includes("Brom: + Sold you out at the bridge.") && L.includes("Brom: status → dead"), L.join(" | "));
+    check("plan: your own character left out; a place inside a known one; a quest; updates (quest done, place fact); unknown names and statuses left out",
+      !L.some(l => /Sylas/.test(l)) && plan.skipped.some(x => /your character/.test(x)) && L.includes("New place: Yawning Portal (in Waterdeep)") && L.includes("New quest: Stop the cult (from Romit)")
+      && L.includes("Find the ring: status → done") && L.includes("Waterdeep: + The guard is bribed.") && plan.skipped.some(x => /Nobody: not in the journal/.test(x)) && plan.skipped.some(x => /unknown status “done”/.test(x)), plan.skipped.join(" | "));
+    check("plan: threads (a known one isn't new again, solved by its text without '(Session 1)', unknown left out), items (merge, weapon, new; gone matched, unknown left out), overview",
+      L.includes("New thread: Who pays Brom?") && !L.some(l => /New thread: why is the bridge/i.test(l)) && L.includes("Thread solved: Why is the bridge guarded?") && plan.skipped.some(x => /moon/.test(x))
+      && L.includes("Inventory: + 2 Potions of Healing (you have 2)") && L.includes("Inventory: + Dagger") && L.includes("Inventory: + Silver Key") && L.includes("Inventory: Rope → Gone (lost)")
+      && plan.skipped.some(x => /Lantern: not in the inventory/.test(x)) && L.includes("“Where things stand” rewritten"), L.join(" | "));
+    const np = plan.changes.find(c => c.type === "newPerson");
+    check("plan: a change's checklist section isn't the person's group", np.section === "People" && np.group === "Harpers" && plan.changes.every(c => ["Chapter", "People", "Places", "Quests", "Threads", "Inventory", "Where things stand"].includes(c.section)));
+    plan.changes.find(c => c.label === "Brom: status → dead").on = false;
+    const done = applyWriteup(ch, "s1", plan.changes), romit = j.people.find(p => p.name === "Romit"), yp = j.places.find(p => p.name === "Yawning Portal"), brom = j.people.find(p => p.id === "p1");
+    check("apply: only the ticked ones; the chapter on the session (its title too), the recap kept",
+      done.length === plan.changes.length - 1 && s.chapter.startsWith("Brom betrayed you.") && s.chapterTitle === "Betrayal at the Bridge" && s.title === "Betrayal at the Bridge" && /verraten/.test(s.recap));
+    check("apply: people (group spelling, noted in the session), Brom alive with the new fact, the place inside Waterdeep, quest done, threads",
+      romit && romit.group === "Harpers" && romit.role === "innkeeper" && s.noted.includes(romit.id) && brom.status === "alive" && /Owes us\.\nSold you out/.test(brom.notes)
+      && yp.parentId === "pl1" && j.quests.find(q => q.id === "q1").status === "done" && j.quests.some(q => q.title === "Stop the cult" && q.giver === "Romit")
+      && th(/bridge/).done && th(/bridge/).answer === "The cult watches it." && th(/bridge/).solvedIn === "s1" && j.threads.some(t => t.text === "Who pays Brom?" && t.sessionId === "s1"));
+    const eq = n => ch.equipment.filter(e => !e.gone && itemNameKey(e.name) === itemNameKey(n));
+    check("apply: potions merged (4) with the note, a dagger with its attack, a key with its note, the rope gone (lost); the overview and its date",
+      eq("Potion of Healing").length === 1 && eq("Potion of Healing")[0].qty === 4 && /From Romit/.test(eq("Potion of Healing")[0].notes) && ch.actions.some(a => a.name === "Dagger" && a.source.itemId === eq("Dagger")[0].id)
+      && eq("Silver Key")[0].notes === "Opens the crypt" && ch.equipment.find(e => e.id === "e1").gone === "lost" && j.overview === "The cult watches the bridge." && j.overviewAt > 0);
+    j.sessions.push({ id: "s2", n: 2, title: "", recap: "More.", next: "", events: [], stats: {} });
+    check("the next session's prompt carries this chapter for style", /Previous chapter \(Session 1: Betrayal at the Bridge\)/.test(buildWriteupPrompt(ch, "s2")) && /Brom betrayed you\./.test(buildWriteupPrompt(ch, "s2")));
+    check("the chapter counts for 'In:' (Romit is in it)", sessionsMentioning(ch, "Romit").some(x => x.id === "s1"));
+  }
   const P = [{ name: "A", status: "dead", group: "Harpers" }, { name: "B", group: " harpers " }, { name: "C", status: "missing", group: "Zhentarim" }, { name: "D", status: "weird" }, { name: "E" }];
   check("status counts: unset / unknown values count as alive", JSON.stringify(statusCounts(P)) === '{"all":5,"alive":3,"dead":1,"missing":1,"unknown":0}');
   check("groups: case and spaces ignored, first spelling, by name", JSON.stringify(peopleGroups(P)) === '[{"key":"harpers","name":"Harpers","n":2},{"key":"zhentarim","name":"Zhentarim","n":1}]');

@@ -230,6 +230,16 @@ Decisions already made with the user (don't relitigate):
   filters `UI.jpfilter` / `UI.jpgroup` (`NOGROUP` = "No group") via `personPasses`, faceted chip counts
   (`peopleFilterHtml`; on the People tab they also filter the search's people hits); 2+ groups → foldable
   `peopleSections` (folded keys in `UI.jgclosed`); ＋ Person and quick add join the filtered group.
+  "Where things stand" (#54): `journal.overview` + `overviewAt` (set by `jSetText` / the write-up; `jFind("journal")`
+  returns the journal itself, so `jTextHtml("journal", {id:"overview"}, "overview")` edits it); `overviewHtml` on top
+  of the Sessions tab, `overviewStale(j)` = a session ended since → "Update?" link, `jOverviewOk`. Threads (#55):
+  `journal.threads[{id, text, done, answer?, sessionId?, solvedIn?}]`, pure `addThread` / `solveThread` (track
+  "threads" / "solved" + timeline while a session runs), Threads tab `threadsHtml` (`UI.jthAnswer` = the one
+  just ticked, its answer field open; `UI.jthEdit`), quick add kind "threads", sheet card `threadsCardHtml`.
+  Write-up (#62, docs/plan-journal.md): pure `buildWriteupPrompt(ch, sid)` → `parseWriteupAnswer(text)` →
+  `planWriteup(ch, sid, data)` ({changes[{id, section, type, label, on, …}], skipped}) → `applyWriteup(ch, sid,
+  changes)` (mutates; the dialog `renderWriteup` / `writeupApply` takes the one snapshot). The chapter lives in
+  `session.chapter` / `chapterTitle` (shown above the recap, counts for mentions and search). No network call.
   Places (#47, docs/plan-places.md): `places[].parentId` (a tree: `placePath`, `placeTree`, `isInside`;
   loops refused), `people[]/quests[].placeId` with `where` as unlinked text (`jSetWhere`, `jMakePlace`,
   `linkWhere` in `journalOf` links a text that names a place), `journal.here` (`setHere`: logs, adds to
