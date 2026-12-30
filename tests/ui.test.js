@@ -967,7 +967,7 @@ setTimeout(async () => {
     const JT = () => G(`currentChar().journal`), byName = n => JT().people.find(p => p.name === n);
     w.startSession();
     const sid = JT().active, qa = () => d.getElementById("jqaText");
-    check("running session: quick add with Person / Place / Quest", !!qa() && d.querySelectorAll(".jquick .seg button").length === 3 && /Name: who they are/.test(qa().placeholder));
+    check("running session: quick add with Person / Place / Quest / Thread", !!qa() && d.querySelectorAll(".jquick .seg button").length === 4 && /Name: who they are/.test(qa().placeholder));
     qa().value = "Romit: innkeeper at the Yawning Portal"; qa().dispatchEvent(new w.Event("input")); w.jQuickAdd();
     check("quick add: a person with notes, the input cleared and still focused, a toast",
       !!byName("Romit") && byName("Romit").notes === "innkeeper at the Yawning Portal" && qa().value === "" && d.activeElement === qa() && /Romit added to People/.test(d.querySelector("#toast").textContent));
@@ -1043,6 +1043,79 @@ setTimeout(async () => {
     w.jTab("page:" + JT().pages[0].id);
     G(`currentChar().journal.pages[0].text = "### Childhood\\nRaised by **Brom**."; renderJournal()`);
     check("a page reads formatted (heading, bold, link), ✎ Edit opens it", /<h4>Childhood<\/h4>/.test(jv().querySelector(".jtext.jpage").innerHTML) && !!jv().querySelector(".jtext .jlink") && /✎ Edit/.test(jv().textContent));
+    // Where things stand (#54), open threads (#55), write up with Claude (#62)
+    w.jTab("sessions");
+    const ov = () => jv().querySelector(".jover"), ovta = () => d.getElementById("jt-journal-overview-overview");
+    check("Where things stand: pinned on the Sessions tab; empty → one line to write it", !!ov() && ov().open && /Write it/.test(ov().textContent) && !ov().querySelector("textarea"));
+    ov().querySelector(".linklike").click();
+    check("…tap → a text box, focused", !!ovta() && d.activeElement === ovta());
+    ovta().value = "We're in **Waterdeep**.\n- the cult"; ovta().dispatchEvent(new w.Event("change", { bubbles: true })); ovta().blur();
+    await new Promise(r => setTimeout(r, 450));
+    check("…saved, formatted (bold, list), not asking for an update", JT().overview === "We're in **Waterdeep**.\n- the cult" && !!ov().querySelector(".jtext ul") && !/update\?/.test(ov().textContent) && JT().overviewAt > 0);
+    w.startSession(); w.endSession();
+    check("a session ended since: 'Update?' offered as a link, no dialog", /update\?/.test(ov().querySelector("summary").textContent) && /Update “Where things stand”\?/.test(ov().textContent) && !d.querySelector("#dialogRoot .dlg-layer"));
+    [...ov().querySelectorAll(".jstale .linklike")].find(b => /still right/.test(b.textContent)).click();
+    check("…'It's still right' puts it away", !/update\?/.test(ov().textContent));
+
+    w.jTab("threads");
+    const thIn = () => d.getElementById("jthNew"), key = (el, k) => el.dispatchEvent(new w.KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true }));
+    thIn().value = "Who sent the letter?"; thIn().dispatchEvent(new w.Event("input")); key(thIn(), "Enter");
+    const tid = JT().threads[0] && JT().threads[0].id, row = () => d.getElementById("j-" + tid);
+    check("threads: Enter adds one, the field is cleared and keeps the focus; the tab counts it", JT().threads.length === 1 && thIn().value === "" && d.activeElement === thIn() && /Threads 1/.test(jv().querySelector(".jtabs").textContent));
+    w.jThreadDone(tid, true);
+    check("ticking: solved, the answer field opens right there, focused", JT().threads[0].done && d.activeElement === d.getElementById("jthAns") && !row().closest(".jsolved"));
+    d.getElementById("jthAns").value = "Brom"; key(d.getElementById("jthAns"), "Enter");
+    check("Enter files it under Solved, with the answer under the question", JT().threads[0].answer === "Brom" && !!row().closest(".jsolved") && /→\s*Brom/.test(row().textContent) && /Solved\s*\(1\)/.test(jv().textContent) && !/Threads 1/.test(jv().querySelector(".jtabs").textContent));
+    w.eval(`UI.jsearch = "letter"; renderJournal()`);
+    check("search finds the thread", [...jv().querySelectorAll(".jhit")].some(h => /✓ Who sent the letter\?/.test(h.textContent)));
+    w.eval(`UI.jsearch = ""; renderJournal()`);
+    w.jThreadDone(tid, false);
+    check("unticking reopens it; the answer stays", !JT().threads[0].done && JT().threads[0].answer === "Brom" && !row().closest(".jsolved"));
+    G(`UI.tab = "sheet"; render()`);
+    const thBtn = () => [...d.querySelectorAll("#view-sheet .jquest")].find(b => /❓ Who sent the letter\?/.test(b.textContent));
+    check("the sheet: an 'Open threads' card", !!thBtn());
+    thBtn().click();
+    check("…a tap opens it in the Journal, marked", G("UI.tab") === "journal" && G("UI.jtab") === "threads" && row().classList.contains("hit"));
+    w.jThreadEdit(tid);
+    check("tap a thread: its text in a field, focused", !!row().querySelector(".jthtext") && d.activeElement === row().querySelector(".jthtext"));
+    w.jDelete("threads", tid); await answer();
+    check("delete asks first, then it's gone", !JT().threads.length);
+
+    w.jTab("sessions"); w.startSession();
+    const live = JT().active;
+    w.jQuickKind("threads"); qa().value = "Why the bridge?"; w.jQuickAdd();
+    check("quick add 'Thread' during a session: in Threads, from this session, no name suggestions", JT().threads.some(t => t.text === "Why the bridge?" && t.sessionId === live) && /Added to Open threads/.test(d.querySelector("#toast").textContent) && qa().getAttribute("list") === null);
+    w.jQuickKind("people");
+    w.jSet("sessions", live, "recap", "Romit verriet uns. We got 2 healing potions.", false); w.renderJournal();
+    check("a session has '✨ Write up with Claude'", [...d.querySelectorAll(`#j-${live} .btn`)].some(b => /Write up with Claude/.test(b.textContent)));
+    w.openWriteup(live);
+    const md = () => d.querySelector("#modalRoot .modal-body");
+    check("✨ Write up: copy, paste, check; the prompt holds the recap and the open threads",
+      /Copy the prompt/.test(md().textContent) && /Paste Claude's answer here/.test(md().textContent) && /Romit verriet uns/.test(md().querySelector(".wuprompt").value) && /- Why the bridge\?/.test(md().querySelector(".wuprompt").value));
+    let clip2 = "";
+    Object.defineProperty(w.navigator, "clipboard", { value: { writeText: t => { clip2 = t; return Promise.resolve(); } }, configurable: true });
+    Object.defineProperty(w, "isSecureContext", { value: true, configurable: true });
+    w.writeupCopy(); await tick();
+    check("Copy the prompt: on the clipboard, step 1 ticked", /Romit verriet uns/.test(clip2) && !!md().querySelector(".wustep.done") && /Copy again/.test(md().textContent));
+    delete w.navigator.clipboard; delete w.isSecureContext;
+    md().querySelector("#wuAnswer").value = "Here you go:\n```json\n" + JSON.stringify({ chapter: { title: "The Betrayal", body: "Romit betrayed you." }, updates: [{ kind: "person", name: "Romit", status: "dead" }],
+      threadsSolved: [{ old: "Why the bridge?", answer: "A trap." }], itemsGained: [{ name: "Potion of Healing", qty: 2 }], overview: "Romit is dead." }) + "\n```";
+    w.writeupCheck();
+    const wuRows = () => [...md().querySelectorAll(".wurow")];
+    check("Check the answer: every change as a ticked row", wuRows().length === 5 && wuRows().every(r => r.querySelector("input").checked) && /Romit: status → dead/.test(md().textContent) && /Apply 5 changes/.test(md().textContent), md().textContent.slice(0, 300));
+    w.writeupToggle(G(`UI.modal.plan.changes.find(c => /Potion/.test(c.label)).id`), false);
+    check("untick one → 'Apply 4 changes'", /Apply 4 changes/.test(md().textContent) && !!md().querySelector(".wurow.off"));
+    const pots = () => G(`currentChar().equipment.filter(e => /potion/i.test(e.name)).reduce((n, e) => n + e.qty, 0)`), potsBefore = pots();
+    w.writeupApply();
+    const sess = () => JT().sessions.find(s => s.id === live);
+    check("Apply: the chapter above the recap (kept), Romit dead, the thread solved, overview rewritten, the unticked potions not added",
+      sess().chapter === "Romit betrayed you." && sess().chapterTitle === "The Betrayal" && /verriet/.test(sess().recap) && !!d.querySelector(`#j-${live} .jchapter`) && byName("Romit").status === "dead"
+      && JT().threads.find(t => t.text === "Why the bridge?").answer === "A trap." && JT().overview === "Romit is dead." && pots() === potsBefore && !G("UI.modal"));
+    w.undoLast();
+    check("↶ undoes the whole write-up in one step", !sess().chapter && byName("Romit").status === "alive" && !JT().threads.find(t => t.text === "Why the bridge?").done && JT().overview === "We're in **Waterdeep**.\n- the cult");
+    w.openWriteup(live); md().querySelector("#wuAnswer").value = "Sorry, I can't help with that."; w.writeupCheck();
+    check("an answer without JSON: a clear message, no checklist", /no JSON/.test(md().querySelector(".wuerr").textContent) && !md().querySelector(".wurow"));
+    w.closeModal(); w.endSession();
     G(`DB.characters.pop(); DB.currentId = DB.characters.find(c => c.name.startsWith("Sylas")).id; saveDB(); UI.tab = "sheet"; render()`);
 
     // quick dice at the right end of the combat bar

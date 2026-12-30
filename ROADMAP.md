@@ -242,11 +242,18 @@ Inventory
 
 Journal (adds to #45 / #47)
 
-- [ ] **54. "Where things stand"** — one pinned summary at the top of the Journal: where the party
+- [x] **54. "Where things stand"** *(2026-12-30)* — one pinned summary at the top of the Journal: where the party
   is, the big threats, what's still open. You rewrite it after each session.
-- [ ] **55. Open threads** — a quick checklist of questions and leads, lighter than quests. Enter
+  *Shipped:* a foldable "📌 Where things stand" card on top of the Sessions tab, formatted with name links, tap or
+  ✎ to edit (list help). Once a session has ended since it was written, the card offers "✎ Update?" or "It's
+  still right" (a link, no dialog). The write-up (#62) can rewrite it.
+- [x] **55. Open threads** *(2026-12-30)* — a quick checklist of questions and leads, lighter than quests. Enter
   adds one and ticking marks it solved, with the answer added to its text. Solved threads fold
   away.
+  *Shipped:* a Threads tab (the open count on the tab): Enter adds and keeps the focus; ticking opens an answer
+  field right there, Enter files it under "Solved (n)" with the answer under the question; tap to edit or
+  delete; unticking reopens. Quick add has a "Thread" kind; a running session notes added / solved threads in
+  its timeline and summary; the search finds them; an "Open threads" card on the sheet (the newest three).
 - [ ] **56. Factions** — a fourth journal list beside people, places and quests: name, what you
   know, where they appear. People can link to a faction.
 - [x] **57. Status filter for people** — All / Alive / Dead / Unknown chips with counts above the
@@ -274,7 +281,7 @@ Journal (adds to #45 / #47)
   bullet, "### " a heading, `**bold**` bold text. The fork's `mdLite` does this in about 20 lines,
   escaping the text first. *(2026-12-30)* *Shipped:* recaps, notes and pages read formatted (tap or
   ✎ Edit to change them); names of people, places and quests in them are links.
-- [ ] **62. Write up a session with Claude** — the fork sends the raw session notes (often German)
+- [x] **62. Write up a session with Claude** — the fork sends the raw session notes (often German)
   and the known lists to Claude and gets JSON back. The answer holds a story chapter in the previous
   chapter's style; new people, places and factions; new facts and status changes for known ones;
   new and solved threads; loot gained and items gone; and a rewritten "Where things stand". The raw
@@ -282,6 +289,13 @@ Journal (adds to #45 / #47)
   the claude.ai artifact runtime** (`window.claude`), which the GitHub Pages / `file://` app doesn't
   have. A version without a server: the app builds the prompt, you paste it into any Claude chat
   and paste the JSON answer back, and the app shows the changes before it applies them.
+  *Shipped (2026-12-30), the copy-and-paste version:* "✨ Write up with Claude" on every session. Step 1 copies
+  the prompt (the session's recap / next time / quick adds / timeline, the known people, places, quests, open
+  threads, inventory, "Where things stand", the previous chapter for style; the JSON schema and rules);
+  step 2 is any Claude chat; step 3 takes the answer (code fences and text around it are fine) and shows
+  every change as a ticked checklist — chapter, new people / places / quests, facts and status changes,
+  threads new and solved, items gained (merged like quick add) and gone, the overview. Apply = one ↶ step;
+  the chapter shows above the raw recap, which stays. Anything about an unknown entry is listed as left out.
 
 Robustness & look
 

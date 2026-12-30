@@ -754,6 +754,34 @@ textarea.jpage { min-height: 50vh; margin-top: 6px; }
 .jauto { background: var(--bg2); border-radius: 10px; padding: 8px 12px; font-size: 14px; margin-top: 6px; }
 .jauto ul { margin: 4px 0 0 18px; }
 .jtimeline { margin-top: 6px; font-size: 13px; } .jtimeline > div { padding: 2px 0; }
+.jover .jfield { margin-bottom: 2px; } .jover > summary .pill { margin-left: 6px; }
+.jstale { margin: -2px 0 8px; }
+.jchapter { border-left: 3px solid var(--accent); padding-left: 10px; margin-bottom: 8px; }
+.jchtitle { font-weight: 700; font-size: 16px; margin-bottom: 2px; color: var(--ink); }
+.jthadd { display: flex; gap: 6px; margin-bottom: 10px; } .jthadd input { flex: 1 1 auto; min-width: 0; font-size: 16px; }
+.jthread { display: flex; gap: 10px; align-items: flex-start; background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 10px 14px; margin-bottom: 6px; }
+.jthread > input[type=checkbox] { width: 20px; height: 20px; margin: 2px 0 0; flex: none; accent-color: var(--good); }
+.jthread.hit { box-shadow: inset 0 0 0 2px var(--accent), var(--shadow); }
+.jthread.editing { flex-direction: column; align-items: stretch; } .jthread.editing input[type=text] { width: 100%; font-size: 16px; }
+.jthmain { flex: 1; min-width: 0; }
+.jthq { cursor: text; overflow-wrap: anywhere; font-size: 15px; } .jthq p, .jthanswer p { margin: 0; }
+.jthread.done .jthq { color: var(--ink-soft); }
+.jthanswer { font-size: 14px; margin-top: 3px; overflow-wrap: anywhere; } .jthanswer p { display: inline; }
+.jthansrow { display: flex; gap: 6px; margin-top: 6px; } .jthans { flex: 1 1 auto; min-width: 0; font-size: 16px; }
+.jthmeta { font-size: 12px; color: var(--ink-soft); margin-top: 2px; }
+.jsolved > summary { cursor: pointer; color: var(--ink-soft); padding: 6px 2px; font-size: 14px; }
+.wustep { display: flex; gap: 12px; margin: 14px 0; }
+.wunum { flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--bg2); display: grid; place-items: center; font-weight: 700; font-size: 14px; }
+.wustep.done .wunum { background: var(--good); color: #fff; }
+.wubody { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.wubody textarea { width: 100%; min-height: 140px; font: 13px/1.4 ui-monospace, Menlo, monospace; }
+.wubody textarea.wuprompt { min-height: 180px; margin-top: 6px; }
+.wuerr { color: var(--accent); font-size: 14px; }
+.wugroup { margin-top: 14px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; color: var(--ink-soft); }
+.wurow { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; box-shadow: 0 .5px 0 var(--line); cursor: pointer; font-size: 15px; }
+.wurow input { width: 20px; height: 20px; flex: none; margin: 1px 0 0; }
+.wurow > span { min-width: 0; overflow-wrap: anywhere; } .wurow .muted { display: block; font-size: 13px; } .wurow.off > span { opacity: .45; }
+.wuskip { margin-top: 10px; font-size: 13px; } .wuskip ul { margin: 4px 0 0 18px; }
 .jatt { font-size: 12px; } .jatt.foe { color: var(--accent); } .jatt.ally { color: var(--good); }
 .jpath { font-size: 13px; color: var(--ink-soft); margin: -2px 0 6px; }
 .linklike { background: none; border: none; padding: 0; color: var(--accent); font: inherit; cursor: pointer; }
@@ -5892,6 +5920,7 @@ function renderSheet() {
     ${conditionsCardHtml(ch)}
 
     ${questsCardHtml(ch)}
+    ${threadsCardHtml(ch)}
     <div class="card">
       <h3>Notes</h3>
       <textarea class="notes" placeholder="Quests, NPCs, loot, reminders…" oninput="updNotes(this.value)">${esc(ch.notes)}</textarea>
@@ -7515,10 +7544,10 @@ const uiAlert = (title, text) => ask({ title, text, buttons: [{ label: "OK", val
 
 // #65: the text of a file in a box with Copy, where saving a file doesn't work (or on request).
 // Copy works inside the click: the clipboard API where the page is secure, else the old copy command.
-function showCopyBox(title, text, failed) {
+function showCopyBox(title, text, failed, hint) {   // hint: in place of the "how to bring it back" text
   const back = "To bring it back: ••• → Import pasted text (or save it as a .json file → Import file).";
   return ask({ title, wide: true, readonly: true, input: text,
-    text: `${failed ? "Saving a file didn't work here. " : ""}Copy the text into a note, a message or a file.\n${back}`,
+    text: `${failed ? "Saving a file didn't work here. " : ""}${hint || `Copy the text into a note, a message or a file.\n${back}`}`,
     buttons: [{ label: "Close", value: null, cancel: true }, { label: "Copy", value: true, bold: true, press: (box, close) => {
       const area = box.querySelector(".dlg-area"), copied = () => { close(true); showToast("Copied — paste it somewhere safe"); };
       const manual = () => { area.focus(); area.select(); area.setSelectionRange(0, area.value.length); showToast("Select all the text and copy it"); };
@@ -9688,7 +9717,7 @@ const ATTITUDES = { ally: "🙂 ally", neutral: "😐 neutral", foe: "😠 foe",
 function journalOf(ch) {
   if (!ch.journal) ch.journal = { sessions: [], active: null, people: [], quests: [], places: [], pages: [{ id: uid(), title: "Backstory", text: "" }] };
   const j = ch.journal;
-  for (const k of ["sessions", "people", "quests", "places", "pages"]) j[k] = j[k] || [];
+  for (const k of ["sessions", "people", "quests", "places", "pages", "threads"]) j[k] = j[k] || [];
   linkWhere(j);
   return j;
 }
@@ -9721,6 +9750,8 @@ function sessionSummary(s) {
   if ((st.level || []).length) out.push("level up: " + st.level.join(", "));
   if ((st.item || []).length) out.push("new: " + st.item.join(", "));
   if ((st.gone || []).length) out.push("gone: " + st.gone.join(", "));
+  const th = [n("threads", "new thread", "new threads"), n("solved", "thread solved", "threads solved")].filter(Boolean).join(", ");
+  if (th) out.push(th);
   return out;
 }
 // Which journal entries a text mentions (names of people, places, quests; whole words, any case).
@@ -9733,7 +9764,7 @@ function mentions(ch, text) {
 }
 // The sessions whose title, recap or "next time" mention a name.
 function sessionsMentioning(ch, name) {
-  return journalOf(ch).sessions.filter(s => mentions({ journal: { people: [{ id: "x", name }], places: [], quests: [] } }, `${s.title} ${s.recap} ${s.next}`).length);
+  return journalOf(ch).sessions.filter(s => mentions({ journal: { people: [{ id: "x", name }], places: [], quests: [] } }, `${s.title} ${s.recap} ${s.next} ${s.chapter || ""}`).length);
 }
 // …or that noted the entry with quick add (session.noted).
 function sessionsNoting(ch, x, name) {
@@ -9803,6 +9834,7 @@ function quickAddParse(text) {
 // already there. The session notes it (session.noted: its "Noted" chips, the entry's "In:") and its timeline says so.
 // opts.group: a new person joins it (the People filter's group).
 function quickAdd(ch, kind, text, opts = {}) {
+  if (kind === "threads") { const r = addThread(ch, text); return r && { x: r.x, created: r.created, msg: r.created ? "❓ Added to Open threads" : "❓ That's already an open thread" }; }
   const { name, notes } = quickAddParse(text), j = journalOf(ch), s = activeSession(ch);
   if (!name || !["people", "places", "quests"].includes(kind)) return null;
   const field = kind === "quests" ? "title" : "name", icon = { people: "👤", places: "📍", quests: "📜" }[kind];
@@ -9818,6 +9850,242 @@ function quickAdd(ch, kind, text, opts = {}) {
   if (s) { s.noted = s.noted || []; if (!s.noted.includes(x.id)) s.noted.push(x.id); journalEvent(ch, `${icon} ${created ? "New" : "Noted"}: ${name}${notes ? " — " + notes : ""}`, Date.now()); }
   const list = { people: "People", places: "Places", quests: "Quests" }[kind];
   return { x, created, msg: created ? `${icon} ${name} added to ${list}` : notes ? `${icon} Added to ${x[field]}'s notes` : `${icon} ${x[field]} is already in ${list}` };
+}
+// --- open threads (#55): questions and leads, lighter than quests ---
+// journal.threads[{ id, text, done, answer?, sessionId? (added while it ran), solvedIn? }], newest first.
+// A running session notes both in its timeline and counts them (track → sessionSummary).
+function addThread(ch, text) {
+  const t = String(text || "").trim().replace(/\s+/g, " "), j = journalOf(ch), s = activeSession(ch);
+  if (!t) return null;
+  const have = j.threads.find(x => !x.done && normName(x.text) === normName(t));
+  if (have) return { x: have, created: false };
+  const x = { id: uid(), text: t, done: false };
+  if (s) { x.sessionId = s.id; journalEvent(ch, `❓ New thread: ${t}`, Date.now()); track(ch, "threads"); }
+  j.threads.unshift(x);
+  return { x, created: true };
+}
+function solveThread(ch, id, done, answer) {
+  const x = journalOf(ch).threads.find(t => t.id === id), s = activeSession(ch); if (!x) return null;
+  if (answer !== undefined) { if (String(answer).trim()) x.answer = String(answer).trim(); else delete x.answer; }
+  if (!!done === !!x.done) return x;
+  x.done = !!done;
+  if (x.done && s) { x.solvedIn = s.id; journalEvent(ch, `✓ Solved: ${x.text}${x.answer ? " — " + x.answer : ""}`, Date.now()); track(ch, "solved"); }
+  if (!x.done) delete x.solvedIn;
+  return x;
+}
+
+// --- write up a session with Claude (#62), by copy and paste: the app never calls out ---
+// buildWriteupPrompt → (the player pastes it into any Claude chat) → parseWriteupAnswer → planWriteup (a
+// checklist of changes, nothing applied) → applyWriteup (only the ticked ones). All four are pure apart from
+// applyWriteup mutating the character it's given.
+const WRITEUP_STATUS = { people: PERSON_STATUS.map(x => x[0]), quests: ["open", "done", "failed"] };
+const WU_KIND = { person: "people", people: "people", character: "people", characters: "people", npc: "people", place: "places", places: "places", quest: "quests", quests: "quests" };
+// The session before this one (by number) that has a chapter, for style and continuity.
+function writeupPrev(j, s) {
+  return j.sessions.filter(x => x.id !== s.id && (+x.n || 0) < (+s.n || 0) && String(x.chapter || "").trim()).sort((a, b) => b.n - a.n)[0] || null;
+}
+function buildWriteupPrompt(ch, sid) {
+  const j = journalOf(ch), s = j.sessions.find(x => x.id === sid); if (!s) return "";
+  const cut = (t, n) => { t = String(t || "").trim(); return t.length > n ? t.slice(0, n) + " …" : t; };
+  const flat = t => String(t || "").replace(/\s+/g, " ").trim();
+  const quote = t => `"""\n${t || "(nothing)"}\n"""`;
+  const list = (rows, none) => rows.length ? rows.map(r => "- " + r).join("\n") : `(${none})`;
+  const me = String(ch.name || "the player's character").trim(), prev = writeupPrev(j, s);
+  const people = j.people.filter(p => p.name).slice(0, 300).map(p => `${p.name} (${[personStatus(p), personGroup(p), p.role].filter(Boolean).join(", ")})${p.notes ? " — " + cut(flat(p.notes), 160) : ""}`);
+  const places = j.places.filter(p => p.name).slice(0, 300).map(p => { const par = placeById(j, p.parentId); return `${p.name}${par ? ` (in ${placeName(par)})` : ""}${p.notes ? " — " + cut(flat(p.notes), 120) : ""}`; });
+  const quests = j.quests.filter(q => q.title).slice(0, 200).map(q => `${q.title} (${q.status || "open"})${q.giver ? `, from ${q.giver}` : ""}`);
+  const threads = j.threads.filter(t => !t.done).map(t => t.text);
+  const items = (ch.equipment || []).filter(e => !e.gone).map(e => e.qty > 1 ? `${e.name} ×${e.qty}` : e.name);
+  const noted = (s.noted || []).map(id => jEntry(j, id)).filter(Boolean).map(e => e.x.name || e.x.title);
+  let tl = (s.events || []).filter(e => !/^🎲 /.test(e.msg)).map(e => `${new Date(e.t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} ${e.msg}`).join("\n");
+  if (tl.length > 4000) tl = tl.slice(0, 2000) + "\n…\n" + tl.slice(-2000);
+  return `You keep the campaign journal for a Dungeons & Dragons player. Their character is ${me}; in the chapter, "you" is ${me}.
+Below are the player's raw notes from one session (often German and informal) and what the journal already knows. Turn the session into journal updates.
+
+Answer with JSON only (no text before or after it), in exactly this shape:
+{"chapter":{"title":"","body":""},
+ "people":[{"name":"","notes":"","status":"alive","group":"","role":""}],
+ "places":[{"name":"","notes":"","in":""}],
+ "quests":[{"title":"","notes":"","giver":""}],
+ "updates":[{"kind":"person","name":"","add":"","status":""}],
+ "threadsNew":[""],
+ "threadsSolved":[{"old":"","answer":""}],
+ "itemsGained":[{"name":"","qty":1,"note":""}],
+ "itemsGone":[{"name":"","reason":"used"}],
+ "overview":""}
+
+Rules:
+1. "chapter": what happened this session, in English, written to the player as "you"${prev ? ", in the style of the previous chapter below" : ""}: short paragraphs (at most 3 sentences), "- " bullet lists for lists, a blank line between paragraphs. Keep the names of people and places exactly as written (German ones too). Only what the notes say; don't invent events. "title": a few words, without "Session ${s.n}".
+2. "people", "places", "quests": only things NAMED in this session that are NOT in the known lists below (a spelling variant of a known name counts as known; never ${me} or the party). "notes": one or two short English sentences from the notes. People: "status" is alive, dead, missing or unknown; "group" only if the notes name the group they belong to; "role" a few words (innkeeper, guard captain). Places: "in" is the place it lies in, if the notes say so.
+3. "updates": new facts about KNOWN entries from this session. "kind" is person, place or quest; "name" exactly as in the known list; "add" one short English sentence (or ""); "status" only if it changed (people: alive, dead, missing, unknown; quests: open, done, failed).
+4. "threadsNew": new open questions or leads from this session, each a short question. "threadsSolved": open threads from the list below that this session answered: "old" is the exact text from the list, "answer" the short answer.
+5. "itemsGained": items ${me} got: name, qty, a short note (where from, what it does). "itemsGone": items from the inventory list that were used up, sold, lost, given away or broken: "name" exactly as in the list, "reason" is used, sold, lost, given or broken. Only what the notes clearly say.
+6. "overview": rewrite "Where things stand" with this session in it: 2 or 3 short English paragraphs (where the party is now, the big threats, what's still open). "" if there isn't enough to go on.
+Leave a list empty ([]) when there is nothing for it.
+
+Known people:
+${list(people, "none yet")}
+Known places:
+${list(places, "none yet")}
+Known quests:
+${list(quests, "none yet")}
+Open threads:
+${list(threads, "none")}
+Inventory:
+${list(items, "empty")}
+Current "Where things stand":
+${quote(cut(j.overview, 4000))}
+${prev ? `Previous chapter (Session ${prev.n}${prev.chapterTitle ? ": " + prev.chapterTitle : ""}), for style and continuity:\n${quote(cut(prev.chapter, 4000))}\n` : ""}
+THIS SESSION: Session ${s.n}${s.date ? `, ${s.date}` : ""}${s.title ? ` — ${s.title}` : ""}
+Recap (the player's notes):
+${quote(cut(s.recap, 12000))}
+Next time:
+${quote(cut(s.next, 2000))}
+${noted.length ? `Noted during the session: ${noted.join(", ")}\n` : ""}${sessionSummary(s).length ? `From the app: ${sessionSummary(s).join("; ")}\n` : ""}${tl ? `Timeline:\n${quote(tl)}\n` : ""}`;
+}
+// Claude's answer → { ok, data } or { ok: false, error }. Tolerant: code fences and text around the JSON
+// are dropped, trailing commas forgiven; every field is checked and trimmed, unknown ones are ignored.
+function parseWriteupAnswer(text) {
+  let t = String(text || "").replace(/^\uFEFF/, "").trim();
+  if (!t) return { ok: false, error: "Paste Claude's answer first." };
+  const fence = /```[a-z]*\s*([\s\S]*?)```/i.exec(t); if (fence && fence[1].includes("{")) t = fence[1];
+  const a = t.indexOf("{"), b = t.lastIndexOf("}");
+  if (a < 0 || b <= a) return { ok: false, error: "There's no JSON in it. Copy Claude's whole answer: it starts with { and ends with }." };
+  const src = t.slice(a, b + 1);
+  let d = null, err = "";
+  for (const s of [src, src.replace(/,\s*([}\]])/g, "$1")]) { try { d = JSON.parse(s); break; } catch (e) { err = err || e.message; } }
+  if (!d) return { ok: false, error: `The answer isn't complete JSON (${err}). Copy it again, the whole of it, or ask Claude to "answer with the JSON only".` };
+  if (typeof d !== "object" || Array.isArray(d)) return { ok: false, error: "That doesn't look like a write-up (it should be one { … } block)." };
+  const arr = v => Array.isArray(v) ? v : [], obj = v => v && typeof v === "object" && !Array.isArray(v) ? v : {};
+  const str = (v, n = 600) => (typeof v === "string" ? v : typeof v === "number" ? String(v) : "").trim().slice(0, n);
+  const low = v => str(v, 20).toLowerCase();
+  const c = obj(d.chapter);
+  const data = {
+    chapter: { title: str(c.title, 160), body: str(c.body || (typeof d.chapter === "string" ? d.chapter : ""), 20000) },
+    people: arr(d.people).map(obj).map(p => ({ name: str(p.name, 120), notes: str(p.notes || p.text), status: low(p.status), group: str(p.group, 80), role: str(p.role, 120) })).filter(p => p.name),
+    places: arr(d.places).map(obj).map(p => ({ name: str(p.name, 120), notes: str(p.notes || p.text), in: str(p.in || p.parent, 120) })).filter(p => p.name),
+    quests: arr(d.quests).map(obj).map(q => ({ title: str(q.title || q.name, 160), notes: str(q.notes || q.text), giver: str(q.giver, 120) })).filter(q => q.title),
+    updates: arr(d.updates).map(obj).map(u => ({ kind: WU_KIND[low(u.kind || u.section)] || "", name: str(u.name || u.title, 160), add: str(u.add || u.fact || u.text, 400), status: low(u.status) })).filter(u => u.kind && u.name),
+    threadsNew: arr(d.threadsNew).map(x => str(typeof x === "string" ? x : obj(x).text, 400)).filter(Boolean),
+    threadsSolved: arr(d.threadsSolved).map(obj).map(x => ({ old: str(x.old || x.text, 400), answer: str(x.answer, 400) })).filter(x => x.old),
+    itemsGained: arr(d.itemsGained || d.loot).map(obj).map(i => ({ name: str(i.name, 200), qty: clamp(parseInt(i.qty, 10) || 1, 1, 999), note: str(i.note, 400) })).filter(i => i.name),
+    itemsGone: arr(d.itemsGone || d.lootGone).map(obj).map(i => ({ name: str(i.name, 200), reason: low(i.reason) })).filter(i => i.name),
+    overview: str(d.overview, 6000),
+  };
+  const any = data.chapter.body || data.overview || ["people", "places", "quests", "updates", "threadsNew", "threadsSolved", "itemsGained", "itemsGone"].some(k => data[k].length);
+  if (!any) return { ok: false, error: "Claude's answer has nothing in it to add: no chapter and no changes." };
+  return { ok: true, data };
+}
+// What the answer would change, as a checklist: { changes: [{ id, section, type, label, detail?, on, …payload }],
+// skipped: [text] }. Only what the answer says; anything about an entry the journal doesn't have is skipped
+// (unless it's new). A "new" entry the journal already has adds its notes / status to that one instead.
+function planWriteup(ch, sid, data) {
+  const j = journalOf(ch), s = j.sessions.find(x => x.id === sid), changes = [], skipped = [];
+  if (!s || !data) return { changes, skipped };
+  const add = (section, type, label, more) => changes.push(Object.assign({}, more, { id: "c" + changes.length, section, type, label, on: true }));
+  const field = kind => kind === "quests" ? "title" : "name";
+  const known = (kind, name) => j[kind].find(x => normName(x[field(kind)]) === normName(name));
+  const has = (x, line) => !line || String(x.notes || "").toLowerCase().includes(line.toLowerCase());
+  const me = new Set([normName(ch.name), normName(String(ch.name || "").split(/\s+/)[0])].filter(Boolean));
+  const fact = (kind, x, line) => { if (!has(x, line)) add(GROUPS[kind], "note", `${x[field(kind)]}: + ${line}`, { kind, ref: x.id, text: line }); };
+  const status = (kind, x, st) => {
+    if (!st) return;
+    if (!WRITEUP_STATUS[kind] || !WRITEUP_STATUS[kind].includes(st)) { if (WRITEUP_STATUS[kind]) skipped.push(`${x[field(kind)]}: unknown status “${st}”`); return; }
+    const cur = kind === "people" ? personStatus(x) : x.status || "open";
+    if (cur !== st) add(GROUPS[kind], "status", `${x[field(kind)]}: status → ${st}`, { kind, ref: x.id, status: st });
+  };
+  const GROUPS = { people: "People", places: "Places", quests: "Quests" };
+  if (data.chapter && data.chapter.body) {
+    const words = (data.chapter.body.match(/\S+/g) || []).length, title = data.chapter.title.replace(new RegExp(`^session\\s*${s.n}\\s*[:–—-]\\s*`, "i"), "");
+    add("Chapter", "chapter", `Chapter${title ? ` “${title}”` : ""} · ${words} word${words === 1 ? "" : "s"}${title && !s.title ? " (also the session's title)" : ""}`,
+      { title, body: data.chapter.body, detail: data.chapter.body.slice(0, 140) + (data.chapter.body.length > 140 ? "…" : "") });
+  }
+  for (const kind of ["people", "places", "quests"]) {
+    const seen = new Set();
+    for (const it of data[kind] || []) {
+      const name = kind === "quests" ? it.title : it.name, k = normName(name);
+      if (seen.has(k)) continue; seen.add(k);
+      if (kind === "people" && me.has(k)) { skipped.push(`${name}: that's your character`); continue; }
+      const x = known(kind, name);
+      if (x) { fact(kind, x, it.notes); if (kind === "people") status(kind, x, it.status); continue; }
+      if (kind === "people") {
+        const st = WRITEUP_STATUS.people.includes(it.status) ? it.status : "alive", g = canonGroup(j.people, it.group);
+        add("People", "newPerson", `New person: ${name} (${st}${g ? ", " + g : ""})`, { name, notes: it.notes, status: st, group: g, role: it.role, detail: [it.role, it.notes].filter(Boolean).join(" — ") });
+      } else if (kind === "places") {
+        add("Places", "newPlace", `New place: ${name}${it.in ? ` (in ${it.in})` : ""}`, { name, notes: it.notes, parent: it.in, detail: it.notes });
+      } else add("Quests", "newQuest", `New quest: ${name}${it.giver ? ` (from ${it.giver})` : ""}`, { title: name, notes: it.notes, giver: it.giver, detail: it.notes });
+    }
+  }
+  for (const u of data.updates || []) {
+    const x = known(u.kind, u.name);
+    if (!x) { skipped.push(`${u.name}: not in the journal, so its update was left out`); continue; }
+    fact(u.kind, x, u.add); status(u.kind, x, u.status);
+  }
+  const used = new Set(), core = t => normName(String(t || "").replace(/\s*\([^)]*\)\s*$/, "").replace(/[?.!]+$/, ""));
+  for (const t of data.threadsSolved || []) {
+    const open = j.threads.filter(x => !x.done && !used.has(x.id));
+    const th = open.find(x => normName(x.text) === normName(t.old)) || open.find(x => core(x.text) === core(t.old));
+    if (!th) { skipped.push(`Thread “${t.old}”: not an open thread`); continue; }
+    used.add(th.id);
+    add("Threads", "threadSolved", `Thread solved: ${th.text}`, { ref: th.id, answer: t.answer, detail: t.answer });
+  }
+  const tseen = new Set(j.threads.map(x => normName(x.text)));
+  for (const text of data.threadsNew || []) { if (tseen.has(normName(text))) continue; tseen.add(normName(text)); add("Threads", "threadNew", `New thread: ${text}`, { text }); }
+  for (const it of data.itemsGained || []) {
+    const p = parseItemInput(it.name), qty = it.qty > 1 ? it.qty : p.qty, row = findItemRow(ch, p.name);
+    add("Inventory", "itemGained", `Inventory: + ${qty > 1 ? qty + " " : ""}${p.name}${row ? ` (${row.gone ? "back from Gone" : "you have " + (row.qty || 0)})` : ""}`, { name: p.name, qty, note: it.note, detail: it.note });
+  }
+  for (const it of data.itemsGone || []) {
+    const key = itemNameKey(it.name), e = (ch.equipment || []).find(x => !x.gone && itemNameKey(x.name) === key);
+    if (!e) { skipped.push(`${it.name}: not in the inventory`); continue; }
+    const why = GONE_REASONS.some(x => x[0] === it.reason) ? it.reason : "gone";
+    add("Inventory", "itemGone", `Inventory: ${e.name} → Gone (${goneLabel(why)})`, { ref: e.id, reason: why });
+  }
+  if (data.overview && data.overview !== String(j.overview || "").trim())
+    add("Where things stand", "overview", "“Where things stand” rewritten", { text: data.overview, detail: data.overview.slice(0, 140) + (data.overview.length > 140 ? "…" : "") });
+  return { changes, skipped };
+}
+// Apply the ticked changes (c.on !== false) of planWriteup. Mutates ch; returns the labels applied.
+// No save, no render, no snapshot: the caller does those (one snapshot for all).
+function applyWriteup(ch, sid, changes) {
+  const j = journalOf(ch), s = j.sessions.find(x => x.id === sid), done = [], newPlaces = [];
+  const noted = x => { if (s) { s.noted = s.noted || []; if (!s.noted.includes(x.id)) s.noted.push(x.id); } };
+  const addLine = (x, line) => { if (line && !String(x.notes || "").includes(line)) x.notes = x.notes ? `${String(x.notes).replace(/\s+$/, "")}\n${line}` : line; };
+  for (const c of changes) {
+    if (c.on === false) continue;
+    const ref = c.kind ? j[c.kind].find(x => x.id === c.ref) : null;
+    if (c.type === "chapter") { if (!s) continue; s.chapter = c.body; if (c.title) s.chapterTitle = c.title; if (c.title && !s.title) s.title = c.title; }
+    else if (c.type === "newPerson") {
+      const x = { id: uid(), name: c.name, role: c.role || "", where: "", attitude: "unknown", status: c.status || "alive", notes: c.notes || "" };
+      if (c.group) x.group = canonGroup(j.people, c.group);
+      j.people.unshift(x); noted(x);
+    } else if (c.type === "newPlace") { const x = { id: uid(), name: c.name, notes: c.notes || "", parentId: null }; j.places.unshift(x); noted(x); newPlaces.push({ x, parent: c.parent }); }
+    else if (c.type === "newQuest") { const x = { id: uid(), title: c.title, giver: c.giver || "", status: "open", reward: "", notes: c.notes || "" }; j.quests.unshift(x); noted(x); }
+    else if (c.type === "note") { if (!ref) continue; addLine(ref, c.text); noted(ref); }
+    else if (c.type === "status") { if (!ref) continue; ref.status = c.status; noted(ref); }
+    else if (c.type === "threadNew") j.threads.unshift(Object.assign({ id: uid(), text: c.text, done: false }, s ? { sessionId: s.id } : {}));
+    else if (c.type === "threadSolved") {
+      const t = j.threads.find(x => x.id === c.ref); if (!t) continue;
+      t.done = true; if (c.answer) t.answer = c.answer; if (s) t.solvedIn = s.id;
+    } else if (c.type === "itemGained") {
+      const row = findItemRow(ch, c.name), w = !row && WEAPON_LIBRARY.find(x => itemNameKey(x.name) === itemNameKey(c.name));
+      let e = row;
+      if (row) { if (row.gone) { returnItem(ch, row); row.qty = c.qty; } else row.qty = (row.qty || 0) + c.qty; }
+      else if (w) { const a = addWeaponItem(ch, w.name, { qty: c.qty }); e = itemById(ch, a.source.itemId); }   // tracks it itself
+      else { e = { id: uid(), name: c.name, qty: c.qty }; ch.equipment.push(e); }      // armor too: found, not worn
+      if (e && c.note && !String(e.notes || "").includes(c.note)) e.notes = e.notes ? `${e.notes}\n${c.note}` : c.note;
+      if (!w) track(ch, "item", c.qty > 1 ? `${c.qty} ${c.name}` : c.name);
+    } else if (c.type === "itemGone") {
+      const e = (ch.equipment || []).find(x => x.id === c.ref && !x.gone); if (!e) continue;
+      e.gone = c.reason; if (c.reason === "used") e.qty = 0;
+      track(ch, "gone", c.reason === "gone" ? e.name : `${e.name} (${goneLabel(c.reason)})`);
+    } else if (c.type === "overview") { j.overview = c.text; j.overviewAt = Date.now(); }
+    else continue;
+    done.push(c.label);
+  }
+  for (const { x, parent } of newPlaces) { const p = placeByName(j, parent); if (p && p.id !== x.id) x.parentId = p.id; }
+  linkWhere(j);
+  return done;
 }
 // The names a journal text can link to (people, places, quests), as mentions() finds them.
 function journalLinks(j) {
@@ -9890,7 +10158,7 @@ function endSession() {
   showToast(`Session ${s.n} ended — add a recap while it's fresh`);
 }
 function jList(kind) { return journalOf(currentChar())[kind]; }
-function jFind(kind, id) { return jList(kind).find(x => x.id === id); }
+function jFind(kind, id) { return kind === "journal" ? journalOf(currentChar()) : jList(kind).find(x => x.id === id); }   // "journal": its own fields (overview)
 // Text fields save on change without a re-render (the cursor stays); choices re-render.
 // Which journal entries are unfolded: the one the app opened (UI.jopen: just added, jumped to) plus every
 // one tapped open, so the re-render after an edit (name, status, where…) doesn't fold the entry shut.
@@ -9918,7 +10186,7 @@ function jAdd(kind) {
 }
 async function jDelete(kind, id) {
   const x = jFind(kind, id); if (!x) return;
-  const label = x.name || x.title || (x.n ? `Session ${x.n}` : "this entry");
+  const label = x.name || x.title || (x.n ? `Session ${x.n}` : x.text ? `“${x.text.length > 48 ? x.text.slice(0, 46) + "…" : x.text}”` : "this entry");
   if (!(await uiConfirm(`Delete ${label}?`, "", { ok: "Delete", danger: true }))) return;
   const j = journalOf(currentChar());
   if (kind === "places") {   // people and quests keep the name as text, children move up, pins go
@@ -9944,7 +10212,9 @@ function jType(kind, id, field, value) {
 }
 function jSetText(kind, id, field, value) {
   const x = jFind(kind, id); if (!x) return;
-  x[field] = value; clearTimeout(JTYPE); saveDB();
+  x[field] = value; clearTimeout(JTYPE);
+  if (kind === "journal" && field === "overview") x.overviewAt = Date.now();   // "Where things stand" is up to date
+  saveDB();
   if (UI.jedit === `${kind}:${id}:${field}`) UI.jedit = null;
   jRenderSoon();
 }
@@ -10009,11 +10279,11 @@ function jTextHtml(kind, x, field, o) {
 }
 
 // --- quick add while a session runs (#60) ---
-const QUICK_KINDS = [["people", "Person", "Name: who they are"], ["places", "Place", "Name: what it is"], ["quests", "Quest", "Quest: what it's about"]];
+const QUICK_KINDS = [["people", "Person", "Name: who they are"], ["places", "Place", "Name: what it is"], ["quests", "Quest", "Quest: what it's about"], ["threads", "Thread", "A question or lead to follow up"]];
 function jQuickKind(k) {
   UI.jqaKind = k;
   const inp = $("#jqaText"), kd = QUICK_KINDS.find(x => x[0] === k) || QUICK_KINDS[0];
-  if (inp) { inp.placeholder = kd[2]; if (k === "quests") inp.removeAttribute("list"); else inp.setAttribute("list", k === "people" ? "jpeople" : "jplaces"); inp.focus(); }
+  if (inp) { inp.placeholder = kd[2]; if (k === "quests" || k === "threads") inp.removeAttribute("list"); else inp.setAttribute("list", k === "people" ? "jpeople" : "jplaces"); inp.focus(); }
   for (const b of document.querySelectorAll(".jquick .seg button")) b.classList.toggle("on", b.dataset.k === k);
   const g = $("#jqaGroup"); if (g) g.classList.toggle("hidden", k !== "people");
 }
@@ -10031,11 +10301,173 @@ function quickAddHtml(ch, s) {
   const k = UI.jqaKind || "people", kd = QUICK_KINDS.find(x => x[0] === k) || QUICK_KINDS[0], g = jFilterGroup(journalOf(ch));
   return `<div class="jquick">
       <span class="seg">${QUICK_KINDS.map(([v, l]) => `<button data-k="${v}" class="${v === k ? "on" : ""}" onmousedown="event.preventDefault()" onclick="jQuickKind('${v}')">${l}</button>`).join("")}</span>
-      <input type="text" id="jqaText" value="${esc(UI.jqaText || "")}" placeholder="${esc(kd[2])}" ${k === "quests" ? "" : `list="${k === "people" ? "jpeople" : "jplaces"}"`} enterkeyhint="done" autocomplete="off"
+      <input type="text" id="jqaText" value="${esc(UI.jqaText || "")}" placeholder="${esc(kd[2])}" ${k === "quests" || k === "threads" ? "" : `list="${k === "people" ? "jpeople" : "jplaces"}"`} enterkeyhint="done" autocomplete="off"
         oninput="UI.jqaText=this.value" onkeydown="if(event.key==='Enter'&&!event.isComposing){event.preventDefault();jQuickAdd()}">
       <button class="btn small" onclick="jQuickAdd()">＋ Add</button>
     </div>
     <div class="hint" style="margin:-4px 0 8px">Quick add: “Name: who they are” lands in the Journal, linked to this session${g ? `<span id="jqaGroup"${k === "people" ? "" : ` class="hidden"`}> · new people join <b>${esc(g)}</b> (the People filter)</span>` : ""}.</div>`;
+}
+
+// --- "Where things stand" (#54): one pinned summary on top of the Sessions tab ---
+// journal.overview (text), overviewAt (when it was last written): a session that ended since then
+// offers an update — a link, nothing that blocks.
+const OVERVIEW_KEY = "journal:overview:overview";
+function overviewStale(j) {
+  const last = j.sessions.filter(s => s.ended).sort((a, b) => b.ended - a.ended)[0];
+  return last && last.ended > (j.overviewAt || 0) ? last : null;
+}
+function jOverviewOk() { journalOf(currentChar()).overviewAt = Date.now(); saveDB(); renderJournal(); }
+function overviewHtml(ch) {
+  const j = journalOf(ch), text = String(j.overview || ""), stale = overviewStale(j), editing = UI.jedit === OVERVIEW_KEY;
+  const x = { id: "overview", overview: text };
+  const body = !text.trim() && !editing
+    ? `<button class="linklike" onclick="jEdit('${OVERVIEW_KEY}')">✎ Write it: where the party is, the big threats, what's still open</button>`
+    : jTextHtml("journal", x, "overview", { label: "", rows: 4, links: jLinks(ch), placeholder: "Where the party is, the big threats, what's still open. “- ” starts a list." });
+  return `<details class="jentry jover" ${UI.jovClosed ? "" : "open"} ontoggle="UI.jovClosed = !this.open">
+    <summary><b>📌 Where things stand</b>${stale && text.trim() ? ` <span class="pill">update?</span>` : ""}</summary>
+    ${stale && text.trim() && !editing ? `<div class="hint jstale">Session ${esc(String(stale.n))} ended since this was written. <button class="linklike" onclick="jEdit('${OVERVIEW_KEY}')">✎ Update “Where things stand”?</button> · <button class="linklike" onclick="jOverviewOk()">It's still right</button></div>` : ""}
+    ${body}
+  </details>`;
+}
+
+// --- open threads (#55): the Threads tab, a checklist ---
+function jThreadAdd() {
+  const inp = $("#jthNew"), ch = currentChar(), r = addThread(ch, inp ? inp.value : UI.jthNew);
+  if (!r) { if (inp) inp.focus(); return; }
+  UI.jthNew = "";
+  saveDB(); renderJournal();
+  const again = $("#jthNew"); if (again) again.focus();
+  if (!r.created) showToast("That's already an open thread");
+}
+// Ticking: solved, and the answer field opens right there (the thread moves to Solved once it's filed).
+function jThreadDone(id, on) {
+  const ch = currentChar(); if (!solveThread(ch, id, on)) return;
+  UI.jthAnswer = on ? id : null;
+  saveDB(); renderJournal();
+  const a = $("#jthAns"); if (a) a.focus();
+}
+function jThreadAnswer(id, value) {
+  const ch = currentChar(), t = solveThread(ch, id, true, value); if (!t || UI.jthAnswer !== id) return;
+  UI.jthAnswer = null;
+  saveDB(); renderJournal();
+  showToast("✓ Filed under Solved");
+}
+function jThreadEdit(id) {
+  UI.jthEdit = id; UI.jthAnswer = null; renderJournal();
+  const f = id && document.querySelector(`#j-${id} .jthtext`); if (f) { f.focus(); f.setSelectionRange(f.value.length, f.value.length); }
+}
+function jThreadSet(id, field, value) {
+  const t = jFind("threads", id), v = String(value || "").trim().replace(/\s+/g, " "); if (!t) return;
+  if (field === "text") { if (v) t.text = v; }
+  else if (field === "answer") { if (v) t.answer = v; else delete t.answer; }
+  saveDB();
+}
+function threadRowHtml(ch, t) {
+  const j = journalOf(ch), sn = id => { const s = id && j.sessions.find(x => x.id === id); return s ? `Session ${s.n}` : ""; };
+  if (UI.jthEdit === t.id) return `<div class="jthread editing" id="j-${t.id}">
+      <input type="text" class="jthtext" value="${esc(t.text)}" aria-label="Thread" onchange="jThreadSet('${t.id}','text',this.value)" onkeydown="if(event.key==='Enter'&&!event.isComposing){event.preventDefault();jThreadSet('${t.id}','text',this.value);jThreadEdit(null)}">
+      ${t.done ? `<input type="text" value="${esc(t.answer || "")}" placeholder="The answer" aria-label="Answer" onchange="jThreadSet('${t.id}','answer',this.value)">` : ""}
+      <div class="btnrow"><button class="btn small danger" onclick="jDelete('threads','${t.id}')">Delete</button><span style="flex:1"></span><button class="btn small" onclick="jThreadEdit(null)">Done</button></div>
+    </div>`;
+  const answering = UI.jthAnswer === t.id, meta = [sn(t.sessionId), t.done && t.solvedIn ? "solved in " + sn(t.solvedIn) : ""].filter(Boolean).join(" · ");
+  return `<div class="jthread${t.done ? " done" : ""}${UI.jopen === t.id ? " hit" : ""}" id="j-${t.id}">
+      <input type="checkbox" ${t.done ? "checked" : ""} aria-label="${t.done ? "Solved — untick to reopen" : "Mark as solved"}" onchange="jThreadDone('${t.id}',this.checked)">
+      <div class="jthmain">
+        <div class="jthq" onclick="jThreadEdit('${t.id}')">${richText(t.text, jLinks(ch))}</div>
+        ${answering ? `<div class="jthansrow"><input type="text" id="jthAns" class="jthans" value="${esc(t.answer || "")}" placeholder="The answer (optional)" enterkeyhint="done" autocomplete="off"
+            onkeydown="if(event.key==='Enter'&&!event.isComposing){event.preventDefault();jThreadAnswer('${t.id}',this.value)}">
+            <button class="btn small" onclick="jThreadAnswer('${t.id}',$('#jthAns').value)">File it</button></div>`
+          : t.answer ? `<div class="jthanswer">→ ${richText(t.answer, jLinks(ch))}</div>` : ""}
+        ${meta ? `<div class="jthmeta">${esc(meta)}</div>` : ""}
+      </div>
+    </div>`;
+}
+function threadsHtml(ch) {
+  const j = journalOf(ch), open = j.threads.filter(t => !t.done || t.id === UI.jthAnswer), solved = j.threads.filter(t => t.done && t.id !== UI.jthAnswer);
+  return `<div class="jthadd"><input type="text" id="jthNew" value="${esc(UI.jthNew || "")}" placeholder="A question or lead to follow up…" enterkeyhint="done" autocomplete="off"
+        oninput="UI.jthNew=this.value" onkeydown="if(event.key==='Enter'&&!event.isComposing){event.preventDefault();jThreadAdd()}">
+      <button class="btn small" onclick="jThreadAdd()">＋ Add</button></div>
+    ${open.map(t => threadRowHtml(ch, t)).join("") || `<div class="hint">No open threads — questions you want answered, leads to follow, things that don't add up.</div>`}
+    ${solved.length ? `<details class="jsolved" ${UI.jsolvedOpen || solved.some(t => t.id === UI.jopen || t.id === UI.jthEdit) ? "open" : ""} ontoggle="UI.jsolvedOpen = this.open">
+        <summary>Solved <span class="muted">(${solved.length})</span></summary>${solved.map(t => threadRowHtml(ch, t)).join("")}</details>` : ""}`;
+}
+
+// --- write up a session with Claude (#62): the dialog ---
+// UI.modal = { kind: "writeup", sid, answer, plan, error, copied }
+function openWriteup(sid) {
+  const s = journalOf(currentChar()).sessions.find(x => x.id === sid); if (!s) return;
+  UI.modal = { kind: "writeup", sid, answer: "", plan: null, error: "", copied: false };
+  renderWriteup();
+}
+// Copy inside the tap (the clipboard needs it); where that fails, the copy box.
+function writeupCopy() {
+  const m = UI.modal, text = buildWriteupPrompt(currentChar(), m.sid);
+  const done = () => { m.copied = true; renderWriteup(); showToast("Prompt copied — paste it into a Claude chat"); };
+  const box = () => showCopyBox("The prompt for Claude", text, false, "Copy it, paste it into any Claude chat (claude.ai or the Claude app) and send it. Then paste Claude's answer back here.").then(ok => { if (ok && UI.modal === m) done(); });
+  if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(text).then(done, box); return; }
+  const ta = document.createElement("textarea"); ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
+  document.body.appendChild(ta); ta.select(); let ok = false; try { ok = document.execCommand("copy"); } catch (e) { /* not supported */ }
+  ta.remove(); if (ok) done(); else box();
+}
+function writeupCheck() {
+  const m = UI.modal, ta = $("#wuAnswer"); if (ta) m.answer = ta.value;
+  const r = parseWriteupAnswer(m.answer);
+  if (!r.ok) { m.error = r.error; m.plan = null; renderWriteup(); return; }
+  m.error = ""; m.plan = planWriteup(currentChar(), m.sid, r.data);
+  if (!m.plan.changes.length) { m.error = "Nothing in the answer changes the journal" + (m.plan.skipped.length ? ` (left out: ${m.plan.skipped.join("; ")})` : "") + "."; m.plan = null; }
+  renderWriteup();
+}
+function writeupToggle(id, on) { const c = UI.modal.plan.changes.find(x => x.id === id); if (c) c.on = on; renderWriteup(); }
+function writeupBack() { UI.modal.plan = null; renderWriteup(); }
+function writeupApply() {
+  const ch = currentChar(), m = UI.modal; if (!m || !m.plan) return;
+  const s = journalOf(ch).sessions.find(x => x.id === m.sid), picked = m.plan.changes.filter(c => c.on);
+  if (!s || !picked.length) return;
+  snapshot(`write-up of Session ${s.n}`);
+  const done = applyWriteup(ch, m.sid, picked), n = done.length, sid = m.sid;
+  logEvent(ch, `✨ Session ${s.n} written up with Claude: ${n} change${n === 1 ? "" : "s"}`);
+  saveDB(); closeModal();
+  UI.tab = "journal"; UI.jtab = "sessions"; UI.jopen = sid; UI.jsearch = "";
+  render();
+  showToast(`Session ${s.n} written up: ${n} change${n === 1 ? "" : "s"} — ↶ undoes it`);
+}
+function renderWriteup() {
+  const ch = currentChar(), m = UI.modal, s = journalOf(ch).sessions.find(x => x.id === m.sid);
+  if (!s) return closeModal();
+  const head = `<div class="closebar"><div><h2>✨ Write up Session ${esc(String(s.n))}</h2><span class="muted">With Claude, by copy and paste — the app sends nothing anywhere. Nothing changes until you press Apply, and ↶ undoes it.</span></div>
+      <button onclick="closeModal()">✕</button></div>`;
+  if (m.plan) {
+    const groups = [...new Set(m.plan.changes.map(c => c.section))], on = m.plan.changes.filter(c => c.on).length;
+    showModal(`${head}
+      <div class="hint">Untick what you don't want. Everything else goes into the journal${m.plan.changes.some(c => c.section === "Inventory") ? " and the inventory" : ""}.</div>
+      ${groups.map(g => `<div class="wugroup">${esc(g)}</div>${m.plan.changes.filter(c => c.section === g).map(c => `<label class="wurow${c.on ? "" : " off"}">
+          <input type="checkbox" ${c.on ? "checked" : ""} onchange="writeupToggle('${c.id}',this.checked)">
+          <span>${esc(c.label)}${c.detail ? `<span class="muted">${esc(c.detail)}</span>` : ""}</span></label>`).join("")}`).join("")}
+      ${m.plan.skipped.length ? `<details class="wuskip"><summary class="muted">Left out (${m.plan.skipped.length})</summary><ul>${m.plan.skipped.map(x => `<li>${esc(x)}</li>`).join("")}</ul></details>` : ""}
+      <div class="btnrow" style="margin-top:14px">
+        <button class="btn primary" ${on ? "" : "disabled"} onclick="writeupApply()">Apply ${on} change${on === 1 ? "" : "s"}</button>
+        <button class="btn" onclick="writeupBack()">Back</button><button class="btn" onclick="closeModal()">Cancel</button></div>`);
+    return;
+  }
+  const prompt = buildWriteupPrompt(ch, m.sid), empty = !String(s.recap || "").trim() && !(s.events || []).length;
+  showModal(`${head}
+    ${empty ? `<div class="warnbox">This session has no recap yet, so Claude has little to go on. Write a few lines in its Recap first.</div>` : ""}
+    <div class="wustep${m.copied ? " done" : ""}"><div class="wunum">${m.copied ? "✓" : "1"}</div><div class="wubody">
+      <b>Copy the prompt</b>
+      <span class="muted">It holds this session's notes and what the journal knows (people, places, quests, threads, inventory, “Where things stand”).</span>
+      <div class="btnrow"><button class="btn${m.copied ? "" : " primary"}" onclick="writeupCopy()">📋 ${m.copied ? "Copy again" : "Copy the prompt"}</button></div>
+      <details><summary class="muted">Show the prompt (${prompt.length.toLocaleString()} characters)</summary><textarea class="wuprompt" readonly>${esc(prompt)}</textarea></details>
+    </div></div>
+    <div class="wustep"><div class="wunum">2</div><div class="wubody">
+      <b>Paste it into any Claude chat</b>
+      <span class="muted">claude.ai or the Claude app — send it and wait for the answer (a block of JSON).</span>
+    </div></div>
+    <div class="wustep"><div class="wunum">3</div><div class="wubody">
+      <b>Paste Claude's answer here</b>
+      <textarea id="wuAnswer" placeholder="Paste Claude's whole answer — it starts with {" spellcheck="false" oninput="UI.modal.answer=this.value">${esc(m.answer || "")}</textarea>
+      ${m.error ? `<div class="wuerr">${esc(m.error)}</div>` : ""}
+      <div class="btnrow"><button class="btn primary" onclick="writeupCheck()">Check the answer</button><button class="btn" onclick="closeModal()">Cancel</button></div>
+    </div></div>`);
 }
 
 // --- people: status and group filters, groups (#57 / #68) ---
@@ -10179,10 +10611,11 @@ function sessionHtml(ch, s) {
       <label>No. <input type="number" style="width:64px" value="${esc(String(s.n))}" onchange="jSet('sessions','${s.id}','n',parseInt(this.value)||1,true)"></label>
     </div>
     ${run ? quickAddHtml(ch, s) : ""}
+    ${s.chapter ? `<div class="jchapter">${s.chapterTitle ? `<div class="jchtitle">✨ ${esc(s.chapterTitle)}</div>` : ""}${jTextHtml("sessions", s, "chapter", { label: "Chapter", rows: 8, links: jLinks(ch) })}</div>` : ""}
     ${jTextHtml("sessions", s, "recap", { label: "Recap", rows: 4, focus: true, edit: run, links: jLinks(ch), placeholder: "What happened — in a few lines. “- ” starts a list.",
         extra: run ? `<button class="btn small" onmousedown="event.preventDefault()" onclick="jBullet('sessions:${s.id}:recap')">• Bullet</button>` : "" })}
     ${jTextHtml("sessions", s, "next", { label: "Next time", rows: 2, edit: run, links: jLinks(ch), placeholder: "What do I care about next session?" })}
-    ${mentionChips(ch, `${s.title} ${s.recap} ${s.next}`)}
+    ${mentionChips(ch, `${s.title} ${s.recap} ${s.next} ${s.chapter || ""}`)}
     ${chipRow("Were at:", (s.places || []).map(id => placeById(journalOf(ch), id)).filter(Boolean).map(p => `<button class="chip small" onclick="jGo('places','${p.id}')">📍 ${esc(placeName(p))}</button>`))}
     ${chipRow("Noted:", (s.noted || []).map(id => jEntry(journalOf(ch), id)).filter(Boolean).map(e => `<button class="chip small" onclick="jGo('${e.kind}','${e.x.id}')">${{ people: "👤", places: "📍", quests: "📜" }[e.kind]} ${esc(e.x.name || e.x.title || "Unnamed")}</button>`))}
     <div class="jauto"><b>From the app</b>${mins ? ` <span class="muted">· ${mins >= 60 ? `${Math.floor(mins / 60)} h ${mins % 60} min` : `${mins} min`}${run ? " so far" : ""}</span>` : ""}
@@ -10190,6 +10623,7 @@ function sessionHtml(ch, s) {
       ${(s.events || []).length ? `<details class="jtimeline"><summary>Timeline (${s.events.length})</summary>${s.events.map(e => `<div><span class="muted">${new Date(e.t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span> ${esc(e.msg)}</div>`).join("")}</details>` : ""}
     </div>
     <div class="btnrow" style="margin-top:8px">${run ? `<button class="btn small primary" onclick="endSession()">■ End session</button>` : ""}
+      <button class="btn small" onclick="openWriteup('${s.id}')" title="Claude turns your notes into a chapter and updates the journal — by copy and paste">✨ ${s.chapter ? "Write up again" : "Write up with Claude"}</button>
       <button class="btn small danger" onclick="jDelete('sessions','${s.id}')">Delete</button></div>
   </details>`;
 }
@@ -10282,11 +10716,13 @@ function journalSearch(ch, q) {
   const j = journalOf(ch), t = q.trim().toLowerCase(), out = [];
   const snip = text => { const s = String(text || ""), i = s.toLowerCase().indexOf(t); return i < 0 ? "" : (i > 30 ? "…" : "") + s.slice(Math.max(0, i - 30), i + t.length + 50) + "…"; };
   const look = (kind, x, label, texts) => { const hit = texts.find(v => String(v || "").toLowerCase().includes(t)); if (hit !== undefined) out.push({ kind, id: x.id, label, snip: snip(hit) }); };
-  for (const s of j.sessions) look("sessions", s, `Session ${s.n}${s.title ? " · " + s.title : ""}`, [s.title, s.recap, s.next, ...(s.events || []).map(e => e.msg)]);
+  for (const s of j.sessions) look("sessions", s, `Session ${s.n}${s.title ? " · " + s.title : ""}`, [s.title, s.recap, s.next, s.chapter, ...(s.events || []).map(e => e.msg)]);
   const at = x => (placeById(j, x.placeId) || {}).name;
   for (const p of j.people) look("people", p, `👤 ${p.name}`, [p.name, p.role, p.group, p.where, at(p), p.notes]);
   for (const x of j.quests) look("quests", x, `📜 ${x.title}`, [x.title, x.giver, x.reward, x.where, at(x), x.notes]);
   for (const x of j.places) look("places", x, `📍 ${x.name}`, [x.name, x.notes]);
+  for (const x of j.threads) look("threads", x, `${x.done ? "✓" : "❓"} ${x.text}`, [x.text, x.answer]);
+  if (String(j.overview || "").toLowerCase().includes(t)) out.unshift({ kind: "overview", id: "", label: "📌 Where things stand", snip: snip(j.overview) });
   for (const x of j.pages) look("page:" + x.id, x, `📄 ${x.title}`, [x.title, x.text]);
   return out;
 }
@@ -10294,9 +10730,9 @@ function renderJournal() {
   const ch = currentChar(), j = journalOf(ch), tab = UI.jtab || "sessions", run = activeSession(ch), here = placeById(j, j.here);
   JLINKS = null;
   if (UI.jpgroup && UI.jpgroup !== NOGROUP && !peopleGroups(j.people).some(g => g.key === UI.jpgroup)) UI.jpgroup = "";   // gone (or another character's)
-  const openQ = j.quests.filter(q => q.status === "open").length;
+  const openQ = j.quests.filter(q => q.status === "open").length, openT = j.threads.filter(t => !t.done).length;
   const tabs = [["sessions", `Sessions${j.sessions.length ? " " + j.sessions.length : ""}`], ["people", `People${j.people.length ? " " + j.people.length : ""}`],
-    ["quests", `Quests${openQ ? " " + openQ : ""}`], ["places", "Places"], ...j.pages.map(p => ["page:" + p.id, "📄 " + (p.title || "Page")])];
+    ["quests", `Quests${openQ ? " " + openQ : ""}`], ["threads", `Threads${openT ? " " + openT : ""}`], ["places", "Places"], ...j.pages.map(p => ["page:" + p.id, "📄 " + (p.title || "Page")])];
   let body = "";
   const q = (UI.jsearch || "").trim();
   if (q) {
@@ -10307,10 +10743,10 @@ function renderJournal() {
       if (filt) filt = `<div class="jfilters"><span class="muted">People found:</span>${filt}</div>`;
       hits = hits.filter(h => h.kind !== "people" || personPasses(jFind("people", h.id), f));
     }
-    body = filt + (hits.length ? hits.map(h => `<button class="jhit" onclick="${h.kind.startsWith("page:") ? `jTab('${h.kind}')` : `jGo('${h.kind}','${h.id}')`}"><b>${esc(h.label)}</b><span class="muted">${esc(h.snip)}</span></button>`).join("")
+    body = filt + (hits.length ? hits.map(h => `<button class="jhit" onclick="${h.kind.startsWith("page:") ? `jTab('${h.kind}')` : h.kind === "overview" ? `jTab('sessions')` : `jGo('${h.kind}','${h.id}')`}"><b>${esc(h.label)}</b><span class="muted">${esc(h.snip)}</span></button>`).join("")
       : `<div class="hint">Nothing found for "${esc(q)}".</div>`);
   } else if (tab === "sessions") {
-    body = `<div class="btnrow" style="margin-bottom:10px">${run ? `<button class="btn primary" onclick="endSession()">■ End session ${esc(String(run.n))}</button>`
+    body = `${overviewHtml(ch)}<div class="btnrow" style="margin-bottom:10px">${run ? `<button class="btn primary" onclick="endSession()">■ End session ${esc(String(run.n))}</button>`
         : `<button class="btn primary" onclick="startSession()">▶ Start session ${j.sessions.reduce((m, s) => Math.max(m, +s.n || 0), 0) + 1}</button>`}
       <span class="hint" style="align-self:center">${run ? "Rolls, actions, damage, rests and level-ups are collected into it." : "Start it when you sit down to play — the app collects what happens."}</span></div>
       ${j.sessions.map(s => sessionHtml(ch, s)).join("") || `<div class="hint">No sessions yet.</div>`}`;
@@ -10325,6 +10761,8 @@ function renderJournal() {
     body = `<div class="btnrow" style="margin-bottom:10px;align-items:center"><button class="btn" onclick="jAdd('quests')">＋ Quest</button>
         <span class="seg">${[["open", "Open"], ["done", "Done"], ["failed", "Failed"], ["all", "All"]].map(([k, v]) => `<button class="${f === k ? "on" : ""}" onclick="UI.jqfilter='${k}';renderJournal()">${v}</button>`).join("")}</span></div>
       ${list.map(x => questHtml(ch, x)).join("") || `<div class="hint">No ${f === "all" ? "" : f + " "}quests.</div>`}`;
+  } else if (tab === "threads") {
+    body = threadsHtml(ch);
   } else if (tab === "places") {
     const maps = placeTree(j).map(x => x.p).filter(p => p.map);
     body = `${maps.length ? `<div class="jmaps">${maps.map(p => { const src = MAPS.cache[p.map.id]; return `<button class="jmapcard" onclick="openMap('${p.id}')">${src ? `<img src="${esc(src)}" alt="">` : `<span class="jmapnone">🗺</span>`}<span>${esc(placeName(p))}</span></button>`; }).join("")}</div>` : ""}
@@ -10350,6 +10788,13 @@ function renderJournal() {
     <datalist id="jgroups">${peopleGroups(j.people).map(g => `<option value="${esc(g.name)}">`).join("")}</datalist>
     <div class="jbody">${body}</div>`;
   if (active !== null) { const inp = $("#jsearch"); inp.focus(); inp.setSelectionRange(active, active); }
+}
+// The sheet: open threads at a glance (#55), the newest three; a tap opens it in the Journal.
+function threadsCardHtml(ch) {
+  const open = ((ch.journal || {}).threads || []).filter(t => !t.done);
+  if (!open.length) return "";
+  return `<div class="card"><h3>Open threads</h3>${open.slice(0, 3).map(t => `<button class="jquest" onclick="jGo('threads','${t.id}')">❓ ${esc(t.text)}</button>`).join("")}
+    ${open.length > 3 ? `<button class="jquest muted" onclick="jGo('threads','')">and ${open.length - 3} more…</button>` : ""}</div>`;
 }
 // The sheet: open quests at a glance (tap one to open it in the Journal).
 function questsCardHtml(ch) {
