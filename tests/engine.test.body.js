@@ -991,5 +991,62 @@ check("level-1 AC: Fighter 16, Cleric 14, Barbarian 14, Monk 15, Wizard 11, Pala
   acs.Fighter === 16 && acs.Cleric === 14 && acs.Barbarian === 14 && acs.Monk === 15 && acs.Wizard === 11 && acs.Paladin === 18, JSON.stringify(acs));
 }
 
+// Prepare spells (roadmap #48): unprepared spells, always-prepared lists, limits, the spellbook
+{
+  const mc = (classes, extra) => Object.assign(blankCharacter("MC"), { classes }, extra || {});
+  const names = c => classAlwaysSpells(c).map(x => x.name).join();
+  check("always prepared: Life Domain at Cleric 3 / 5 (by class level)", names({ cls: "Cleric", subclass: "Life Domain", level: 3 }) === "Aid,Bless,Cure Wounds,Lesser Restoration"
+    && names({ cls: "Cleric", subclass: "Life Domain", level: 5 }) === "Aid,Bless,Cure Wounds,Lesser Restoration,Mass Healing Word,Revivify");
+  check("always prepared: Paladin 2 Divine Smite, Ranger 1 Hunter's Mark, Abjurer 10 Counterspell + Dispel Magic",
+    names({ cls: "Paladin", subclass: "", level: 2 }) === "Divine Smite" && names({ cls: "Ranger", subclass: "", level: 1 }) === "Hunter's Mark"
+    && /Counterspell,Dispel Magic/.test(names({ cls: "Wizard", subclass: "Abjurer", level: 10 })) && names({ cls: "Wizard", subclass: "", level: 20 }) === "");
+  const m = seedCleric(); migrateCharacterV7(m);                          // Life Cleric 5: Cure Wounds is a domain spell
+  check("prepared count: a domain spell doesn't count", preparedSummary(m)[0].prepared === 3, JSON.stringify(preparedSummary(m)));
+  const gb = m.actions.find(a => a.name === "Guiding Bolt");
+  check("untick: the action stays, flagged, hidden from the sheet lists", setSpellPrepared(m, "Cleric", "Guiding Bolt", false) === "" && gb.unprepared
+    && m.actions.includes(gb) && !sheetActions(m).includes(gb) && preparedSummary(m)[0].prepared === 2 && actionBlocked(m, gb) === "not prepared");
+  check("tick again: the same action is back", setSpellPrepared(m, "Cleric", "Guiding Bolt", true) === "" && !gb.unprepared && sheetActions(m).includes(gb));
+  check("an always-prepared spell can't be unticked", /always prepared/.test(setSpellPrepared(m, "Cleric", "Cure Wounds", false)) && !m.actions.find(a => a.name === "Cure Wounds").unprepared);
+  check("tick a library spell: a new action, counted", setSpellPrepared(m, "Cleric", "Command", true) === "" && m.actions.some(a => a.name === "Command" && a.kind === "spell") && preparedSummary(m)[0].prepared === 4);
+  const fill = SPELL_LIBRARY.filter(s => s.classes.includes("cleric") && s.level >= 1 && s.level <= 3 && !m.actions.some(a => a.name === s.name) && !classAlwaysSpells(m.classes[0]).some(x => x.name === s.name));
+  fill.slice(0, 5).forEach(s => setSpellPrepared(m, "Cleric", s.name, true));
+  check("Cleric 5 full at 9 / 9: one more is refused with the count", preparedSummary(m)[0].prepared === 9 && /Prepared 9 \/ 9 — untick one first/.test(setSpellPrepared(m, "Cleric", fill[5].name, true)) && !m.actions.some(a => a.name === fill[5].name));
+  check("cantrips: 2 / 4, a third one fits", setSpellPrepared(m, "Cleric", "Guidance", true) === "" && preparedSummary(m)[0].cantrips === 3);
+  const plan = preparePlan(m).sections[0];
+  check("plan: Bless is always prepared (Life Domain) though not on the sheet; spells up to level 3", (r => r && r.state === "always" && !r.a && r.from === "Life Domain")(plan.rows.find(r => r.name === "Bless")) && plan.max === 3
+    && !plan.rows.some(r => r.level > 3));
+  check("addAlwaysSpell: Bless onto the sheet with a class source, still uncounted", (a => a && a.source.type === "class" && a.source.sub === "Life Domain")(addAlwaysSpell(m, "Cleric", "Bless")) && preparedSummary(m)[0].prepared === 9);
+  check("rule lines: Cleric changes any after a Long Rest, Paladin one, Bard on a level", /After a Long Rest you may change any of your prepared spells \(p\. 69\)/.test(plan.rule)
+    && /replace one prepared spell \(p\. 110\)/.test(prepareRuleText({ cls: "Paladin", level: 3 })) && /When you gain a Bard level/.test(prepareRuleText({ cls: "Bard", level: 1 })));
+  check("after a rest: Cleric long yes, short no; Wizard 5 short = Memorize Spell; Bard never",
+    prepareAfterRest(m, "long").join() === "Cleric: any prepared spells" && !prepareAfterRest(m, "short").length
+    && /Memorize Spell/.test(prepareAfterRest(seedWizard(), "short").join()) && !prepareAfterRest(mc([{ cls: "Bard", subclass: "", level: 3 }]), "long").length);
+  // Wizard: the spellbook is the Wizard's spell actions; copying adds an unprepared one
+  const wz = seedWizard(); migrateCharacterV7(wz);
+  const ws = preparePlan(wz).sections[0];
+  check("Wizard: spellbook = its 4 level 1+ spells (Shield counts — not the 'Shield Master' feat the migration guessed)", ws.book === 4 && ws.prepared === 4 && ws.wantBook === 14
+    && !ws.rows.some(r => r.level > 0 && !wz.actions.some(a => a.name === r.name)) && ws.copyable.some(s => s.name === "Sleep"));
+  const sleep = copyToSpellbook(wz, "Sleep");
+  check("copy Sleep into the spellbook: unprepared until ticked", sleep && sleep.unprepared && preparePlan(wz).sections[0].book === 5
+    && setSpellPrepared(wz, "Wizard", "Sleep", true) === "" && !sleep.unprepared);
+  // built Wizard: six spellbook spells, four prepared
+  const wd = Object.assign(emptyDraft(), { name: "W", level: 1, cls: "Wizard", skills: ["Arcana", "History"], background: "Sage", bonus: { int: 2, con: 1 },
+    species: "Dwarf", languages: ["Common", "Dwarvish", "Elvish"], base: crSuggestedForTest("Wizard"),
+    spells: ["Fire Bolt", "Light", "Mage Hand", "Magic Missile", "Shield", "Sleep", "Detect Magic", "Mage Armor", "Thunderwave"] });
+  const bw = buildCharacter(wd), bws = bw.actions.filter(a => a.kind === "spell" && a.spellLevel > 0);
+  check("built Wizard 1: 6 spells in the book, 4 prepared, the last 2 unprepared; no spell warnings", bws.length === 6 && bws.filter(a => a.unprepared).map(a => a.name).join() === "Mage Armor,Thunderwave"
+    && preparedSummary(bw)[0].prepared === 4 && !auditCharacter(bw).some(f => f.area === "Spells" && f.level === "warn"), JSON.stringify(preparedSummary(bw)));
+  check("level-up Wizard 2: two new spellbook spells, the rest of the table stays the user's choice", validateLevelUp(bw, "Wizard", Object.assign(emptyLevelUp(), {})).ctx.newPrepared === 2);
+  // multiclass: one section per casting class (each as if single-classed), a spell counts for its class
+  const cw2 = mc([{ cls: "Cleric", subclass: "", level: 3 }, { cls: "Wizard", subclass: "", level: 2 }], { spellAbility: "wis" });
+  check("multiclass Cleric 3 / Wizard 2: two sections (levels 2 and 1); the Wizard's list is its (empty) spellbook",
+    (p => p.length === 2 && p[0].max === 2 && p[1].max === 1 && p[1].book === 0 && p[1].copyable.some(s => s.name === "Detect Magic"))(preparePlan(cw2).sections));
+  const cp = mc([{ cls: "Cleric", subclass: "", level: 3 }, { cls: "Paladin", subclass: "", level: 2 }], { spellAbility: "wis" });
+  check("tick Cure Wounds as Cleric: counts for Cleric, shows 'prepared as Cleric' for the Paladin", setSpellPrepared(cp, "Cleric", "Cure Wounds", true) === ""
+    && cp.actions.find(a => a.name === "Cure Wounds").spellClass === "Cleric" && preparedSummary(cp)[0].prepared === 1 && preparedSummary(cp)[1].prepared === 0
+    && (r => r && r.state === "other" && r.other === "Cleric")(preparePlan(cp).sections[1].rows.find(r => r.name === "Cure Wounds"))
+    && /prepared as a Cleric spell/.test(setSpellPrepared(cp, "Paladin", "Cure Wounds", true)));
+}
+
 console.log(fails ? `\n${fails} FAILURES` : "\nALL TESTS PASSED");
 process.exit(fails ? 1 : 0);
