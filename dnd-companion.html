@@ -508,6 +508,7 @@ details.editgroup > summary .count { font-weight: 500; opacity: .7; }
 }
 .optrow input[type=checkbox]:checked { background: var(--good); }
 .optrow input[type=checkbox]:checked::after { transform: translateX(20px); }
+.optrow input[type=checkbox]:disabled { opacity: .45; cursor: default; }
 .instructions {
   background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow);
   padding: 14px 16px 14px 18px; margin: 12px 0;
@@ -1189,13 +1190,13 @@ function prepareRuleText(c) {
   if (r.cantrips) t += ` Cantrips: replace one ${r.cantrips === "long" ? "after a Long Rest" : `when you gain a ${c.cls} level`} (p. ${r.cPage}).`;
   return t;
 }
-// What a finished rest lets each casting class change: ["Cleric: any prepared spell", …].
+// What a finished rest lets each casting class change: ["Cleric: any of them", "Paladin: one", …].
 function prepareAfterRest(ch, kind) {
   return (ch.classes || []).filter(c => SPELL_COUNTS[c.cls] && PREPARE_RULES[c.cls]).map(c => {
     const r = PREPARE_RULES[c.cls];
-    if (kind === "short") return r.book && c.level >= 5 ? `${c.cls} (Memorize Spell): one prepared spell` : "";
+    if (kind === "short") return r.book && c.level >= 5 ? `${c.cls} (Memorize Spell): one` : "";
     if (r.when !== "long") return "";
-    return `${c.cls}: ${r.all ? "any prepared spells" : "one prepared spell"}${r.cantrips === "long" ? " and one cantrip" : ""}`;
+    return `${c.cls}: ${r.all ? "any of them" : "one"}${r.cantrips === "long" ? ", and one cantrip" : ""}`;
   }).filter(Boolean);
 }
 // Highest spell level a class prepares: as if single-classed (PHB p. 44); a single class uses the
@@ -6664,7 +6665,7 @@ function renderRest() {
     ${hd}
     <h3 style="margin-top:12px">Finishing it ${long ? "restores" : "also restores"}</h3>
     ${preview.length ? `<ul style="margin:4px 0 0 18px">${preview.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : `<div class="hint">Nothing else to restore.</div>`}
-    ${prep.length ? `<div class="hint" style="margin-top:8px">Afterwards you may change ${esc(prep.join("; "))}.</div>` : ""}
+    ${prep.length ? `<div class="hint" style="margin-top:8px">Afterwards you may change prepared spells — ${esc(prep.join("; "))}.</div>` : ""}
     <div class="btnrow" style="margin-top:14px">
       <button class="btn primary" onclick="finishRest()">Finish ${long ? "long" : "short"} rest</button>
       ${prep.length ? `<button class="btn" onclick="finishRest(true)">Finish and change prepared spells</button>` : ""}

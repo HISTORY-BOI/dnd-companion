@@ -304,7 +304,19 @@ Decisions already made with the user (don't relitigate):
   presence as "built by the dialog"). Old sheets: species from species-sourced traits
   (`sheetSpecies`), lineage from its cantrips on the sheet (`sheetLineage`), else asked once.
 - Prepared count: spells with `freeCast` or belonging to the sheet's species/lineage
-  (`speciesSpellNames`) are always prepared and don't count, however they were added.
+  (`speciesSpellNames`) are always prepared and don't count, however they were added — one test,
+  `alwaysPreparedTest(ch)`, also covers item sources and `classAlwaysSpells(c)` (grantsSpells plus the
+  subclass "Always prepared: 3 Aid, Bless; 5 …" lists parsed from the library, by class level).
+- Prepare spells (#48): `openPrepare` → `renderPrepare` (from the Spell Slots card's "Prepared n / m"
+  line, Edit → Actions, and the rest dialog's "Finish and change prepared spells" when
+  `prepareAfterRest` allows it). Pure `preparePlan(ch)` = one section per SPELL_COUNTS class (each as
+  if single-classed, `prepareMaxLevel`) with rows on | off | always | other; `setSpellPrepared`
+  enforces the class table. Unticking sets `unprepared: true` on the action (kept: edits, options,
+  ★); `sheetActions(ch)` = what the sheet, Actions list, favorites and attacks card show; Edit →
+  Actions greys it ("Prepare"). A Wizard's spellbook = its spell actions, prepared or not
+  (`copyToSpellbook`; creation and level-up add the picks and leave the ones over the table
+  unprepared, `unprepareBeyondTable`; level-up offers 2 new spellbook spells). `PREPARE_RULES` = each
+  class's "Changing Your Prepared Spells" / cantrip rule with its page.
 - `auditCharacter(ch)` (pure, findings `{level: ok|warn|info, area, text}`) behind the header menu
   "✓ Check against the rules" (`openAudit`). A dialog-built character must audit without warnings
   (test) — keep the two in step when a rule changes.

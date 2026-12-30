@@ -1030,8 +1030,8 @@ setTimeout(async () => {
     check("Prepare spells: opens from the Spell Slots card, grouped by level, with the Cleric rule", G("UI.modal.kind") === "prepare" && /Prepare spells/.test(modal().querySelector("h2").textContent)
       && [...modal().querySelectorAll("h3.prephead")].some(h => /^Cantrips/.test(h.textContent)) && /After a Long Rest you may change any/.test(modal().textContent));
     const prow = n => [...modal().querySelectorAll(".optrow")].find(r => r.querySelector(".on") && r.querySelector(".on").textContent === n);
-    check("Cure Wounds: always prepared (Life Domain), can't be unticked; Bless offers ＋ Add", prow("Cure Wounds").querySelector("input").disabled && prow("Cure Wounds").querySelector("input").checked
-      && /always prepared · Life Domain/.test(prow("Cure Wounds").textContent) && /Add to the sheet/.test(prow("Bless").textContent));
+    check("Cure Wounds: always prepared (Life Domain), can't be unticked; Aid (not on the sheet) offers ＋ Add", prow("Cure Wounds").querySelector("input").disabled && prow("Cure Wounds").querySelector("input").checked
+      && /always prepared · Life Domain/.test(prow("Cure Wounds").textContent) && /Add to the sheet/.test(prow("Aid").textContent) && !/Add to the sheet/.test(prow("Cure Wounds").textContent));
     const gbInput = prow("Guiding Bolt").querySelector("input");
     gbInput.checked = false; gbInput.dispatchEvent(new w.Event("change"));
     check("untick Guiding Bolt: kept but unprepared; gone from the sheet's spell table", G(`currentChar().actions.find(a => a.name === "Guiding Bolt").unprepared`) === true
@@ -1058,9 +1058,10 @@ setTimeout(async () => {
     w.closeModal();
     G(`DB.currentId = DB.characters.find(c => c.name.startsWith("Eldrin")).id; render()`);
     w.openPrepare();
-    check("Wizard: the spellbook line and 'copy a spell in'", /Spellbook: 4 spells/.test(modal().textContent) && /Copy a spell into your spellbook/.test(modal().textContent));
+    const book0 = G("preparePlan(currentChar()).sections[0].book");
+    check("Wizard: the spellbook line and 'copy a spell in'", new RegExp(`Spellbook: ${book0} spells`).test(modal().textContent) && /Copy a spell into your spellbook/.test(modal().textContent));
     w.prepCopy("Sleep");
-    check("copied Sleep: in the book, not prepared yet", (r => !!r && !r.querySelector("input").checked)(prow("Sleep")) && /Spellbook: 5 spells/.test(modal().textContent));
+    check("copied Sleep: in the book, not prepared yet", (r => !!r && !r.querySelector("input").checked)(prow("Sleep")) && new RegExp(`Spellbook: ${book0 + 1} spells`).test(modal().textContent));
     w.closeModal();
     check("no window errors after the dialog", errors.length === 0, errors);
     }

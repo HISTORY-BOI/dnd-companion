@@ -1019,7 +1019,7 @@ check("level-1 AC: Fighter 16, Cleric 14, Barbarian 14, Monk 15, Wizard 11, Pala
   check("rule lines: Cleric changes any after a Long Rest, Paladin one, Bard on a level", /After a Long Rest you may change any of your prepared spells \(p\. 69\)/.test(plan.rule)
     && /replace one prepared spell \(p\. 110\)/.test(prepareRuleText({ cls: "Paladin", level: 3 })) && /When you gain a Bard level/.test(prepareRuleText({ cls: "Bard", level: 1 })));
   check("after a rest: Cleric long yes, short no; Wizard 5 short = Memorize Spell; Bard never",
-    prepareAfterRest(m, "long").join() === "Cleric: any prepared spells" && !prepareAfterRest(m, "short").length
+    prepareAfterRest(m, "long").join() === "Cleric: any of them" && !prepareAfterRest(m, "short").length
     && /Memorize Spell/.test(prepareAfterRest(seedWizard(), "short").join()) && !prepareAfterRest(mc([{ cls: "Bard", subclass: "", level: 3 }]), "long").length);
   // Wizard: the spellbook is the Wizard's spell actions; copying adds an unprepared one
   const wz = seedWizard(); migrateCharacterV7(wz);
